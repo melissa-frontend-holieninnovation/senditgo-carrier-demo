@@ -1,6 +1,6 @@
 # SenditGo carrier demo
 
-Live site: https://melissa-frontend-holieninnovation.github.io/senditgo-carrier-demo/
+Live site: https://melissacc213.github.io/senditgo-carrier-demo/
 
 The **Sync and publish carrier demo** workflow checks
 `melissacc213/senditgo-fleet-demo` branch `main` every 15 minutes (at minutes
@@ -29,11 +29,11 @@ activity. If that happens, re-enable this workflow in Actions. See
 
 Open a tour in a browser window at least 1024 pixels wide.
 
-- [Order Management](https://melissa-frontend-holieninnovation.github.io/senditgo-carrier-demo/run-management/order-management/?tour=order-management)
-- [A dispatcher’s day](https://melissa-frontend-holieninnovation.github.io/senditgo-carrier-demo/?tour=dispatcher-day)
-- [Roster](https://melissa-frontend-holieninnovation.github.io/senditgo-carrier-demo/roster/?tour=roster)
-- [Route Planning](https://melissa-frontend-holieninnovation.github.io/senditgo-carrier-demo/run-management/route-planning/?tour=route-planning)
+- [Order Management](https://melissacc213.github.io/senditgo-carrier-demo/run-management/order-management/?tour=order-management)
+- [A dispatcher’s day](https://melissacc213.github.io/senditgo-carrier-demo/?tour=dispatcher-day)
+- [Roster](https://melissacc213.github.io/senditgo-carrier-demo/roster/?tour=roster)
+- [Route Planning](https://melissacc213.github.io/senditgo-carrier-demo/run-management/route-planning/?tour=route-planning)
 
 The workflow adds the guided tours from `.github/guided-tour/src` after preparing the upstream demo. The published inventory includes the final HTML and tour runtime hashes. Chrome follows each tour to its end screen before upload and again on the live site. Scheduled checks with no upstream changes compare the live tour assets with the version in this repository.
 
-The [Map controls guide](https://melissa-frontend-holieninnovation.github.io/senditgo-carrier-demo/tour/map-guide.html) opens separately from the Order Management and Route Planning tours. Reviewers can exercise the existing role wizard in an isolated browser context with `node .github/guided-tour/tools/roles-smoke.mjs <demo-base-url/> chromium` (also supports firefox and webkit).
+The [Map controls guide](https://melissacc213.github.io/senditgo-carrier-demo/tour/map-guide.html) opens separately from the Order Management and Route Planning tours. Reviewers can exercise the existing role wizard in an isolated browser context with `node .github/guided-tour/tools/roles-smoke.mjs <demo-base-url/> chromium` (also supports firefox and webkit).

@@ -51,7 +51,9 @@ jobs:
           fi
       - name: Check live tours when the upstream revision is unchanged
         if: github.event_name == 'schedule' && steps.sync.outputs.changed == 'false'
-        run: node .github/guided-tour/tools/check-live.mjs 'https://melissa-frontend-holieninnovation.github.io/senditgo-carrier-demo/' "$(cat .upstream-revision)"
+        env:
+          PAGE_URL: https://${{ github.repository_owner }}.github.io/senditgo-carrier-demo/
+        run: node .github/guided-tour/tools/check-live.mjs "$PAGE_URL" "$(cat .upstream-revision)"
       - name: Prepare public browser configuration
         id: prepare
         if: steps.sync.outputs.changed == 'true' || github.event_name != 'schedule'
