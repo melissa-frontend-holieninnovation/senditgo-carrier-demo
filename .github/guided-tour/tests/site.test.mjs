@@ -110,6 +110,8 @@ test('injects into every app page of a site and keeps the inventory checksums tr
     'tour/index.js',
     'tour/engine.js',
     'tour/tour.css',
+    'tour/map-guide.html',
+    'tour/map-guide.css',
   ]) {
     assert.equal(
       saved[name],

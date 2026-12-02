@@ -244,7 +244,7 @@ export function createTourRunner({
     state.focused = false;
   }
 
-  function addSelectionPractice(tip) {
+  function addSelectionPractice(tip, nextButton) {
     const group = doc.createElement('div');
     group.className = 'sgt-practice';
     group.setAttribute('role', 'group');
@@ -257,10 +257,22 @@ export function createTourRunner({
       '<p role="status" tabindex="-1"></p>';
     const row = group.querySelector('[data-sgt="unavailable-order"]');
     const remove = row.querySelector('button');
+    const result = group.querySelector('[role="status"]');
+    // Safari can skip native buttons when full keyboard navigation is off.
+    // Keep both directions inside this pair reachable and leave the exits native.
+    tip.addEventListener('keydown', (event) => {
+      if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.target === nextButton && event.shiftKey) {
+        event.preventDefault();
+        (remove.isConnected ? remove : result).focus();
+      } else if ((event.target === remove || event.target === result) && !event.shiftKey) {
+        event.preventDefault();
+        nextButton.focus();
+      }
+    });
     remove.addEventListener('click', () => {
       const keepFocus = doc.activeElement === remove;
       row.remove();
-      const result = group.querySelector('[role="status"]');
       result.textContent = 'Example 02 removed. Example 01 is still selected.';
       if (keepFocus) result.focus({ preventScroll: true });
     });
@@ -296,8 +308,18 @@ export function createTourRunner({
         .addEventListener('click', () => stop());
       const nextButton = tip.querySelector('[data-sgt="next"]');
       if (nextButton) {
+        if (step.guide) {
+          const link = doc.createElement('a');
+          link.href = new URL('map-guide.html#' + step.guide, import.meta.url).href;
+          link.target = '_blank';
+          link.rel = 'noopener';
+          link.textContent = 'Map controls guide ↗';
+          link.setAttribute('aria-label', 'Map controls guide (opens in a new tab)');
+          link.className = 'sgt-guide-link';
+          nextButton.before(link);
+        }
         nextButton.addEventListener('click', () => next());
-        if (step.practice === 'stale-selection') addSelectionPractice(tip);
+        if (step.practice === 'stale-selection') addSelectionPractice(tip, nextButton);
       }
     } else {
       tip.setAttribute('role', 'note');

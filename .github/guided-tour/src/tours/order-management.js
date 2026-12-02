@@ -56,7 +56,7 @@ export const orderManagement = {
           label: 'Pending Orders',
           kind: 'callout',
           side: 'right',
-          text: 'These orders are waiting for a run. The countdown, when shown, belongs to the next shift cut-off in this fleet.',
+          text: 'Orders here need a run. If your role lacks **Assign**, you can inspect an order and ask a dispatcher with assignment access to place it.',
         },
         {
           target: { testid: 'pending-order-add-', match: 'prefix' },
@@ -107,6 +107,7 @@ export const orderManagement = {
     },
     {
       id: 'map-tools',
+      guide: 'markers',
       route: '/run-management/order-management',
       page: 'Order Management',
       advanceOn: 'next',
@@ -116,7 +117,8 @@ export const orderManagement = {
           target: 'om-view-toggle',
           label: 'Map / List',
           kind: 'callout',
-          text: 'On **Map**, open a stop and then an order number to inspect it. **List** shows the run sheets and their stops.',
+          side: 'right',
+          text: 'At a shared pending marker, **Select all eligible orders** picks available orders at that address. Clear it to deselect that group.',
         },
         {
           target: 'om-map-select-toggle',
@@ -129,7 +131,7 @@ export const orderManagement = {
           label: 'Next stops under 10 min are locked',
           kind: 'callout',
           side: 'top',
-          text: 'On a run in progress, the next unreached stop is protected when its ETA is under ten minutes away.',
+          text: 'The driver is due in under ten minutes. The next stop is locked to prevent a last-minute route change.',
           // Not in the demo build of 19 Nov; the tour leaves the note out there.
           optional: true,
         },

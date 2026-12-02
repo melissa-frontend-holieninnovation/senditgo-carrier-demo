@@ -365,3 +365,5 @@
     animation: none;
   }
 }
+
+.sgt-guide-link { color: var(--sgt-on-action); font-size: 13px; margin-inline-end: auto; align-self: center; }

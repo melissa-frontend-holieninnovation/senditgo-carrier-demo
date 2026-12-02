@@ -13,6 +13,7 @@ export const routePlanning = {
       route: '/run-management/route-planning',
       page: 'Route Planning',
       advanceOn: 'next',
+      guide: 'delivery-area',
       prompts: [
         {
           target: 'rp-area-box',

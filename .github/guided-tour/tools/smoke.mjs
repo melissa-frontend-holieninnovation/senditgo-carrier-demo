@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright-core';
+import { chromium, firefox, webkit } from 'playwright-core';
 import { toSelector } from '../src/anchors.js';
 import { tours } from '../src/tours/index.js';
 
@@ -7,7 +7,16 @@ const base = new URL(process.argv[2]);
 assert(base.pathname.endsWith('/'), 'The Pages base URL must end with a slash.');
 const rootSelector = '[data-senditgo-tour-root]';
 const options = { viewport: { width: 1440, height: 790 }, locale: 'en-AU', timezoneId: 'Australia/Sydney', colorScheme: 'light' };
-const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' });
+// Keep the Pages release gate on installed Chrome. Allow the same checks to
+// run locally against Playwright's pinned Chromium, Firefox and WebKit.
+const browsers = { chrome: chromium, chromium, firefox, webkit };
+const engine = process.env.TOUR_BROWSER || 'chrome';
+assert(Object.hasOwn(browsers, engine), 'Choose chrome, chromium, firefox or webkit.');
+const launchOptions = engine === 'chrome'
+  ? (process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' })
+  : {};
+const browser = await browsers[engine].launch(launchOptions);
+console.log(`Browser: ${engine} ${browser.version()}`);
 
 function tourUrl(tour) {
   const route = tour.steps[0].route.replace(/^\//, '');
@@ -129,6 +138,10 @@ async function checkReviewBranches() {
     assert.match(await practice.getByRole('status').innerText(), /Example 02 removed.*Example 01 is still selected/);
     await page.keyboard.press('Tab');
     assert(await root.locator('[data-sgt="next"]').evaluate((button) => button === document.activeElement));
+    await page.keyboard.press('Shift+Tab');
+    assert(await practice.getByRole('status').evaluate((status) => status === document.activeElement));
+    await page.keyboard.press('Tab');
+    assert(await root.locator('[data-sgt="next"]').evaluate((button) => button === document.activeElement));
     await page.keyboard.press('Enter');
     console.log('order-management: sample removal retains the available order and Next remains keyboard accessible');
 
@@ -152,9 +165,41 @@ async function checkReviewBranches() {
   }
 }
 
+async function checkMapGuide() {
+  const tour = tours.find((entry) => entry.id === 'order-management');
+  const step = tour.steps.findIndex((item) => item.guide === 'markers') + 1;
+  assert(step > 0, 'The Order Management tour links to its markers guide');
+  const page = await browser.newPage(options);
+  try {
+    const root = await openTour(page, tour, step);
+    const link = root.getByRole('link', { name: /Map controls guide/ });
+    await link.waitFor();
+    for (const width of [1440, 1024]) {
+      await page.setViewportSize({ width, height: 790 });
+      await page.waitForFunction(() => {
+        const tips = [...document.querySelectorAll('.sgt-tip')]
+          .filter((tip) => getComputedStyle(tip).visibility === 'visible')
+          .map((tip) => tip.getBoundingClientRect())
+          .filter((box) => box.width > 0 && box.height > 0);
+        return tips.length >= 2 && tips.every((a, index) => tips.slice(index + 1).every((b) =>
+          a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+      }, undefined, { timeout: 5000 });
+    }
+    const [guide] = await Promise.all([page.waitForEvent('popup'), link.click()]);
+    await guide.getByRole('heading', { name: 'Map controls', exact: true }).waitFor();
+    assert.equal(guide.url(), new URL('tour/map-guide.html#markers', base).href);
+    await guide.close();
+    assert.equal(await root.getAttribute('data-step'), String(step));
+    console.log('order-management: map prompts fit desktop and laptop; the guide keeps the tour step');
+  } finally {
+    await page.close();
+  }
+}
+
 try {
   for (const tour of tours) await walk(tour);
   await checkReviewBranches();
+  await checkMapGuide();
 } finally {
   await browser.close();
 }

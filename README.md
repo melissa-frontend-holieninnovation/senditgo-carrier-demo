@@ -35,3 +35,5 @@ Open a tour in a browser window at least 1024 pixels wide.
 - [Route Planning](https://melissa-frontend-holieninnovation.github.io/senditgo-carrier-demo/run-management/route-planning/?tour=route-planning)
 
 The workflow adds the guided tours from `.github/guided-tour/src` after preparing the upstream demo. The published inventory includes the final HTML and tour runtime hashes. Chrome follows each tour to its end screen before upload and again on the live site. Scheduled checks with no upstream changes compare the live tour assets with the version in this repository.
+
+The [Map controls guide](https://melissa-frontend-holieninnovation.github.io/senditgo-carrier-demo/tour/map-guide.html) opens separately from the Order Management and Route Planning tours. Reviewers can exercise the existing role wizard in an isolated browser context with `node .github/guided-tour/tools/roles-smoke.mjs <demo-base-url/> chromium` (also supports firefox and webkit).
