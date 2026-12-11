@@ -82,8 +82,10 @@ async function walk(tour) {
       }
 
       const action = step.advanceOn === 'click' ? target : main.locator('[data-sgt="next"]');
-      assert.equal(await action.evaluate((element) => element === document.activeElement), true, tour.id + ' keyboard focus at step ' + number);
-      await page.keyboard.press('Enter');
+      // A ringed checkbox row hands the focus to its checkbox, which Space toggles (Enter does not).
+      assert.equal(await action.evaluate((element) => element === document.activeElement || element.contains(document.activeElement)), true, tour.id + ' keyboard focus at step ' + number);
+      const box = await page.evaluate(() => document.activeElement.matches('input[type="checkbox"], input[type="radio"]'));
+      await page.keyboard.press(box ? 'Space' : 'Enter');
     }
     await root.locator('.sgt-card--end').waitFor();
     assert.equal(await root.getByRole('heading').innerText(), tour.end.title);

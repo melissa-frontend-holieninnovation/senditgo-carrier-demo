@@ -13,6 +13,8 @@ const RING_PAD = 4;
 const MISSING_AFTER_MS = 4000;
 const WRONG_PAGE_AFTER_MS = 1200;
 const REOPEN_AFTER_MS = 600;
+// How long after a step first takes the focus it takes it back from the page (see tick).
+const REFOCUS_WITHIN_MS = 1500;
 const THEME_WAIT_MS = 5000;
 /** The demo's own light/dark switch in the header. */
 export const THEME_TOGGLE_TESTID = 'theme-toggle';
@@ -225,6 +227,7 @@ export function createTourRunner({
     state.live = root.querySelector('.sgt-live');
     doc.addEventListener('keydown', onKeydown, true);
     doc.addEventListener('click', onClick, true);
+    doc.addEventListener('pointerdown', onVisitorInput, true);
     state.frame = win.requestAnimationFrame(tick);
   }
 
@@ -242,6 +245,9 @@ export function createTourRunner({
     state.missingSince = 0;
     state.scrolled = false;
     state.focused = false;
+    state.focusedAt = 0;
+    state.focusTarget = null;
+    state.visitorActed = false;
   }
 
   function addSelectionPractice(tip, nextButton) {
@@ -390,13 +396,26 @@ export function createTourRunner({
     }
   }
 
+  /** The element itself when it takes the focus, else the first control inside it that does. */
+  function focusableIn(element) {
+    const focusable =
+      'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
+    return element.matches(focusable)
+      ? element
+      : element.querySelector(focusable) || element;
+  }
+
   function focusStep(step, mainElement) {
     if (state.focused) return;
     state.focused = true;
+    if (!state.focusedAt) state.focusedAt = Date.now();
     const nextButton = state.prompts[0].tip.querySelector('[data-sgt="next"]');
     // On a click step the user has to activate the real control, so it gets the focus:
-    // Enter or Space then works for keyboard users exactly as a click does.
-    const target = step.advanceOn === 'click' ? mainElement : nextButton;
+    // Enter or Space then works for keyboard users exactly as a click does. A ringed label
+    // around a native control (a checkbox row) hands the focus to the control inside it.
+    const target =
+      step.advanceOn === 'click' ? focusableIn(mainElement) : nextButton;
+    state.focusTarget = target;
     try {
       target.focus({ preventScroll: true });
       if (doc.activeElement !== target)
@@ -694,6 +713,18 @@ export function createTourRunner({
     if (mainShown) {
       state.missingSince = 0;
       if (dropCard('unavailable') || dropCard('lost')) state.focused = false;
+      // A dialog of the app that closes just after the step began hands the focus back to
+      // where it was opened from (the page, or another control now in that place): take it
+      // back, for a short while only and never after the visitor has pressed or clicked.
+      const active = doc.activeElement;
+      if (
+        state.focused &&
+        !state.visitorActed &&
+        Date.now() - state.focusedAt < REFOCUS_WITHIN_MS &&
+        active !== state.focusTarget &&
+        !(active && state.root.contains(active))
+      )
+        state.focused = false;
       setPhase('step', stepSpoken(step));
       focusStep(step, main.element);
       return;
@@ -742,7 +773,13 @@ export function createTourRunner({
     }, 0);
   }
 
+  /** Any press or click of the visitor's own: the step stops taking the focus back. */
+  function onVisitorInput() {
+    if (state) state.visitorActed = true;
+  }
+
   function onKeydown(event) {
+    onVisitorInput();
     if (event.key !== 'Escape' || !state) return;
     const active = doc.activeElement;
     const step = currentStep();
@@ -766,6 +803,7 @@ export function createTourRunner({
     win.cancelAnimationFrame(finished.frame);
     doc.removeEventListener('keydown', onKeydown, true);
     doc.removeEventListener('click', onClick, true);
+    doc.removeEventListener('pointerdown', onVisitorInput, true);
     finished.root.remove();
     win.dispatchEvent(
       new win.CustomEvent('senditgo-tour', {

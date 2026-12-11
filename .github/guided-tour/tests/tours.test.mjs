@@ -338,9 +338,10 @@ const normalised = (target) => {
   const anchor = describeAnchor(target);
   return `${anchor.kind}:${anchor.value}`;
 };
-// Everything a page tour may ask the visitor to click: navigation, and panels or views it
-// opens. Any other click target fails, however it is written, so a click that saves, submits,
-// assigns or applies something cannot slip in.
+// Everything a page tour may ask the visitor to click: navigation, panels or views it
+// opens, and the Roster editor's draft selections, which Cancel and its discard throw away
+// (11 Dec 2026). Any other click target fails, however it is written, so a click that saves,
+// submits, assigns or applies something cannot slip in.
 const PAGE_TOUR_CLICKS = new Set([
   'exact:rail-left-open',
   'exact:rail-right-open',
@@ -349,6 +350,12 @@ const PAGE_TOUR_CLICKS = new Set([
   'prefix:pending-select-',
   'css:[data-testid^="roster-chip-"] button',
   'exact:roster-driver-leave',
+  'exact:roster-panel-assign-shifts',
+  'exact:roster-shifts-select-all',
+  'prefix:roster-shift-all-',
+  'css:[data-testid^="roster-shift-chip-"]:not(:disabled)',
+  'exact:roster-shifts-cancel',
+  'exact:unsaved-discard',
 ]);
 const clickTargets = (tour) =>
   tour.steps
@@ -376,6 +383,7 @@ test('the three page tours start on their own page and only explain', () => {
   // selector list next to an allowed control.
   for (const target of [
     'rp-submit',
+    'roster-shifts-save',
     'css:[data-testid="rp-submit"]',
     { testid: 'pending-order-add-', match: 'prefix' },
     `css:[data-testid="om-view-toggle"] button[data-value="list"], [data-testid='rp-submit']`,
