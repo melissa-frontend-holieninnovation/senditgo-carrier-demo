@@ -1,4 +1,4 @@
-import{r as c,e9 as x,j as s,aL as m,bf as g,y as u,bP as f,N as t,P as a,k as n,ea as j}from"./index-a-rIErGG.js";import{d as $,b as y,u as v}from"./index-V3sYysvW.js";import{I as o}from"./parts-Mg8sIv0C.js";import"./CopyOutlined-DkCbu2a0.js";const G=n.div`
+import{r as c,e9 as x,j as s,aL as m,bf as g,y as u,bP as f,N as t,P as a,k as n,ea as j}from"./index-TfRI-nUF.js";import{d as $,b as y,u as v}from"./index-Ce_obtnB.js";import{I as o}from"./parts--TDp4Gmo.js";import"./CopyOutlined-AVIIZwe6.js";const G=n.div`
   display: grid;
   gap: ${t.sectionGap}px;
   align-content: start;
