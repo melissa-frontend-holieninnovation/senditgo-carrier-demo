@@ -1,20 +1,24 @@
-// Tour: Run Sheets, a run's stops, an Order's items and Reorder Stops (11 Dec 2026).
+// Tour: Run Sheets, view first: a run's progress, its stops, an Order's details and proof, the way to the Order, and
+// Reorder Stops (11 Dec 2026, current direction).
 //
 // The format is described at the top of dispatcher-day.js; `locales` and the Chinese twins at the top of insight.js.
 // Run Sheets stays in English when the demo is in Traditional Chinese, so the Chinese prompts name each control by
 // its English label on screen, in bold, with the Chinese meaning beside it.
 //
-// It opens Sophie Taylor's Run Sheet 48214 (Scheduled, so its items and stops can still change), expands stop 1, opens
-// Edit items in place and leaves through Cancel, then starts Reorder Stops and leaves through Discard Stop Order. It
-// never saves an item, a report or a stop order.
+// It opens Run Sheet 48214 (Scheduled), expands stop 1 and its order (details and items as they are, read only; Edit
+// Order and Report Exception are in Order Status, Change Driver in Order Management), then starts Reorder Stops and leaves
+// through Discard Stop Order (unchanged). It then opens Run Sheet 48213 (on the road), stop 2: the proof of delivery and
+// a recorded exception, read only, and follows the order's link to Order Status. It never saves or reports anything.
 
 const SHEET = '/run-management/run-sheets/48214';
 const sheet = { route: SHEET, page: 'Run Sheet 48214', pageZh: '運送計劃 48214' };
+const ROAD = '/run-management/run-sheets/48213';
+const road = { route: ROAD, page: 'Run Sheet 48213', pageZh: '運送計劃 48213' };
 
 export const runSheets = {
   id: 'run-sheets',
-  title: 'Run Sheets: stops, items and stop order',
-  titleZh: '運送計劃：站點、品項與站點順序',
+  title: 'Run Sheets: progress, stops, proof and stop order',
+  titleZh: '運送計劃：進度、站點、簽收證明與站點順序',
   locales: ['en', 'zh-TW'],
   back: true,
   minWidth: 1024,
@@ -23,6 +27,15 @@ export const runSheets = {
       ...sheet,
       advanceOn: 'next',
       prompts: [
+        {
+          target: 'rs-read-first',
+          label: 'Run Sheet status',
+          labelZh: '運送計劃狀態',
+          kind: 'callout',
+          side: 'left',
+          text: 'Where this run stands: its status and what comes next.',
+          textZh: '這個運送計劃目前的狀況：狀態與下一步。',
+        },
         {
           target: 'rs-stops',
           label: 'Stops',
@@ -76,18 +89,17 @@ export const runSheets = {
           labelZh: '品項',
           kind: 'callout',
           side: 'left',
-          text: 'Each order edits its own items here, in place, with **Edit items**. There is no separate edit window.',
-          textZh: '每筆訂單都在這裡用**Edit items**（編輯品項）直接編輯自己的品項，不會另開編輯視窗。',
+          text: 'The order’s delivery details and items, as they are. A run sheet is for watching the run: nothing on the order is edited here.',
+          textZh: '這筆訂單的配送資料與品項，照實顯示。運送計劃用來查看運送進度，這裡不編輯訂單。',
         },
         {
-          target: { testid: 'rs-report-', match: 'prefix' },
-          label: 'Report Exception',
-          labelZh: 'Report Exception（回報異常）',
+          target: { testid: 'rs-open-order-', match: 'prefix' },
+          label: 'Open in Order Status',
+          labelZh: 'Open in Order Status（在訂單狀態開啟）',
           kind: 'callout',
           side: 'left',
-          text: '**Report Exception** belongs to this order, never to the whole run.',
-          textZh: '**Report Exception**（回報異常）屬於這筆訂單，而不是整個運送計劃。',
-          optional: true,
+          text: '**Open in Order Status** goes to this order, where **Edit Order** (details and items) and **Report Exception** are.',
+          textZh: '**Open in Order Status**（在訂單狀態開啟）會前往這筆訂單，**Edit Order**（編輯訂單，含配送資料與品項）與**Report Exception**（回報異常）都在那裡。',
         },
         {
           target: 'rs-stop-actions',
@@ -95,64 +107,9 @@ export const runSheets = {
           labelZh: '訂單操作',
           kind: 'callout',
           side: 'top',
-          text: '**Change Driver** and **Delay Delivery** sit here; Return to Unallocated and Remove Order are in the menu beside them.',
-          textZh: '**Change Driver**（更換司機）與**Delay Delivery**（延後配送）在這裡；Return to Unallocated 與 Remove Order 在旁邊的選單中。',
+          text: '**Delay Delivery**, **Return to Unallocated** and **Remove Order** stay here. **Change Driver** opens in Order Management.',
+          textZh: '**Delay Delivery**（延後配送）、**Return to Unallocated**（退回未分配）與**Remove Order**（移除訂單）仍在這裡；**Change Driver**（更換司機）則在訂單管理開啟。',
           optional: true,
-        },
-      ],
-    },
-    {
-      ...sheet,
-      advanceOn: 'click',
-      skipWhen: 'css:[data-testid^="order-edit-items-"]',
-      prompts: [
-        {
-          target: { testid: 'rs-edit-items-', match: 'prefix' },
-          label: 'Edit items',
-          labelZh: 'Edit items（編輯品項）',
-          kind: 'hotspot',
-          side: 'left',
-          text: 'Click **Edit items**.',
-          textZh: '點選**Edit items**（編輯品項）。',
-        },
-      ],
-    },
-    {
-      ...sheet,
-      advanceOn: 'next',
-      prompts: [
-        {
-          target: 'css:[data-testid^="order-edit-items-"]',
-          label: 'Item quantities',
-          labelZh: '品項數量',
-          kind: 'callout',
-          side: 'left',
-          text: 'Change a quantity or take an item off before pickup. Existing items only; the order keeps at least one.',
-          textZh: '取件前可修改數量或移除品項。僅限既有品項，訂單至少保留一項。',
-        },
-        {
-          target: 'css:[data-testid^="rs-edit-"][data-testid$="-actions"]',
-          label: 'Save Changes',
-          labelZh: 'Save Changes（儲存變更）',
-          kind: 'callout',
-          side: 'top',
-          text: '**Save Changes** checks and saves; **Cancel** keeps the items as they were.',
-          textZh: '**Save Changes**（儲存變更）會檢查並儲存；**Cancel**（取消）則維持原本的品項。',
-        },
-      ],
-    },
-    {
-      ...sheet,
-      advanceOn: 'click',
-      prompts: [
-        {
-          target: 'css:[data-testid^="rs-edit-"][data-testid$="-cancel"]',
-          label: 'Cancel',
-          labelZh: 'Cancel（取消）',
-          kind: 'hotspot',
-          side: 'top',
-          text: 'Click **Cancel**: nothing is saved in this tour.',
-          textZh: '點選**Cancel**（取消）：本導覽不會儲存任何內容。',
         },
       ],
     },
@@ -228,11 +185,136 @@ export const runSheets = {
         },
       ],
     },
+    {
+      ...sheet,
+      advanceOn: 'click',
+      prompts: [
+        {
+          target: 'rs-tr-drv-03',
+          label: 'Run Sheet 48213',
+          labelZh: '運送計劃 48213',
+          kind: 'hotspot',
+          side: 'right',
+          text: 'Now open run sheet **48213**, which is on the road.',
+          textZh: '接著開啟正在運送中的運送計劃**48213**。',
+        },
+      ],
+    },
+    {
+      ...road,
+      advanceOn: 'next',
+      prompts: [
+        {
+          target: 'rs-read-first',
+          label: 'Run Sheet status',
+          labelZh: '運送計劃狀態',
+          kind: 'callout',
+          side: 'left',
+          text: 'On the road: the progress so far and when the driver is due back.',
+          textZh: '運送中：目前的進度，以及司機預計返回的時間。',
+        },
+      ],
+    },
+    {
+      ...road,
+      advanceOn: 'click',
+      skipWhen: 'rs-stop-level',
+      prompts: [
+        {
+          target: 'rs-stop-2',
+          label: 'Stop 2',
+          labelZh: '第 2 站',
+          kind: 'hotspot',
+          side: 'left',
+          text: 'Open stop 2, already reached.',
+          textZh: '開啟已抵達的第 2 站。',
+        },
+      ],
+    },
+    {
+      ...road,
+      advanceOn: 'click',
+      skipWhen: 'css:[data-testid^="rs-proof-S"]',
+      prompts: [
+        {
+          target: 'rs-proof-toggle',
+          label: 'Proof of delivery',
+          labelZh: 'Proof of delivery（簽收證明）',
+          kind: 'hotspot',
+          side: 'left',
+          text: 'Open **Proof of delivery**.',
+          textZh: '展開**Proof of delivery**（簽收證明）。',
+        },
+      ],
+    },
+    {
+      ...road,
+      advanceOn: 'next',
+      prompts: [
+        {
+          target: 'rs-proof',
+          label: 'Proof of delivery',
+          labelZh: '簽收證明',
+          kind: 'callout',
+          side: 'left',
+          text: 'The proof as recorded for each order at this stop: who signed, when and how.',
+          textZh: '依紀錄顯示這一站每筆訂單的簽收證明：簽收人、時間與方式。',
+        },
+      ],
+    },
+    {
+      ...road,
+      advanceOn: 'click',
+      skipWhen: 'css:[data-testid="rs-order-items-panel-S0170044"]',
+      prompts: [
+        {
+          target: 'rs-order-items-S0170044',
+          label: 'S0170044 items',
+          labelZh: 'S0170044 品項',
+          kind: 'hotspot',
+          side: 'left',
+          text: 'Expand order **S0170044**, which has a reported exception.',
+          textZh: '展開有回報異常的訂單**S0170044**。',
+        },
+      ],
+    },
+    {
+      ...road,
+      advanceOn: 'click',
+      prompts: [
+        {
+          target: 'rs-open-order-S0170044',
+          label: 'Open in Order Status',
+          labelZh: 'Open in Order Status（在訂單狀態開啟）',
+          kind: 'hotspot',
+          side: 'left',
+          text: 'The recorded exception stays here, read only. Click **Open in Order Status** to go to the order.',
+          textZh: '已記錄的異常會留在這裡，唯讀。點選**Open in Order Status**（在訂單狀態開啟）前往這筆訂單。',
+        },
+      ],
+    },
+    {
+      route: '/run-management/order-status/S0170044',
+      page: 'Order S0170044',
+      pageZh: '訂單 S0170044',
+      advanceOn: 'next',
+      prompts: [
+        {
+          target: 'os-exceptions',
+          label: 'Exception reports',
+          labelZh: '異常回報紀錄',
+          kind: 'callout',
+          side: 'left',
+          text: 'The same record in Order Status, which owns the order’s work: Edit Order, Report Exception, Delay Delivery.',
+          textZh: '訂單狀態顯示同一筆紀錄，訂單相關的操作都在這裡：Edit Order（編輯訂單）、Report Exception（回報異常）、Delay Delivery（延後配送）。',
+        },
+      ],
+    },
   ],
   end: {
     title: "That's Run Sheets",
     titleZh: '運送計劃導覽結束',
-    text: 'Open any stop to edit its items in place, or reorder the stops with a draft you review before saving.',
-    textZh: '可開啟任何站點直接編輯品項，或用草稿調整站點順序並在儲存前檢視。',
+    text: 'Follow a run, open its stops, proof and exceptions, go to an order in Order Status, or reorder the stops with a draft you review before saving.',
+    textZh: '可追蹤運送進度、查看站點、簽收證明與異常，前往訂單狀態處理訂單，或用草稿調整站點順序並在儲存前檢視。',
   },
 };

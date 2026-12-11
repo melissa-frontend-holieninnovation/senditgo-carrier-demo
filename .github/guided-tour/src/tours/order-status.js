@@ -4,12 +4,15 @@
 // Order Status stays in English when the demo is in Traditional Chinese, so the Chinese prompts name each control by
 // its English label on screen, in bold, with the Chinese meaning beside it.
 //
-// Three fixtures, one per lifecycle, so the tour never teaches an action an Order cannot take:
-//   S0170024  Awaiting Pickup on Run Sheet 48214: Delay Delivery, Report Exception and an inline Edit Order.
-//   S0170005  Delivered and signed: its proof of delivery, read only.
+// Four fixtures, one per lifecycle, so the tour never teaches an action an Order cannot take:
+//   S0170024  Awaiting Pickup on Run Sheet 48214: Delay Delivery, Report Exception, an inline Edit Order and a direct
+//             link to its stop on the Run Sheet.
+//   S0170005  Delivered and signed: its proof of delivery; nothing to edit, while Report Exception keeps its own rules.
+//   S0170044  Completed with an exception: the recorded report, read only, and nothing left to report.
 //   S0170101  Unallocated: Set Delivery Date (the earliest day it can be scheduled; nothing is assigned).
-// Each Order is reached by its stage chip and its own row. The tour opens Edit Order and leaves through Cancel; it
-// never saves, reports, delays or sets a date.
+// Each Order is reached by its stage chip and its own row. The tour opens Edit Order and leaves through Cancel, and opens
+// Report Exception, picks a SKU and leaves through Close (the original Fleet form: worklist, type, quantity, photos,
+// comment, Add to List, Confirm Submit). It never saves, reports, delays or sets a date.
 
 const LIST = '/run-management/order-status';
 const list = { route: LIST, page: 'Order Status', pageZh: 'Order Status（訂單狀態）' };
@@ -81,6 +84,16 @@ export const orderStatus = {
           side: 'left',
           text: '**Delay Delivery** moves this delivery to a later date. **Report Exception** reports a damaged, missing or wrong item for this order.',
           textZh: '**Delay Delivery**（延後配送）把這筆配送移到較晚的日期。**Report Exception**（回報異常）回報這筆訂單的品項損壞、遺失或錯誤。',
+        },
+        {
+          target: 'os-open-runsheet',
+          label: 'Run Sheet',
+          labelZh: '運送計劃',
+          kind: 'callout',
+          side: 'left',
+          text: 'This link opens the order’s own stop on its run sheet, to see the route and the stop.',
+          textZh: '這個連結會直接開啟這筆訂單在運送計劃上的站點，查看路線與站點。',
+          optional: true,
         },
         {
           target: 'os-pod',
@@ -162,6 +175,88 @@ export const orderStatus = {
     {
       ...order('S0170024'),
       advanceOn: 'click',
+      skipWhen: 're-worklist',
+      prompts: [
+        {
+          target: 'os-quick-report',
+          label: 'Report Exception',
+          labelZh: 'Report Exception（回報異常）',
+          kind: 'hotspot',
+          side: 'left',
+          text: 'Click **Report Exception**. It opens the reporting form for this order.',
+          textZh: '點選**Report Exception**（回報異常），開啟這筆訂單的回報表單。',
+        },
+      ],
+    },
+    {
+      ...order('S0170024'),
+      advanceOn: 'click',
+      skipWhen: 're-form',
+      prompts: [
+        {
+          target: { testid: 're-sku-', match: 'prefix' },
+          label: 'Ordered items',
+          labelZh: 'Ordered items（訂單項目）',
+          kind: 'hotspot',
+          side: 'right',
+          text: 'Each item shows what is **Remaining** to report. Pick one to add an exception for it.',
+          textZh: '每個品項都顯示還能回報的數量（**Remaining**，剩餘數量）。點選一項，為它新增異常。',
+        },
+      ],
+    },
+    {
+      ...order('S0170024'),
+      advanceOn: 'next',
+      prompts: [
+        {
+          target: 're-type',
+          label: 'Select Report Type',
+          labelZh: 'Select Report Type（選擇回報類型）',
+          kind: 'callout',
+          side: 'left',
+          text: 'Choose **Missing**, **Damaged** or **Wrong Delivery**, then the affected quantity, up to what is available. Wrong Delivery also asks which package turned up.',
+          textZh: '選擇**Missing**（遺失）、**Damaged**（損壞）或**Wrong Delivery**（送錯包裹），再填影響數量，上限為可回報數量。送錯包裹還要選出實際送達的包裹。',
+        },
+        {
+          target: 're-photos',
+          label: 'Evidence Photos',
+          labelZh: 'Evidence Photos（佐證照片）',
+          kind: 'callout',
+          side: 'left',
+          text: 'Photos are optional, up to five. A comment is required, up to 500 characters.',
+          textZh: '照片可不附，最多五張。備註必填，最多 500 字。',
+          optional: true,
+        },
+        {
+          target: 're-add',
+          label: 'Add to List',
+          labelZh: 'Add to List（加入清單）',
+          kind: 'callout',
+          side: 'top',
+          text: '**Add to List** stages the entry. Add several, edit or remove them, then **Confirm Submit** asks you to check before anything is recorded.',
+          textZh: '**Add to List**（加入清單）會先暫存這筆。可加入多筆、編輯或移除，再按**Confirm Submit**（確認送出），確認後才會記錄。',
+          optional: true,
+        },
+      ],
+    },
+    {
+      ...order('S0170024'),
+      advanceOn: 'click',
+      prompts: [
+        {
+          target: 're-close',
+          label: 'Close',
+          labelZh: 'Close（關閉）',
+          kind: 'hotspot',
+          side: 'top',
+          text: 'Click **Close**: nothing is reported in this tour.',
+          textZh: '點選**Close**（關閉）：本導覽不會回報任何內容。',
+        },
+      ],
+    },
+    {
+      ...order('S0170024'),
+      advanceOn: 'click',
       prompts: [
         {
           target: 'os-clear-all',
@@ -222,8 +317,18 @@ export const orderStatus = {
           labelZh: '唯讀',
           kind: 'callout',
           side: 'left',
-          text: 'A signed or completed order is read only: there is no Edit Order. **View POD** opens this proof straight from the list.',
-          textZh: '已簽收或已完成的訂單為唯讀，沒有 Edit Order。**View POD**（查看簽收證明）可從清單直接開啟這份證明。',
+          text: 'A signed or completed order cannot be edited: there is no Edit Order. **View POD** opens this proof straight from the list.',
+          textZh: '已簽收或已完成的訂單不能編輯，沒有 Edit Order。**View POD**（查看簽收證明）可從清單直接開啟這份證明。',
+        },
+        {
+          target: 'os-quick-report',
+          label: 'Report Exception',
+          labelZh: 'Report Exception（回報異常）',
+          kind: 'callout',
+          side: 'left',
+          text: '**Report Exception** stays: a customer often finds a damaged or missing item after delivery. Damaged items on a run still on the road go back to the warehouse.',
+          textZh: '**Report Exception**（回報異常）仍可使用：客戶常在送達後才發現品項損壞或遺失。運送中的運送計劃上的損壞品項會送回倉庫。',
+          optional: true,
         },
       ],
     },
@@ -244,6 +349,75 @@ export const orderStatus = {
     {
       ...order('S0170005'),
       advanceOn: 'click',
+      skipWhen: 'css:[data-testid="os-stage-exception"][aria-pressed="true"]',
+      prompts: [
+        {
+          target: 'os-stage-exception',
+          label: 'Exception',
+          labelZh: 'Exception（異常）',
+          kind: 'hotspot',
+          text: 'Pick **Exception**: orders completed with a reported exception.',
+          textZh: '點選**Exception**（異常）：已完成但有回報異常的訂單。',
+        },
+      ],
+    },
+    {
+      ...order('S0170005'),
+      advanceOn: 'click',
+      prompts: [
+        {
+          target: row('S0170044'),
+          label: 'S0170044',
+          labelZh: '訂單 S0170044',
+          kind: 'hotspot',
+          side: 'right',
+          text: 'Open order **S0170044**.',
+          textZh: '開啟訂單**S0170044**。',
+        },
+      ],
+    },
+    {
+      ...order('S0170044'),
+      advanceOn: 'next',
+      prompts: [
+        {
+          target: 'os-exceptions',
+          label: 'Exception reports',
+          labelZh: '異常回報紀錄',
+          kind: 'callout',
+          side: 'left',
+          text: 'The recorded report: type, item, quantity, comment and who reported it. It is read only; Run Sheets and Order Management show the same record.',
+          textZh: '已記錄的回報：類型、品項、數量、備註與回報人。紀錄為唯讀，運送計劃與訂單管理顯示同一筆紀錄。',
+        },
+        {
+          target: 'os-quick-actions',
+          label: 'Order actions',
+          labelZh: '訂單操作',
+          kind: 'callout',
+          side: 'left',
+          text: 'Every item is already reported, so **Report Exception** is not offered again.',
+          textZh: '所有品項都已回報，因此不會再提供**Report Exception**（回報異常）。',
+          optional: true,
+        },
+      ],
+    },
+    {
+      ...order('S0170044'),
+      advanceOn: 'click',
+      prompts: [
+        {
+          target: 'os-clear-all',
+          label: 'Clear Filters',
+          labelZh: 'Clear Filters（清除篩選）',
+          kind: 'hotspot',
+          text: 'Click **Clear Filters** again.',
+          textZh: '再次點選**Clear Filters**（清除篩選）。',
+        },
+      ],
+    },
+    {
+      ...order('S0170044'),
+      advanceOn: 'click',
       skipWhen: 'css:[data-testid="os-stage-schedule"][aria-pressed="true"]',
       prompts: [
         {
@@ -257,7 +431,7 @@ export const orderStatus = {
       ],
     },
     {
-      ...order('S0170005'),
+      ...order('S0170044'),
       advanceOn: 'click',
       prompts: [
         {
@@ -281,8 +455,8 @@ export const orderStatus = {
           labelZh: 'Set Delivery Date（設定配送日期）',
           kind: 'callout',
           side: 'left',
-          text: '**Set Delivery Date** sets the earliest day this order can be scheduled. It assigns no driver and promises no delivery day.',
-          textZh: '**Set Delivery Date**（設定配送日期）設定這筆訂單最早可排程的日期，不會指派司機，也不保證配送日。',
+          text: '**Set Delivery Date** sets the earliest day this order can be scheduled; it assigns no driver. **Delay Delivery** is for an order already on a run sheet.',
+          textZh: '**Set Delivery Date**（設定配送日期）設定這筆訂單最早可排程的日期，不會指派司機。**Delay Delivery**（延後配送）則用於已排入運送計劃的訂單。',
         },
         {
           target: 'os-edit-order',
@@ -300,7 +474,7 @@ export const orderStatus = {
   end: {
     title: "That's Order Status",
     titleZh: '訂單狀態導覽結束',
-    text: 'Find any order, read its proof of delivery and act on it as its stage allows.',
-    textZh: '可尋找任何訂單、查看簽收證明，並依訂單階段進行操作。',
+    text: 'Find any order, read its proof of delivery, edit it or report an exception as its stage allows.',
+    textZh: '可尋找任何訂單、查看簽收證明，並依訂單階段編輯或回報異常。',
   },
 };

@@ -379,15 +379,25 @@ const PAGE_TOUR_CLICKS = new Set([
   'exact:os-row-S0170101',
   'exact:os-edit-order',
   'exact:os-edit-cancel',
-  // Run Sheets (11 Dec 2026): open a stop and an order, Edit items and its Cancel, back to Stops, Reorder Stops and
-  // Discard Stop Order. Nothing is saved.
+  // Report Exception (11 Dec 2026, the original Fleet form): opening it, picking a SKU (which only opens the editor;
+  // nothing is staged) and Close. Add to List, Confirm Submit and the confirm itself are never clicked.
+  'exact:os-quick-report',
+  'prefix:re-sku-',
+  'exact:re-close',
+  'exact:os-stage-exception',
+  'exact:os-row-S0170044',
+  // Run Sheets (11 Dec 2026, view first): open a stop and an order, back to Stops, Reorder Stops and Discard Stop Order;
+  // then Run Sheet 48213, its stop 2, its proof, an order and the link to that order in Order Status. Nothing is saved.
   'exact:rs-stop-1',
   'prefix:rs-order-items-',
-  'prefix:rs-edit-items-',
-  'css:[data-testid^="rs-edit-"][data-testid$="-cancel"]',
   'exact:rs-stop-back',
   'exact:rs-reorder',
   'exact:rs-reorder-cancel',
+  'exact:rs-tr-drv-03',
+  'exact:rs-stop-2',
+  'exact:rs-proof-toggle',
+  'exact:rs-order-items-S0170044',
+  'exact:rs-open-order-S0170044',
 ]);
 const clickTargets = (tour) =>
   tour.steps
@@ -611,7 +621,7 @@ test('the OM, Order Status and Run Sheets guides are bilingual and use the 11 De
     assert.deepEqual(validateTours([byId[id]]), [], id);
   }
   const words = JSON.stringify([byId['order-management'], byId['order-status'], byId['run-sheets']]);
-  for (const word of ['Change Driver', 'Delay Delivery', 'Return to Unallocated', 'Remove Order', 'Set Delivery Date', 'Reorder Stops', 'Edit Order', 'Edit items', 'Report Exception'])
+  for (const word of ['Change Driver', 'Delay Delivery', 'Return to Unallocated', 'Remove Order', 'Set Delivery Date', 'Reorder Stops', 'Edit Order', 'Report Exception', 'Open in Order Status'])
     assert.ok(words.includes(word), word);
   assert.doesNotMatch(words, /Reassign|Reschedul|Cancel Order|Reorder Stops On Map|Pending Orders/i);
   // Reorder Stops is taught in List AND Map on the OM page, and on a Run Sheet.
@@ -653,4 +663,28 @@ test('the Insight guide teaches the exports and the Operational Exceptions break
   assert.match(breakdown.text, /not a severity ranking/);
   assert.match(breakdown.textZh, /並不代表嚴重程度排序/);
   assert.doesNotMatch(JSON.stringify(insight), /Delivery delayed after arrival|darkest|most severe|您/);
+});
+
+// Order Status owns order-level work; Run Sheets is view first (11 Dec 2026, current direction).
+// calibration: putting the old `prefix:rs-edit-items-` click back in the Run Sheets guide and adding `re-confirm` as an
+// Order Status click each turned this red; both restored byte-identical (cmp).
+test('Run Sheets only views and links to Order Status; Order Status teaches Report Exception without submitting', () => {
+  const byId = Object.fromEntries(tours.map((tour) => [tour.id, tour]));
+  const all = (tour) => tour.steps.flatMap((step) => step.prompts.map((prompt) => normalised(prompt.target)));
+  const rs = byId['run-sheets'];
+  assert.ok(!all(rs).some((target) => /rs-edit|os-delivery-edit|rs-report-|order-edit-/.test(target)), 'no edit or report control on a Run Sheet');
+  assert.ok(clickTargets(rs).map(normalised).includes('exact:rs-open-order-S0170044'), 'the order link to Order Status');
+  assert.ok(rs.steps.some((step) => step.route === '/run-management/run-sheets/48213' && normalised(step.prompts[0].target) === 'exact:rs-proof'), 'proof of delivery on a run on the road');
+  assert.equal(rs.steps.at(-1).route, '/run-management/order-status/S0170044');
+  // The Reorder Stops steps are unchanged: Reorder Stops, the draft, Discard Stop Order, in that order.
+  const reorder = rs.steps.map((step) => normalised(step.prompts[0].target)).filter((t) => /rs-reorder|^exact:rs-stops$/.test(t));
+  assert.deepEqual(reorder, ['exact:rs-reorder', 'exact:rs-stops', 'exact:rs-reorder-cancel']);
+  const os = byId['order-status'];
+  const clicks = clickTargets(os).map(normalised);
+  for (const target of ['exact:os-quick-report', 'prefix:re-sku-', 'exact:re-close']) assert.ok(clicks.includes(target), target);
+  for (const target of ['exact:re-add', 'exact:re-submit', 'exact:re-confirm'])
+    assert.ok(!PAGE_TOUR_CLICKS.has(target) && !clicks.includes(target), `${target} is never clicked`);
+  // The recorded outcome on its own fixture, and the delivered Order keeps Report Exception.
+  assert.ok(os.steps.some((step) => step.route === '/run-management/order-status/S0170044' && normalised(step.prompts[0].target) === 'exact:os-exceptions'));
+  assert.ok(os.steps.some((step) => step.route === '/run-management/order-status/S0170005' && step.prompts.some((prompt) => normalised(prompt.target) === 'exact:os-quick-report')));
 });
