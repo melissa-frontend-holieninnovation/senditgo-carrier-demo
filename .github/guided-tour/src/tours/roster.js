@@ -1,62 +1,104 @@
 // Tour: the Roster, from the week board to booking leave.
 //
-// The format is described at the top of dispatcher-day.js. This tour starts on the
-// Roster page and never saves a Shift, working days or leave. In the driver panel it
-// has the visitor try bulk shift selection in the editor's draft (Select All, All Days,
-// one weekday), points at Save without asking for it, and leaves through Cancel, which
-// discards the draft, so the demo data stays as it was.
-// Controls that come and go (the search field folds into an icon while a driver is
-// open in a narrow window; leave buttons need the right role) are secondary notes,
-// so the tour never waits for them.
+// The format is described at the top of dispatcher-day.js; `locales` and the Chinese twins
+// (textZh, labelZh, pageZh, titleZh, messageZh) at the top of insight.js. The Roster itself
+// stays in English when the demo is in Traditional Chinese (Profile says only Insight is
+// translated), so the Chinese prompts name each control by its English label on screen,
+// in bold, with the Chinese meaning beside it.
+//
+// This tour starts on the Roster page and never saves a Shift, working days or leave. It
+// names the two Roster views, then in the driver panel (By driver) has the visitor try
+// bulk shift selection in the editor's draft: Assign All, All Days for one shift, one
+// weekday unticked, the partial selection that leaves. It points at Save without asking
+// for it, and leaves through Cancel, which discards the draft, so the demo data stays as
+// it was (11 Dec 2026, Roster By driver: Assign All and guided selection).
+// Controls that come and go (the search field folds into an icon while a driver is open in
+// a narrow window; leave buttons need the right role) are secondary notes, so the tour
+// never waits for them. A step whose control can be absent for a good reason (a role that
+// may not assign Shifts, a selection with no whole shift left) says why and offers Continue.
+
+// The editor is open: the Assign All row is on screen.
+const EDITOR = 'roster-shifts-bulk';
+// The first shift whose every available day is selected (All Days checked). Read from aria-checked, which the app
+// sets when it draws: the browser flips a checkbox's own checked state before the click reaches the tour, so a
+// `:checked` selector would already point at the next shift when the tour checks what was clicked.
+const WHOLE_SHIFT = 'css:[data-testid^="roster-shift-all-"]:has(input[aria-checked="true"])';
+// A selected, selectable weekday in a shift that is selected as a whole and has more than one
+// day, so unticking it leaves that shift partly selected.
+const DAY_TO_UNTICK =
+  'css:[data-testid^="roster-shift-block-"]:has([data-testid^="roster-shift-all-"] input[aria-checked="true"]):has([role="group"] > :nth-child(2)) [data-testid^="roster-shift-chip-"][aria-checked="true"]:not(:disabled)';
+
+const page = { route: '/roster', page: 'Roster', pageZh: 'Roster（排班表）' };
 
 export const roster = {
   id: 'roster',
   title: 'Who works when: the Roster',
+  titleZh: '誰在何時上班：排班表',
+  locales: ['en', 'zh-TW'],
   minWidth: 1024,
   steps: [
     {
-      route: '/roster',
-      page: 'Roster',
+      ...page,
       advanceOn: 'next',
       prompts: [
         {
           target: 'roster-week-board',
           label: 'the week',
+          labelZh: '本週',
           kind: 'callout',
           side: 'top',
           text: 'Each column is one day: who is **available**, **on duty**, **free** or **on leave**.',
+          textZh: '每一欄是一天：哪些司機**可排班**、**執勤中**、**空檔**或**請假**。',
         },
         {
           target: 'roster-week-nav',
           label: 'Week',
+          labelZh: '週次',
           kind: 'callout',
           text: 'Go to another week, or click the dates to pick one.',
+          textZh: '切換到其他週，或點選日期挑選週次。',
         },
       ],
     },
     {
-      route: '/roster',
-      page: 'Roster',
+      ...page,
+      advanceOn: 'next',
+      prompts: [
+        {
+          target: 'roster-view',
+          label: 'Roster view',
+          labelZh: 'Roster view（排班檢視）',
+          kind: 'callout',
+          text: '**By driver** shows each driver’s week, and this tour uses it. **By shift** staffs every shift of the week at once.',
+          textZh: '**By driver**（依司機）顯示每位司機的一週，本導覽使用此檢視。**By shift**（依班次）一次配置整週的每個班次。',
+        },
+      ],
+    },
+    {
+      ...page,
       advanceOn: 'next',
       // The tick boxes in front of each name only show on hover, so the tour does not point at them.
       prompts: [
         {
           target: 'roster-weekends',
           label: 'Weekends',
+          labelZh: 'Weekends（週末）',
           kind: 'callout',
           text: 'Show or hide **Saturday** and **Sunday**.',
+          textZh: '顯示或隱藏**週六**與**週日**。',
         },
         {
           target: 'roster-search',
           label: 'Search drivers',
+          labelZh: 'Search drivers（搜尋司機）',
           kind: 'callout',
           text: 'Find a driver by name.',
+          textZh: '依姓名尋找司機。',
         },
       ],
     },
     {
-      route: '/roster',
-      page: 'Roster',
+      ...page,
       advanceOn: 'click',
       skipWhen: 'roster-panel',
       prompts: [
@@ -64,238 +106,324 @@ export const roster = {
           // The name button only: the tick box beside it selects the driver instead.
           target: 'css:[data-testid^="roster-chip-"] button',
           label: "a driver's name",
+          labelZh: '司機姓名',
           kind: 'hotspot',
           side: 'right',
           text: "Click a driver's name to see their week.",
+          textZh: '點選司機姓名，查看這位司機的一週。',
         },
       ],
     },
     {
       // Straight after the step that opens the panel, so closing the panel brings that step back.
-      route: '/roster',
-      page: 'Roster',
+      // Over once the shift editor is open, however it was opened: a visitor who opens Assign
+      // Shifts here (it sits in the ringed Shift Assignments) and works in the editor moves on
+      // to Assign All instead of waiting for This week, which the editor scrolls away.
+      ...page,
       advanceOn: 'next',
+      skipWhen: EDITOR,
       prompts: [
         {
           target: 'roster-panel-week',
           label: 'This week',
+          labelZh: 'This week（本週）',
           kind: 'callout',
           side: 'left',
           text: 'The days this driver works this week.',
+          textZh: '這位司機本週上班的日子。',
         },
         {
           target: 'roster-panel-shifts',
           label: 'Shift Assignments',
+          labelZh: 'Shift Assignments（班次配置）',
           kind: 'callout',
           side: 'left',
           text: 'Their **Shift Assignments**: where and when they deliver. **Assign Shifts** changes them.',
+          textZh: '**Shift Assignments**（班次配置）：在哪裡、何時配送。**Assign Shifts**（配置班次）可以修改。',
         },
       ],
     },
     {
-      // Opens the editor in place; a role that may not assign Shifts has no button, and the
-      // step shows "Can't find" rather than skipping, as for any other missing main control.
-      route: '/roster',
-      page: 'Roster',
+      // Opens the editor in place. A role that may not assign Shifts has no button: the step
+      // says so and continues to Driver Leave, instead of waiting for a control that never comes.
+      ...page,
       advanceOn: 'click',
-      skipWhen: 'roster-shifts-bulk',
+      skipWhen: EDITOR,
+      unavailable: {
+        when: 'css:[data-testid="roster-panel-shifts"]:not([data-editing]):not(:has([data-testid="roster-panel-assign-shifts"], [data-testid="roster-panel-shifts-retry"]))',
+        message: 'This role cannot assign shifts, so there is no Assign Shifts here. Continue to Driver Leave.',
+        messageZh: '這個角色不能配置班次，所以這裡沒有 Assign Shifts。請繼續前往 Driver Leave（司機請假）。',
+        action: 'continue',
+        nextStep: 'driver-leave',
+      },
       prompts: [
         {
           target: 'roster-panel-assign-shifts',
           label: 'Assign Shifts',
+          labelZh: 'Assign Shifts（配置班次）',
           kind: 'hotspot',
           side: 'left',
           text: '**Assign Shifts** opens the shift days this driver can be given.',
+          textZh: '**Assign Shifts**（配置班次）會列出這位司機可以配置的班次日期。',
         },
       ],
     },
     {
-      // Skipped when every available day is on already: the button then reads Clear Selection.
-      route: '/roster',
-      page: 'Roster',
+      // Skipped when every available day is on already: the button then reads Clear All.
+      ...page,
       advanceOn: 'click',
       skipWhen: 'css:[data-testid="roster-shifts-select-all"][data-all="true"]',
       prompts: [
         {
           target: 'roster-shifts-select-all',
-          label: 'Select All',
+          label: 'Assign All',
+          labelZh: 'Assign All（全部配置）',
           kind: 'hotspot',
           side: 'left',
-          text: 'Select all available shift days at once.',
+          text: 'Select all available shift days. Nothing is saved yet.',
+          textZh: '選取所有可配置的班次日期，尚未儲存。',
         },
       ],
     },
     {
-      route: '/roster',
-      page: 'Roster',
+      ...page,
       advanceOn: 'next',
       prompts: [
         {
           target: 'roster-shifts-count',
           label: 'shift days selected',
+          labelZh: 'shift days selected（已選班次日期）',
           kind: 'callout',
           side: 'left',
           text: 'Only available days count. A day on leave or outside working hours can’t be selected.',
+          textZh: '只計算可配置的日期。請假或超出工作時段的日期無法選取。',
         },
         // Only for a driver with a day that can't be selected (most drivers in the demo have one).
         {
           target: { testid: 'roster-shift-why-', match: 'prefix' },
           label: 'the reason',
+          labelZh: '原因',
           kind: 'callout',
           side: 'left',
           text: 'Each shift says why a day can’t be selected.',
+          textZh: '每個班次都會說明哪些日期無法選取，以及原因。',
           optional: true,
         },
       ],
     },
     {
-      route: '/roster',
-      page: 'Roster',
+      ...page,
       advanceOn: 'next',
       prompts: [
         {
           target: 'roster-shifts-select-all',
-          label: 'Select All',
+          label: 'Clear All',
+          labelZh: 'Clear All（全部取消）',
           kind: 'callout',
           side: 'left',
-          text: 'A shift that overlaps one the driver is already on is never selected in bulk.',
+          text: 'With every available day selected it reads **Clear All**. A shift that overlaps one the driver is already on is never selected in bulk.',
+          textZh: '全部可配置日期都選取後，按鈕會變成 **Clear All**（全部取消）。與司機已在的班次時間重疊的班次，不會被一次選取。',
         },
         // Shown when the last bulk selection left an overlapping shift out.
         {
           target: 'roster-shifts-skipped',
           label: 'left out',
+          labelZh: '未選取',
           kind: 'callout',
           side: 'left',
           text: 'This note names the shift that was left out, and why.',
+          textZh: '這則說明會列出未選取的班次及原因。',
           optional: true,
         },
       ],
     },
     {
-      route: '/roster',
-      page: 'Roster',
+      // A selection with no whole shift left (the visitor cleared them) continues to single days.
+      ...page,
+      id: 'whole-shift',
       advanceOn: 'click',
+      unavailable: {
+        when: EDITOR,
+        message: 'No shift has every day selected right now. Continue to single days.',
+        messageZh: '目前沒有全部日期都已選取的班次。請繼續調整個別日期。',
+        action: 'continue',
+        nextStep: 'single-day',
+      },
       prompts: [
         {
-          target: { testid: 'roster-shift-all-', match: 'prefix' },
+          target: WHOLE_SHIFT,
           label: 'All Days',
+          labelZh: 'All Days（所有日期）',
           kind: 'hotspot',
           side: 'left',
-          text: 'Select or clear every day for this shift.',
+          text: 'Adjust a whole shift without changing the others.',
+          textZh: '一次調整整個班次，不影響其他班次。',
         },
       ],
     },
     {
-      route: '/roster',
-      page: 'Roster',
+      ...page,
+      id: 'single-day',
       advanceOn: 'click',
+      unavailable: {
+        when: EDITOR,
+        message: 'No whole shift has a day to untick right now. Continue to the selection.',
+        messageZh: '目前沒有可取消個別日期的完整班次。請繼續查看選取狀態。',
+        action: 'continue',
+        nextStep: 'partial',
+      },
       prompts: [
         {
-          // A day that can't be selected is a disabled chip; the step points at one that can.
-          target: 'css:[data-testid^="roster-shift-chip-"]:not(:disabled)',
+          // A day that can't be selected is a disabled chip; the step points at one that is on.
+          target: DAY_TO_UNTICK,
           label: 'a weekday',
+          labelZh: '某一天',
           kind: 'hotspot',
           side: 'left',
-          text: "Adjust individual days to suit the driver's availability.",
+          text: 'Untick days the driver will not work.',
+          textZh: '取消勾選司機不上班的日期。',
         },
       ],
     },
     {
-      route: '/roster',
-      page: 'Roster',
+      ...page,
+      id: 'partial',
+      advanceOn: 'next',
+      prompts: [
+        {
+          target: 'roster-shifts-select-all',
+          label: 'Assign All',
+          labelZh: 'Assign All（全部配置）',
+          kind: 'callout',
+          side: 'left',
+          text: 'Some days are selected now, so it reads **Assign All** again: it selects the rest. The count follows every change.',
+          textZh: '目前只選取部分日期，按鈕又變回 **Assign All**（全部配置），可選取其餘日期。已選數量會隨每次變更更新。',
+        },
+        // Shown while a shift is partly selected.
+        {
+          target: 'css:[data-testid^="roster-shift-all-"]:has(input[aria-checked="mixed"])',
+          label: 'All Days',
+          labelZh: 'All Days（所有日期）',
+          kind: 'callout',
+          side: 'left',
+          text: 'A dash means only some of this shift’s days are selected.',
+          textZh: '橫線表示這個班次只選取了部分日期。',
+          optional: true,
+        },
+      ],
+    },
+    {
+      ...page,
       advanceOn: 'next',
       prompts: [
         {
           target: 'roster-shifts-save',
           label: 'Save',
+          labelZh: 'Save（儲存）',
           kind: 'callout',
           side: 'top',
-          text: 'Review your selections and save the changes.',
+          text: 'Review your selection, then save.',
+          textZh: '確認選取內容後再儲存。',
         },
       ],
     },
     {
       // Over once the editor is closed: by Cancel and its discard below, or by a save.
-      route: '/roster',
-      page: 'Roster',
+      ...page,
       advanceOn: 'click',
       skipWhen: 'css:[data-testid="unsaved-discard"], [data-testid="roster-panel-assign-shifts"]',
       prompts: [
         {
           target: 'roster-shifts-cancel',
           label: 'Cancel',
+          labelZh: 'Cancel（取消）',
           kind: 'hotspot',
           side: 'top',
-          text: '**Cancel** discards these selections, so this demo stays as it was.',
+          text: '**Cancel** discards your changes, so this demo stays as it was.',
+          textZh: '**Cancel**（取消）會捨棄變更，展示資料維持原狀。',
         },
       ],
     },
     {
-      route: '/roster',
-      page: 'Roster',
+      ...page,
       advanceOn: 'click',
       skipWhen: 'roster-panel-assign-shifts',
       prompts: [
         {
           target: 'unsaved-discard',
           label: 'Discard Changes And Leave',
+          labelZh: 'Discard Changes And Leave（捨棄變更並離開）',
           kind: 'hotspot',
           side: 'bottom',
           text: '**Discard Changes And Leave** closes the editor without saving.',
+          textZh: '**Discard Changes And Leave**（捨棄變更並離開）會關閉編輯，不儲存。',
         },
       ],
     },
     {
-      route: '/roster',
-      page: 'Roster',
+      ...page,
+      id: 'driver-leave',
       advanceOn: 'click',
       prompts: [
         {
           target: 'roster-driver-leave',
           label: 'Driver Leave',
+          labelZh: 'Driver Leave（司機請假）',
           kind: 'hotspot',
           text: '**Driver Leave** shows bookings for the selected fleet and month.',
+          textZh: '**Driver Leave**（司機請假）列出所選車隊與月份的請假紀錄。',
         },
         // Placed with the step that leaves the page rather than with the panel notes: in a short
         // window the panel's foot is too close to its Shifts for two prompts.
         {
           target: 'roster-panel-create-leave',
           label: 'Create Leave',
+          labelZh: 'Create Leave（新增請假）',
           kind: 'callout',
           side: 'top',
           text: '**Create Leave** opens a leave request for this driver. **Change Working Days** manages their usual schedule.',
+          textZh: '**Create Leave**（新增請假）可替這位司機申請請假。**Change Working Days**（變更工作日）管理固定班表。',
         },
       ],
     },
     {
       route: '/roster/driver-leave',
       page: 'Driver Leave',
+      pageZh: 'Driver Leave（司機請假）',
       advanceOn: 'next',
       prompts: [
         {
           target: 'dl-status',
           label: 'Status',
+          labelZh: 'Status（狀態）',
           kind: 'callout',
           text: 'Filter leave bookings in this fleet and month by their status.',
+          textZh: '依狀態篩選本車隊、本月份的請假紀錄。',
         },
         {
           target: 'dl-create',
           label: 'Create Leave',
+          labelZh: 'Create Leave（新增請假）',
           kind: 'callout',
           side: 'left',
           text: '**Create Leave** opens a form for a driver’s days off. The booking appears after it’s saved.',
+          textZh: '**Create Leave**（新增請假）會開啟司機休假表單，儲存後才會出現這筆紀錄。',
         },
         {
           target: { testid: 'dl-driver-', match: 'prefix' },
           label: 'a booking',
+          labelZh: '一筆請假紀錄',
           kind: 'callout',
           text: 'One row per booking: driver, dates, reason and status.',
+          textZh: '每列一筆請假：司機、日期、原因與狀態。',
         },
       ],
     },
   ],
   end: {
     title: "That's the Roster",
-    text: "You have seen who works each day, a driver's week and shift assignments, and where leave is booked. Explore freely: this demo changes no real data.",
+    titleZh: '排班表介紹完畢',
+    text: "You have seen both Roster views, a driver's week and shift assignments, and where leave is booked. Explore freely: this demo changes no real data.",
+    textZh: '已介紹兩種排班檢視、司機的一週與班次配置，以及請假紀錄的位置。可以自由操作，展示不會變更任何實際資料。',
   },
 };

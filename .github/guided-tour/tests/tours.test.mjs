@@ -352,8 +352,9 @@ const PAGE_TOUR_CLICKS = new Set([
   'exact:roster-driver-leave',
   'exact:roster-panel-assign-shifts',
   'exact:roster-shifts-select-all',
-  'prefix:roster-shift-all-',
-  'css:[data-testid^="roster-shift-chip-"]:not(:disabled)',
+  // Assign All (11 Dec 2026): All Days on a whole shift, then one selected weekday unticked.
+  'css:[data-testid^="roster-shift-all-"]:has(input[aria-checked="true"])',
+  'css:[data-testid^="roster-shift-block-"]:has([data-testid^="roster-shift-all-"] input[aria-checked="true"]):has([role="group"] > :nth-child(2)) [data-testid^="roster-shift-chip-"][aria-checked="true"]:not(:disabled)',
   'exact:roster-shifts-cancel',
   'exact:unsaved-discard',
   // Insight (11 Dec 2026): open Hours Worked and two tabs; nothing is saved, exported or filtered.
@@ -502,7 +503,7 @@ test('a bilingual tour needs a Chinese twin of every text, in Taiwan wording (ne
   assert.match(broken((t) => (t.steps[0].prompts[0].textZh = '一。二。三。')), /more than two sentences/);
   assert.match(broken((t) => (t.locales = ['zh-TW'])), /locales must be/);
   // A one-language tour needs no twin.
-  assert.deepEqual(validateTours([tours.find((tour) => tour.id === 'roster')]), []);
+  assert.deepEqual(validateTours([tours.find((tour) => tour.id === 'dispatcher-day')]), []);
 });
 
 // calibration: making localeOf in src/engine.js always answer 'en' turned this red; restored byte-identical (cmp).
@@ -519,4 +520,30 @@ test('the engine reads the page language and has every word in both languages', 
   assert.deepEqual(Object.keys(TEXT_ZH).sort(), Object.keys(TEXT).sort());
   for (const [key, value] of Object.entries(TEXT_ZH))
     assert.doesNotMatch(typeof value === 'function' ? value('甲', 2) : value, /您/, key);
+});
+
+// Roster By driver, Assign All and guided selection (11 Dec 2026).
+// calibration: deleting `skipWhen: EDITOR,` from the This week step in src/tours/roster.js turned this red; restored
+// byte-identical (cmp). Renaming the Assign All step's label back to 'Select All' turned it red too; restored (cmp).
+test('the Roster guide is bilingual, names Assign All, and its This week step ends once the shift editor opens', () => {
+  const roster = tours.find((tour) => tour.id === 'roster');
+  assert.deepEqual(roster.locales, ['en', 'zh-TW']);
+  assert.deepEqual(validateTours([roster]), []);
+  const main = (target) => roster.steps.find((step) => normalised(step.prompts[0].target) === normalised(target));
+  // The stale stop: a visitor who opens Assign Shifts on the This week step and works in the editor moved nowhere.
+  assert.equal(main('roster-panel-week').skipWhen, 'roster-shifts-bulk');
+  assert.equal(main('roster-panel-assign-shifts').skipWhen, 'roster-shifts-bulk');
+  // A role without Assign Shifts is told so and continues; it is not left on "can't find".
+  const assign = main('roster-panel-assign-shifts').unavailable;
+  assert.equal(assign.action, 'continue');
+  assert.equal(roster.steps.find((step) => step.id === assign.nextStep).prompts[0].target, 'roster-driver-leave');
+  assert.match(assign.messageZh, /Assign Shifts/);
+  const labels = roster.steps.flatMap((step) => step.prompts.map((prompt) => prompt.label));
+  assert.ok(labels.includes('Assign All') && labels.includes('Clear All') && labels.includes('All Days'));
+  const words = JSON.stringify(roster);
+  assert.doesNotMatch(words, /Select All|Clear Selection/);
+  // By driver and By shift are both named, in both languages.
+  const views = main('roster-view').prompts[0];
+  assert.match(views.text, /\*\*By driver\*\*.*\*\*By shift\*\*/);
+  assert.match(views.textZh, /依司機.*依班次/);
 });

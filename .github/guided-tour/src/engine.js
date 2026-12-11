@@ -32,6 +32,8 @@ export const TEXT = {
   stepLabel: (step, total) => `Tour step ${step} of ${total}`,
   lostTitle: (label) => `Can't find ${label} on this screen`,
   lostBody: 'The tour is waiting for it. Bring it back, or leave the tour.',
+  lostHiddenBody: 'It is on the page but out of view. Show it, or leave the tour.',
+  reveal: 'Show it',
   wrongPage: (page) => `This step is on the ${page} page.`,
   goTo: (page) => `Go to ${page}`,
   narrowTitle: 'This tour needs a wider window',
@@ -56,6 +58,8 @@ export const TEXT_ZH = {
   stepLabel: (step, total) => `導覽步驟 ${step}／${total}`,
   lostTitle: (label) => `在此畫面找不到${label}`,
   lostBody: '導覽正在等待它出現。請讓它回到畫面上，或離開導覽。',
+  lostHiddenBody: '它在頁面上，但目前不在可見範圍內。可以顯示位置，或離開導覽。',
+  reveal: '顯示位置',
   wrongPage: (page) => `此步驟位於「${page}」頁面。`,
   goTo: (page) => `前往${page}`,
   narrowTitle: '此導覽需要較寬的視窗',
@@ -112,11 +116,21 @@ export function createTourRunner({
   const doc = win.document;
   let state = null;
 
-  /** The tour's language now: Chinese only for a tour written in it, on a page in Chinese. */
-  const locale = () =>
-    state && (state.tour.locales || []).includes('zh-TW')
-      ? localeOf(doc.documentElement.getAttribute('lang'))
-      : 'en';
+  /**
+   * The tour's language now: Chinese only for a tour written in it, on a page in Chinese, or on a page the demo has not
+   * translated (its <html lang> stays English) when the tour was opened with `lang=zh-TW`. That choice is kept for the
+   * whole tour, because the app's own links drop the parameter, until the page itself changes its language.
+   */
+  const locale = () => {
+    if (!state || !(state.tour.locales || []).includes('zh-TW')) return 'en';
+    if (localeOf(doc.documentElement.getAttribute('lang')) === 'zh-TW') return 'zh-TW';
+    return state.asked === 'zh-TW' ? 'zh-TW' : 'en';
+  };
+  /** The language the address asks for (the demo's own `lang` parameter), or null. */
+  const askedLocale = () => {
+    const asked = new win.URLSearchParams(win.location.search).get('lang');
+    return asked ? localeOf(asked) : null;
+  };
   const T = () => (locale() === 'zh-TW' ? TEXT_ZH : TEXT);
   const say = (item, key) => pick(item, key, locale());
 
@@ -257,7 +271,8 @@ export function createTourRunner({
     const asked = new win.URLSearchParams(win.location.search).get('lang');
     const lang = asked
       ? `&lang=${encodeURIComponent(asked)}`
-      : localeOf(doc.documentElement.getAttribute('lang')) === 'zh-TW'
+      : localeOf(doc.documentElement.getAttribute('lang')) === 'zh-TW' ||
+          (state && state.asked === 'zh-TW')
         ? '&lang=zh-TW'
         : '';
     return `${basePath}${route}${query}${lang}`;
@@ -297,6 +312,8 @@ export function createTourRunner({
   /** The page's language changed: draw the same step (or end page) again in the new words. */
   function relocalise() {
     if (!state) return;
+    // The page changed its own language (Profile › Language): from now on the page decides.
+    state.asked = null;
     const now = locale();
     if (now === state.locale) return;
     state.locale = now;
@@ -557,16 +574,23 @@ export function createTourRunner({
         ? '下一個控制項'
         : 'the next control';
     const page = say(step, 'page') || 'right';
+    // The control is on the page but scrolled out of view (the visitor scrolled a panel on): offer to show it.
+    const hidden = !wrongPage && Boolean(find(state.prompts[0].selector));
+    const body = hidden ? TEXT.lostHiddenBody : TEXT.lostBody;
+    if (state.card && state.card.dataset.kind === 'lost' && state.card.dataset.hidden !== String(hidden)) dropCard('lost');
     showCard(
       'lost',
       `<p class="sgt-card__title">${escapeHtml(wrongPage ? TEXT.wrongPage(page) : TEXT.lostTitle(label))}</p>${
-        wrongPage ? '' : `<p class="sgt-card__text">${TEXT.lostBody}</p>`
+        wrongPage ? '' : `<p class="sgt-card__text">${body}</p>`
       }<div class="sgt-card__actions">${
         wrongPage
           ? `<button type="button" class="sgt-btn sgt-btn--solid" data-sgt="go">${escapeHtml(TEXT.goTo(page))}</button>`
-          : ''
+          : hidden
+            ? `<button type="button" class="sgt-btn sgt-btn--solid" data-sgt="reveal">${escapeHtml(TEXT.reveal)}</button>`
+            : ''
       }<button type="button" class="sgt-btn sgt-btn--ghost" data-sgt="leave">${TEXT.leave}</button></div>`,
       (card) => {
+        card.dataset.hidden = String(hidden);
         card
           .querySelector('[data-sgt="leave"]')
           .addEventListener('click', () => stop());
@@ -575,13 +599,19 @@ export function createTourRunner({
           go.addEventListener('click', () =>
             win.location.assign(urlFor(state.tour, state.index + 1))
           );
+        const reveal = card.querySelector('[data-sgt="reveal"]');
+        if (reveal)
+          reveal.addEventListener('click', () => {
+            const element = state && find(state.prompts[0].selector);
+            if (element) element.scrollIntoView({ block: 'center', inline: 'nearest' });
+          });
       }
     );
     setPhase(
       'lost',
       wrongPage
         ? TEXT.wrongPage(page)
-        : `${TEXT.lostTitle(label)}. ${TEXT.lostBody}`
+        : `${TEXT.lostTitle(label)}. ${body}`
     );
   }
 
@@ -936,6 +966,7 @@ export function createTourRunner({
     stop();
     state = {
       tour,
+      asked: askedLocale(),
       index: 0,
       ended: false,
       prompts: [],

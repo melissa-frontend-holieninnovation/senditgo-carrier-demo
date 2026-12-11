@@ -249,9 +249,59 @@ async function checkInsightLanguage() {
   }
 }
 
+// Roster (11 Dec 2026): the guide stopped at "Can't find This week" with the shift editor open. On the This week step
+// the visitor opened Assign Shifts (it sits in the ringed Shift Assignments) and scrolled the panel. The step now ends
+// once the editor is open and the guide waits on Assign All; a control scrolled out of view offers "Show it". Opened
+// with `lang=zh-TW`, the guide is in Chinese on the Roster, which the demo itself shows in English.
+// calibration: deleting `skipWhen: EDITOR,` from the This week step (src/tours/roster.js) turned this red (the guide never
+// reached Assign All); `const hidden = false;` in showLost (src/engine.js) turned it red at Show it; both restored
+// byte-identical (cmp) and re-injected, green again.
+async function checkRosterEditorOpenedEarly() {
+  const tour = tours.find((entry) => entry.id === 'roster');
+  const week = tour.steps.findIndex((step) => step.prompts[0].target === 'roster-panel-week') + 1;
+  const assign = tour.steps.findIndex((step) => step.prompts[0].target === 'roster-shifts-select-all') + 1;
+  assert(week > 0 && assign > week, 'The Roster tour explains This week, then Assign All');
+  const page = await browser.newPage(options);
+  page.setDefaultTimeout(20_000);
+  try {
+    const link = new URL('roster/', base);
+    link.searchParams.set('tour', 'roster');
+    link.searchParams.set('lang', 'zh-TW');
+    await page.goto(link.href, { waitUntil: 'domcontentloaded' });
+    const root = page.locator(`${rootSelector}[data-tour="roster"]`);
+    const at = (number, state = 'step') => page.locator(`${rootSelector}[data-tour="roster"][data-step="${number}"][data-state="${state}"]`);
+    for (let number = 1; number < week; number += 1) {
+      await at(number).waitFor();
+      if (tour.steps[number - 1].advanceOn === 'click') await page.locator(toSelector(tour.steps[number - 1].prompts[0].target)).first().click();
+      else await root.locator('.sgt-tip--main [data-sgt="next"]').click();
+    }
+    await at(week).waitFor();
+    assert.equal((await root.locator('.sgt-tip--main [data-sgt="next"]').textContent()).trim(), '下一步 →');
+    await page.getByTestId('roster-panel-assign-shifts').click();
+    await at(assign).waitFor({ timeout: 10_000 });
+    await page.waitForTimeout(4500);
+    assert.equal(await root.getAttribute('data-step'), String(assign), 'the guide stays on Assign All');
+    assert.equal(await root.getAttribute('data-state'), 'step', 'Assign All is on screen, not lost');
+    assert.equal(await root.locator('.sgt-tip--main .sgt-tip__text').textContent(), tour.steps[assign - 1].prompts[0].textZh.replaceAll('**', ''));
+    console.log('roster: Assign Shifts opened on the This week step moves the guide on to Assign All, in Chinese');
+    await page.getByTestId('roster-panel-shifts').hover();
+    for (let turn = 0; turn < 6; turn += 1) await page.mouse.wheel(0, 400);
+    await at(assign, 'lost').waitFor({ timeout: 10_000 });
+    const reveal = root.locator('.sgt-card--lost [data-sgt="reveal"]');
+    assert.equal((await reveal.textContent()).trim(), '顯示位置');
+    await reveal.click();
+    await at(assign).waitFor({ timeout: 10_000 });
+    assert.equal(await page.getByTestId('roster-shifts-select-all').isVisible(), true);
+    console.log('roster: Assign All scrolled out of view offers Show it, which brings the step back');
+  } finally {
+    await page.close();
+  }
+}
+
 try {
   for (const tour of tours) await walk(tour);
   await checkInsightLanguage();
+  await checkRosterEditorOpenedEarly();
   await checkReviewBranches();
   await checkMapGuide();
 } finally {
