@@ -115,7 +115,7 @@ async function checkReviewBranches() {
     await root.locator('[data-sgt="next"]').click();
     const notice = root.locator('.sgt-card--unavailable');
     await notice.waitFor();
-    assert.match(await notice.innerText(), /pending order/i);
+    assert.match(await notice.innerText(), /unallocated order/i);
     await notice.getByRole('button', { name: 'Continue' }).click();
     const map = tour.steps.findIndex((step) => step.prompts[0].target === 'om-view-toggle');
     await page.locator(`${rootSelector}[data-step="${map + 1}"][data-state="step"]`).waitFor();
