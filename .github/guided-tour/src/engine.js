@@ -251,7 +251,13 @@ export function createTourRunner({
       stepNumber > 1
         ? `?tour=${tour.id}&step=${stepNumber}`
         : `?tour=${tour.id}`;
-    return `${basePath}${route}${query}`;
+    // A page reload loses the demo's in-memory language, so a Chinese page carries it in the link (the demo's own
+    // `lang` parameter): the reader stays in the language they chose.
+    const lang =
+      localeOf(doc.documentElement.getAttribute('lang')) === 'zh-TW'
+        ? '&lang=zh-TW'
+        : '';
+    return `${basePath}${route}${query}${lang}`;
   }
 
   function mount() {
