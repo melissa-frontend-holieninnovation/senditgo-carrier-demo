@@ -12,10 +12,11 @@
 // exists in one view or build is a secondary note.
 //
 // 11 Dec 2026: the order-action words (Change Driver, Delay Delivery, Return to Unallocated,
-// Remove Order, Set Delivery Date, Assign Unallocated Orders, Reorder Stops) and Reorder Stops in
-// List AND Map on one draft. The tour opens Sophie Taylor's Run Sheet 48214 (Scheduled, so its
-// stops can move), starts Reorder Stops in the List, switches to the Map with the same draft and
-// leaves through Discard Stop Order: nothing is saved.
+// Remove Order, Set Delivery Date, Assign Unallocated Orders, Reorder Stops). Evening: Reorder Stops
+// map-first. The tour opens Run Sheet 48214 (Scheduled, so its stops can move), switches to the
+// Map, starts Reorder Stops, selects Stop 5, selects Stop 2, moves it before, explains why the
+// markers keep their numbers, simulates and shows Original, Proposed and Compare, points at the
+// final review without opening it, then goes Back and leaves through Cancel: nothing is saved.
 
 // Both targets are visible markers of a legitimate queue state.
 const unavailableInspection = {
@@ -32,6 +33,7 @@ const inspectedSummary =
 
 // The Run Sheet the reorder part uses: Scheduled, so its stops can move.
 const SHEET = 'plan-48214';
+const RUN = '48214';
 const page = {
   route: '/run-management/order-management',
   page: 'Order Management',
@@ -298,55 +300,7 @@ export const orderManagement = {
     {
       ...page,
       advanceOn: 'click',
-      skipWhen: 'css:[data-testid^="stop-list-"][data-reorder="true"]',
-      prompts: [
-        {
-          target: 'om-reorder-stops',
-          label: 'Reorder Stops',
-          labelZh: 'Reorder Stops（調整站點順序）',
-          kind: 'hotspot',
-          text: 'Click **Reorder Stops**. It starts a draft here in the List; nothing is saved until you review it.',
-          textZh: '點選**Reorder Stops**（調整站點順序），會在清單中開始一份草稿；檢視確認前不會儲存。',
-        },
-      ],
-    },
-    {
-      ...page,
-      advanceOn: 'next',
-      prompts: [
-        {
-          target: 'css:[data-testid^="stop-handle-"]:not(:disabled)',
-          label: 'the drag handle',
-          labelZh: '拖曳把手',
-          kind: 'callout',
-          side: 'right',
-          text: 'Drag a stop by its handle, or use its up and down arrows. The numbers change at once; the Warehouse and stops already reached stay, with the reason.',
-          textZh: '拖曳站點的把手，或用上下箭頭移動。編號會立即更新；倉庫與已抵達的站點維持不動，並說明原因。',
-        },
-        {
-          target: 'om-reorder-figures',
-          label: 'Route preview',
-          labelZh: '路線預覽',
-          kind: 'callout',
-          text: 'The route preview compares distance and drive time with the saved order.',
-          textZh: '路線預覽會與已儲存的順序比較距離與行駛時間。',
-          optional: true,
-        },
-        {
-          target: 'om-reorder-cancel',
-          label: 'Discard Stop Order',
-          labelZh: 'Discard Stop Order（捨棄站點順序）',
-          kind: 'callout',
-          side: 'left',
-          text: '**Review Stop Order** checks and saves with the usual review. **Discard Stop Order** brings the saved order back.',
-          textZh: '**Review Stop Order**（檢視站點順序）會依一般檢視流程確認並儲存。**Discard Stop Order**（捨棄站點順序）會恢復已儲存的順序。',
-        },
-      ],
-    },
-    {
-      ...page,
-      advanceOn: 'click',
-      skipWhen: 'om-reorder-sequence',
+      skipWhen: 'om-map-reorder',
       prompts: [
         {
           target:
@@ -354,8 +308,81 @@ export const orderManagement = {
           label: 'Map',
           labelZh: 'Map（地圖）',
           kind: 'hotspot',
-          text: 'Switch to **Map**. The same draft goes with you.',
-          textZh: '切換到**Map**（地圖），同一份草稿會一起帶過去。',
+          text: 'Switch to **Map**. Reorder Stops works on the map itself.',
+          textZh: '切換到**Map**（地圖），在地圖上直接調整站點順序。',
+        },
+      ],
+    },
+    {
+      ...page,
+      advanceOn: 'click',
+      skipWhen: 'reorder-dock',
+      prompts: [
+        {
+          target: 'om-map-reorder',
+          label: 'Reorder Stops',
+          labelZh: 'Reorder Stops（調整站點順序）',
+          kind: 'hotspot',
+          text: 'Click **Reorder Stops**. It starts a draft on the map; nothing is saved until you confirm it.',
+          textZh: '點選**Reorder Stops**（調整站點順序），會在地圖上開始一份草稿；確認前不會儲存。',
+        },
+      ],
+    },
+    {
+      ...page,
+      advanceOn: 'click',
+      skipWhen: 'css:[data-testid="reorder-pin"][data-state="picked"]',
+      prompts: [
+        {
+          target: `css:[data-testid="reorder-pin"][data-stop-id="${RUN}-s5"]`,
+          label: 'Stop 5',
+          labelZh: 'Stop 5（第 5 站）',
+          kind: 'hotspot',
+          side: 'left',
+          text: 'Select the numbered stop to move: **Stop 5**.',
+          textZh: '點選要移動的編號站點：**Stop 5**（第 5 站）。',
+        },
+        {
+          target: 'om-reorder-sequence',
+          label: 'Stop sequence',
+          labelZh: '站點順序',
+          kind: 'callout',
+          side: 'right',
+          text: 'The same stops are listed here. Select, drag or use the arrows with the keyboard, if you prefer a list.',
+          textZh: '這裡列出相同的站點。若想用清單操作，可以點選、拖曳，或用鍵盤與箭頭移動。',
+          optional: true,
+        },
+      ],
+    },
+    {
+      ...page,
+      advanceOn: 'click',
+      skipWhen: 'reorder-choice',
+      prompts: [
+        {
+          target: `css:[data-testid="reorder-pin"][data-stop-id="${RUN}-s2"]`,
+          label: 'Stop 2',
+          labelZh: 'Stop 2（第 2 站）',
+          kind: 'hotspot',
+          side: 'right',
+          text: 'Now select the target: **Stop 2**.',
+          textZh: '接著點選目標站點：**Stop 2**（第 2 站）。',
+        },
+      ],
+    },
+    {
+      ...page,
+      advanceOn: 'click',
+      skipWhen: 'reorder-sequence-line',
+      prompts: [
+        {
+          target: 'reorder-move-before',
+          label: 'Move Before Stop 2',
+          labelZh: 'Move Before Stop 2（移到第 2 站之前）',
+          kind: 'hotspot',
+          side: 'top',
+          text: 'Choose **Move Before Stop 2**. **Move After** would put it right after the target instead.',
+          textZh: '選擇**Move Before Stop 2**（移到第 2 站之前）。若選 **Move After**（移到之後），則會排在目標站之後。',
         },
       ],
     },
@@ -364,23 +391,104 @@ export const orderManagement = {
       advanceOn: 'next',
       prompts: [
         {
-          target: 'om-reorder-sequence',
-          label: 'Stop sequence',
-          labelZh: '站點順序',
-          kind: 'callout',
-          side: 'right',
-          text: 'The Map keeps the stop sequence beside it. Pick a numbered marker or a stop to highlight its row, then move it here or on the map.',
-          textZh: '地圖旁會保留站點順序。點選編號標記或站點即可標示該列，再於這裡或地圖上移動。',
-        },
-        {
-          target: 'reorder-dock',
-          label: 'Review Stop Order',
-          labelZh: 'Review Stop Order（檢視站點順序）',
+          target: 'reorder-sequence-line',
+          label: 'Proposed order',
+          labelZh: '建議順序',
           kind: 'callout',
           side: 'top',
-          text: 'Markers renumber and the route line follows the draft. Addresses never move.',
-          textZh: '標記會重新編號，路線也會跟著草稿更新。地址不會移動。',
+          text: 'The proposed order is 1 → 5 → 2 → 3 → 4 → 6. Markers keep their numbers until the new order is confirmed and read back, and no address moves.',
+          textZh: '建議順序為 1 → 5 → 2 → 3 → 4 → 6。新順序確認並回讀前，標記保留原本的編號，地址也不會移動。',
+        },
+        {
+          target: 'reorder-schematic-note',
+          label: 'Schematic lines',
+          labelZh: '示意線',
+          kind: 'callout',
+          side: 'bottom',
+          text: 'The solid line is the current route. Dashed lines only sketch the new order; they are not road routing.',
+          textZh: '實線是目前的路線。虛線只是示意新的順序，並非實際道路路線。',
           optional: true,
+        },
+        {
+          target: 'reorder-undo',
+          label: 'Undo',
+          labelZh: 'Undo（復原）',
+          kind: 'callout',
+          side: 'top',
+          text: '**Undo** takes back the last move. **Cancel** leaves the draft and keeps the saved order.',
+          textZh: '**Undo**（復原）會撤回上一步移動。**Cancel**（取消）會離開草稿，保留已儲存的順序。',
+        },
+      ],
+    },
+    {
+      ...page,
+      advanceOn: 'click',
+      skipWhen: 'route-change-card',
+      prompts: [
+        {
+          target: 'reorder-simulate',
+          label: 'Simulate',
+          labelZh: 'Simulate（模擬）',
+          kind: 'hotspot',
+          side: 'top',
+          text: 'Click **Simulate** to work out the route for this order. Distance and drive time come only from the simulation.',
+          textZh: '點選**Simulate**（模擬），為這個順序計算路線。距離與行駛時間只來自模擬結果。',
+        },
+      ],
+    },
+    {
+      ...page,
+      advanceOn: 'next',
+      prompts: [
+        {
+          target: 'route-change-card',
+          label: 'Simulated results',
+          labelZh: '模擬結果',
+          kind: 'callout',
+          side: 'right',
+          text: 'The simulated results compare distance and drive time with the saved route. Change the order again and these results no longer apply.',
+          textZh: '模擬結果會與已儲存的路線比較距離與行駛時間。若再調整順序，這些結果就不再適用。',
+        },
+        {
+          target: 'route-change-views',
+          label: 'Original · Proposed · Compare',
+          labelZh: 'Original · Proposed · Compare（原路線・新路線・比較）',
+          kind: 'callout',
+          side: 'right',
+          text: 'Show the **Original** route, the **Proposed** route, or **Compare** them on the map.',
+          textZh: '可在地圖上顯示 **Original**（原路線）、**Proposed**（新路線），或用 **Compare**（比較）並列對照。',
+          optional: true,
+        },
+      ],
+    },
+    {
+      ...page,
+      advanceOn: 'next',
+      prompts: [
+        {
+          target: 'route-change-apply',
+          label: 'Use This Route',
+          labelZh: 'Use This Route（使用此路線）',
+          kind: 'callout',
+          side: 'top',
+          text: '**Use This Route** opens the usual final review; the new order is saved only when you confirm there.',
+          textZh: '**Use This Route**（使用此路線）會開啟一般的最終檢視；在那裡確認後才會儲存新順序。',
+        },
+      ],
+    },
+    {
+      ...page,
+      advanceOn: 'click',
+      skipWhen: 'reorder-dock',
+      prompts: [
+        {
+          target: 'route-change-back',
+          label: 'Back',
+          labelZh: 'Back（返回）',
+          kind: 'hotspot',
+          side: 'top',
+          text: 'This guide stops before that review. Click **Back** to return to the draft.',
+          textZh: '本導覽在最終檢視前結束。點選**Back**（返回）回到草稿。',
         },
       ],
     },
@@ -389,13 +497,13 @@ export const orderManagement = {
       advanceOn: 'click',
       prompts: [
         {
-          target: 'om-sequence-discard',
-          label: 'Discard Stop Order',
-          labelZh: 'Discard Stop Order（捨棄站點順序）',
+          target: 'reorder-discard',
+          label: 'Cancel',
+          labelZh: 'Cancel（取消）',
           kind: 'hotspot',
-          side: 'right',
-          text: 'Click **Discard Stop Order** to leave the draft. The saved order stays as it was.',
-          textZh: '點選**Discard Stop Order**（捨棄站點順序）離開草稿，已儲存的順序維持不變。',
+          side: 'top',
+          text: 'Click **Cancel** to leave the draft. The saved order stays as it was.',
+          textZh: '點選**Cancel**（取消）離開草稿，已儲存的順序維持不變。',
         },
       ],
     },

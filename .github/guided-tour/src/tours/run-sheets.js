@@ -6,8 +6,8 @@
 // its English label on screen, in bold, with the Chinese meaning beside it.
 //
 // It opens Run Sheet 48214 (Scheduled), expands stop 1 and its order (details and items as they are, read only; Edit
-// Order and Report Exception are in Order Status, Change Driver in Order Management), then starts Reorder Stops and leaves
-// through Discard Stop Order (unchanged). It then opens Run Sheet 48213 (on the road), stop 2: the proof of delivery and
+// Order and Report Exception are in Order Status, Change Driver in Order Management), then walks the original Reorder
+// Stops workflow (Reorder Stops → drag → Simulate) and leaves through Cancel before simulating. It then opens Run Sheet 48213 (on the road), stop 2: the proof of delivery and
 // a recorded exception, read only, and follows the order's link to Order Status. It never saves or reports anything.
 
 const SHEET = '/run-management/run-sheets/48214';
@@ -140,8 +140,8 @@ export const runSheets = {
           labelZh: 'Reorder Stops（調整站點順序）',
           kind: 'hotspot',
           side: 'left',
-          text: 'Click **Reorder Stops**. It starts a draft; nothing is saved until you save it.',
-          textZh: '點選**Reorder Stops**（調整站點順序），會開始一份草稿；儲存前不會變更。',
+          text: 'Click **Reorder Stops**. It starts a draft; nothing is saved until you simulate and confirm it.',
+          textZh: '點選**Reorder Stops**（調整站點順序），會開始一份草稿；模擬並確認前不會變更。',
         },
       ],
     },
@@ -155,8 +155,8 @@ export const runSheets = {
           labelZh: '站點',
           kind: 'callout',
           side: 'left',
-          text: 'Drag a stop by its handle or use its arrows; the numbers change at once. The Warehouse and stops already reached stay, with the reason.',
-          textZh: '拖曳站點的把手或使用箭頭，編號會立即更新。倉庫與已抵達的站點維持不動，並說明原因。',
+          text: 'Drag a stop by its handle or use its arrows. Stops keep their numbers and a moved stop is tinted; the Warehouse and stops reached stay.',
+          textZh: '拖曳站點的把手或使用箭頭移動。每個站點保留原本的編號，移動過的站點會以底色標示；倉庫與已抵達的站點維持不動，並說明原因。',
         },
         {
           target: 'rs-map',
@@ -164,9 +164,24 @@ export const runSheets = {
           labelZh: '地圖',
           kind: 'callout',
           side: 'left',
-          text: 'On the map, a numbered marker picks its stop and highlights its row; the route preview follows the draft. Addresses never move.',
-          textZh: '在地圖上點選編號標記，會選取並標示該站的列，路線預覽也跟著草稿更新。地址不會移動。',
+          text: 'On the map the current route stays; dashed lines show the new order as a sketch, not road routing. Addresses never move.',
+          textZh: '地圖上保留目前路線；虛線以示意方式呈現新順序，並非實際道路路線。地址不會移動。',
           optional: true,
+        },
+      ],
+    },
+    {
+      ...sheet,
+      advanceOn: 'next',
+      prompts: [
+        {
+          target: 'rs-reorder-simulate',
+          label: 'Simulate',
+          labelZh: 'Simulate（模擬）',
+          kind: 'callout',
+          side: 'top',
+          text: 'After a move, **Simulate** works out the route for the new order with its distance and drive time. You confirm it before it is saved.',
+          textZh: '移動站點後，**Simulate**（模擬）會為新順序計算路線，並顯示距離與行駛時間；確認之後才會儲存。',
         },
       ],
     },
@@ -176,12 +191,12 @@ export const runSheets = {
       prompts: [
         {
           target: 'rs-reorder-cancel',
-          label: 'Discard Stop Order',
-          labelZh: 'Discard Stop Order（捨棄站點順序）',
+          label: 'Cancel',
+          labelZh: 'Cancel（取消）',
           kind: 'hotspot',
           side: 'top',
-          text: 'Click **Discard Stop Order** to leave the draft. **Save Stop Order** would check and save it.',
-          textZh: '點選**Discard Stop Order**（捨棄站點順序）離開草稿。**Save Stop Order**（儲存站點順序）則會檢查並儲存。',
+          text: 'Click **Cancel** to leave the draft. The saved order stays as it was.',
+          textZh: '點選**Cancel**（取消）離開草稿，已儲存的順序維持不變。',
         },
       ],
     },
@@ -314,7 +329,7 @@ export const runSheets = {
   end: {
     title: "That's Run Sheets",
     titleZh: '運送計劃導覽結束',
-    text: 'Follow a run, open its stops, proof and exceptions, go to an order in Order Status, or reorder the stops with a draft you review before saving.',
-    textZh: '可追蹤運送進度、查看站點、簽收證明與異常，前往訂單狀態處理訂單，或用草稿調整站點順序並在儲存前檢視。',
+    text: 'Follow a run, open its stops, proof and exceptions, go to an order in Order Status, or reorder the stops with a draft you simulate and confirm before saving.',
+    textZh: '可追蹤運送進度、查看站點、簽收證明與異常，前往訂單狀態處理訂單，或用草稿調整站點順序，並在儲存前模擬與確認。',
   },
 };

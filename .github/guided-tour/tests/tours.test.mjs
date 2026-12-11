@@ -362,12 +362,18 @@ const PAGE_TOUR_CLICKS = new Set([
   'exact:insight-card-operationalExceptions',
   'exact:insight-tab-routing',
   'exact:insight-tab-cost',
-  // Order Management (11 Dec 2026): Run Sheet 48214's card, Reorder Stops (a draft in the List, nothing saved), the Map
-  // view (the same draft) and Discard Stop Order, which throws the draft away.
+  // Order Management (11 Dec 2026, evening: map-first): Run Sheet 48214's card, the Map, Reorder Stops (a draft, nothing
+  // saved), Stop 5, the target Stop 2, Move Before and Simulate (it only works out a route). Use This Route and the final
+  // confirmation are only pointed at, never clicked.
   'exact:om-overview-plan-48214',
-  'exact:om-reorder-stops',
   'css:[data-testid="om-view-toggle"] button[data-value="map"]',
-  'exact:om-sequence-discard',
+  'exact:om-map-reorder',
+  'css:[data-testid="reorder-pin"][data-stop-id="48214-s5"]',
+  'css:[data-testid="reorder-pin"][data-stop-id="48214-s2"]',
+  'exact:reorder-move-before',
+  'exact:reorder-simulate',
+  'exact:route-change-back',
+  'exact:reorder-discard',
   // Order Status (11 Dec 2026): stage chips and order rows only filter and open; Edit Order opens fields in place and
   // its Cancel throws them away. Nothing is saved, delayed, reported or dated.
   'exact:os-stage-pickup',
@@ -624,9 +630,24 @@ test('the OM, Order Status and Run Sheets guides are bilingual and use the 11 De
   for (const word of ['Change Driver', 'Delay Delivery', 'Return to Unallocated', 'Remove Order', 'Set Delivery Date', 'Reorder Stops', 'Edit Order', 'Report Exception', 'Open in Order Status'])
     assert.ok(words.includes(word), word);
   assert.doesNotMatch(words, /Reassign|Reschedul|Cancel Order|Reorder Stops On Map|Pending Orders/i);
-  // Reorder Stops is taught in List AND Map on the OM page, and on a Run Sheet.
-  const om = byId['order-management'].steps.map((step) => normalised(step.prompts[0].target));
-  assert.ok(om.includes('exact:om-reorder-stops') && om.includes('exact:om-reorder-sequence'));
+  // Reorder Stops on the OM Map is map-first (11 Dec 2026, evening): enter, select the stop, select the target, Move
+  // Before, why the markers keep their numbers, Undo or Cancel, Simulate with Original / Proposed / Compare, and the final
+  // review pointed at, never clicked. Run Sheets teaches Reorder Stops → drag → Simulate.
+  // calibration: deleting the Move Before step, and dropping "keep their numbers" from the proposed-order text, each
+  // turned this red; both restored byte-identical (cmp).
+  const omTour = byId['order-management'];
+  const om = omTour.steps.map((step) => normalised(step.prompts[0].target));
+  for (const target of ['exact:om-map-reorder', 'css:[data-testid="reorder-pin"][data-stop-id="48214-s5"]', 'css:[data-testid="reorder-pin"][data-stop-id="48214-s2"]', 'exact:reorder-move-before', 'exact:reorder-sequence-line', 'exact:reorder-simulate', 'exact:route-change-card', 'exact:route-change-apply'])
+    assert.ok(om.includes(target), target);
+  assert.ok(om.indexOf('exact:om-map-reorder') < om.indexOf('exact:reorder-move-before') && om.indexOf('exact:reorder-move-before') < om.indexOf('exact:reorder-simulate'));
+  const numbers = omTour.steps[om.indexOf('exact:reorder-sequence-line')].prompts[0];
+  assert.match(numbers.text, /keep their numbers/);
+  assert.match(numbers.textZh, /保留原本的編號/);
+  const all = omTour.steps.flatMap((step) => step.prompts.map((prompt) => normalised(prompt.target)));
+  for (const target of ['exact:reorder-undo', 'exact:route-change-views']) assert.ok(all.includes(target), target);
+  assert.equal(omTour.steps[om.indexOf('exact:route-change-apply')].advanceOn, 'next', 'the final review is only pointed at');
+  // It leaves through Back and Cancel, so a restart finds the board as it was.
+  assert.deepEqual(om.slice(-2), ['exact:route-change-back', 'exact:reorder-discard']);
   assert.ok(byId['run-sheets'].steps.some((step) => step.prompts[0].target === 'rs-reorder'));
   // Order Status uses one fixture per lifecycle: awaiting pickup, delivered, unallocated.
   const routes = byId['order-status'].steps.map((step) => step.route);
@@ -676,9 +697,10 @@ test('Run Sheets only views and links to Order Status; Order Status teaches Repo
   assert.ok(clickTargets(rs).map(normalised).includes('exact:rs-open-order-S0170044'), 'the order link to Order Status');
   assert.ok(rs.steps.some((step) => step.route === '/run-management/run-sheets/48213' && normalised(step.prompts[0].target) === 'exact:rs-proof'), 'proof of delivery on a run on the road');
   assert.equal(rs.steps.at(-1).route, '/run-management/order-status/S0170044');
-  // The Reorder Stops steps are unchanged: Reorder Stops, the draft, Discard Stop Order, in that order.
+  // The original Reorder Stops workflow: Reorder Stops, drag in the draft, Simulate (explained), then Cancel to leave.
+  // calibration: deleting the rs-reorder-simulate step turned this red; restored byte-identical (cmp).
   const reorder = rs.steps.map((step) => normalised(step.prompts[0].target)).filter((t) => /rs-reorder|^exact:rs-stops$/.test(t));
-  assert.deepEqual(reorder, ['exact:rs-reorder', 'exact:rs-stops', 'exact:rs-reorder-cancel']);
+  assert.deepEqual(reorder, ['exact:rs-reorder', 'exact:rs-stops', 'exact:rs-reorder-simulate', 'exact:rs-reorder-cancel']);
   const os = byId['order-status'];
   const clicks = clickTargets(os).map(normalised);
   for (const target of ['exact:os-quick-report', 'prefix:re-sku-', 'exact:re-close']) assert.ok(clicks.includes(target), target);
