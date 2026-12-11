@@ -564,7 +564,7 @@ test('Route Planning teaches Delivery shifts, the timeline, Shift rules, map col
   const tour = tours.find((item) => item.id === 'route-planning');
   assert.deepEqual(tour.locales, ['en', 'zh-TW']);
   const targets = tour.steps.flatMap((step) => step.prompts.map((prompt) => prompt.target));
-  for (const target of ['rp-shifts', 'rp-shift-new', 'rp-shift-add', 'rp-times', 'rp-days', 'rp-shift-rules', 'rp-shift-apply', 'rp-map-colour', 'rp-tool-draw', 'rp-footer', 'rp-undo', 'rp-allocate'])
+  for (const target of ['rp-shifts', 'rp-shift-actions', 'rp-shift-add', 'rp-times', 'rp-days', 'rp-shift-rules', 'rp-shift-apply', 'rp-map-colour', 'rp-tool-draw', 'rp-footer', 'rp-undo', 'rp-allocate'])
     assert.ok(targets.includes(target), target);
   // The retired anchors of Days and times and Create Shift are gone.
   assert.ok(!targets.includes('create-shift-save'));
