@@ -357,8 +357,9 @@ const PAGE_TOUR_CLICKS = new Set([
   'css:[data-testid^="roster-shift-block-"]:has([data-testid^="roster-shift-all-"] input[aria-checked="true"]):has([role="group"] > :nth-child(2)) [data-testid^="roster-shift-chip-"][aria-checked="true"]:not(:disabled)',
   'exact:roster-shifts-cancel',
   'exact:unsaved-discard',
-  // Insight (11 Dec 2026): open Hours Worked and two tabs; nothing is saved, exported or filtered.
+  // Insight (11 Dec 2026): open Hours Worked, Operational Exceptions and two tabs; nothing is saved, exported or filtered.
   'exact:insight-card-hoursWorked',
+  'exact:insight-card-operationalExceptions',
   'exact:insight-tab-routing',
   'exact:insight-tab-cost',
   // Order Management (11 Dec 2026): Run Sheet 48214's card, Reorder Stops (a draft in the List, nothing saved), the Map
@@ -620,4 +621,36 @@ test('the OM, Order Status and Run Sheets guides are bilingual and use the 11 De
   // Order Status uses one fixture per lifecycle: awaiting pickup, delivered, unallocated.
   const routes = byId['order-status'].steps.map((step) => step.route);
   for (const id of ['S0170024', 'S0170005', 'S0170101']) assert.ok(routes.includes(`/run-management/order-status/${id}`), id);
+});
+
+// Insight (11 Dec 2026): one step on the existing exports and one on the Operational Exceptions breakdown, reached by
+// selecting that card the same way as Hours Worked; every earlier and later step kept as it was.
+// calibration: deleting the Select Operational Exceptions step from src/tours/insight.js (so the breakdown followed the
+// exports directly) turned this red; deleting `skipWhen` from that step turned it red too; both restored
+// byte-identical (cmp).
+test('the Insight guide teaches the exports and the Operational Exceptions breakdown without ranking it', () => {
+  const insight = tours.find((tour) => tour.id === 'insight');
+  assert.deepEqual(validateTours([insight]), []);
+  const main = insight.steps.map((step) => normalised(step.prompts[0].target));
+  assert.deepEqual(main, [
+    'exact:insight-tabs', 'exact:delivery-topics', 'exact:insight-card-hoursWorked', 'exact:insight-card-hoursWorked',
+    'exact:insight-card-search', 'exact:insight-driver-search', 'exact:insight-weekly-view',
+    'exact:insight-exports', 'exact:insight-card-operationalExceptions', 'exact:insight-composition',
+    'exact:insight-tab-routing', 'exact:insight-card-row', 'exact:insight-tab-cost', 'exact:insight-card-row', 'exact:insight-reading',
+  ]);
+  const at = (target) => insight.steps[main.indexOf(`exact:${target}`)];
+  // The exports are only explained, never pressed.
+  assert.equal(at('insight-exports').advanceOn, 'next');
+  assert.match(at('insight-exports').prompts[0].text, /\*\*Export Table\*\*.+\*\*Export Chart\*\*/);
+  assert.match(at('insight-exports').prompts[0].textZh, /\*\*匯出表格\*\*.+\*\*匯出圖表\*\*/);
+  // The card is selected like Hours Worked: a click that is over as soon as the card is pressed.
+  const select = at('insight-card-operationalExceptions');
+  assert.equal(select.advanceOn, 'click');
+  assert.equal(select.skipWhen, 'css:[data-testid="insight-card-operationalExceptions"][aria-pressed="true"]');
+  // The breakdown is explained as categories, never as a severity order, in both languages.
+  const breakdown = at('insight-composition').prompts[0];
+  assert.equal(at('insight-composition').advanceOn, 'next');
+  assert.match(breakdown.text, /not a severity ranking/);
+  assert.match(breakdown.textZh, /並不代表嚴重程度排序/);
+  assert.doesNotMatch(JSON.stringify(insight), /Delivery delayed after arrival|darkest|most severe|您/);
 });

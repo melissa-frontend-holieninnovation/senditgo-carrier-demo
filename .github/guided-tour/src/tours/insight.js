@@ -4,9 +4,10 @@
 //   locales  ['en', 'zh-TW']: every text has a Chinese twin (textZh, labelZh, pageZh, titleZh), shown while the
 //            demo is in Traditional Chinese (Profile › Language). Changing the language keeps the step.
 //   back     true: a Back button beside Next.
-// This tour only explains: it opens Hours Worked and two tabs, and never saves, exports or filters anything. It
-// teaches the page's own controls: the three tabs and their metrics, the hover help, Find a card (which searches
-// all 20 metrics) and Search driver name (which filters the Drivers table and records only).
+// This tour only explains: it opens Hours Worked, Operational Exceptions and two tabs, and never saves, exports or
+// filters anything. It teaches the page's own controls: the three tabs and their metrics, the hover help, Find a card
+// (which searches all 20 metrics), Search driver name (which filters the Drivers table and records only), the existing
+// Export Table and Export Chart, and the Operational Exceptions breakdown (one amber tone per category, not a ranking).
 
 export const insight = {
   id: 'insight',
@@ -149,6 +150,58 @@ export const insight = {
       route: '/insight',
       page: 'Insight',
       pageZh: '洞察分析',
+      advanceOn: 'next',
+      prompts: [
+        {
+          target: 'insight-exports',
+          label: 'Export Table and Export Chart',
+          labelZh: '匯出表格與匯出圖表',
+          kind: 'callout',
+          side: 'left',
+          text: '**Export Table** downloads the Drivers table as a CSV file, and **Export Chart** saves the chart as an image. A driver search narrows the rows **Export Table** includes.',
+          textZh: '**匯出表格**會將司機表格下載為 CSV 檔，**匯出圖表**則將圖表存成圖片。搜尋司機姓名後，**匯出表格**只包含符合的司機。',
+        },
+      ],
+    },
+    {
+      route: '/insight',
+      page: 'Insight',
+      pageZh: '洞察分析',
+      advanceOn: 'click',
+      skipWhen: 'css:[data-testid="insight-card-operationalExceptions"][aria-pressed="true"]',
+      prompts: [
+        {
+          target: 'insight-card-operationalExceptions',
+          label: 'Operational Exceptions',
+          labelZh: '營運異常',
+          kind: 'hotspot',
+          // Left: the card's own hover help opens on its right when the card takes focus.
+          side: 'left',
+          text: "Select **Operational Exceptions** to see the week's exception events by category.",
+          textZh: '選擇**營運異常**，查看本週各類異常事件。',
+        },
+      ],
+    },
+    {
+      route: '/insight',
+      page: 'Insight',
+      pageZh: '洞察分析',
+      advanceOn: 'next',
+      prompts: [
+        {
+          target: 'insight-composition',
+          label: 'Operational Exceptions breakdown',
+          labelZh: '營運異常分類',
+          kind: 'callout',
+          text: 'The bar splits the events into five categories, each in its own amber tone with its count. The tones only tell them apart: they are not a severity ranking.',
+          textZh: '長條將異常事件分成五類，各有自己的琥珀色調與件數。色調只用來區分類別，並不代表嚴重程度排序。',
+        },
+      ],
+    },
+    {
+      route: '/insight',
+      page: 'Insight',
+      pageZh: '洞察分析',
       advanceOn: 'click',
       prompts: [
         {
@@ -230,7 +283,7 @@ export const insight = {
   end: {
     title: "That's Insight",
     titleZh: '洞察分析導覽完成',
-    text: "You've seen the three tabs and their metrics, the hover help, Find a card and the drivers search. Explore freely: this demo changes no real data.",
-    textZh: '已介紹三個頁籤及其指標、指標說明、尋找指標與司機搜尋。歡迎自由瀏覽：此展示不會變更任何真實資料。',
+    text: "You've seen the three tabs and their metrics, the hover help, Find a card, the drivers search, the exports and the Operational Exceptions breakdown. Explore freely: this demo changes no real data.",
+    textZh: '已介紹三個頁籤及其指標、指標說明、尋找指標、司機搜尋、匯出功能與營運異常分類。歡迎自由瀏覽：此展示不會變更任何真實資料。',
   },
 };
