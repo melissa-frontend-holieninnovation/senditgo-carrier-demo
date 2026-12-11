@@ -33,6 +33,7 @@ Open a tour in a browser window at least 1024 pixels wide.
 - [A dispatcher’s day](https://melissacc213.github.io/senditgo-carrier-demo/?tour=dispatcher-day)
 - [Roster](https://melissacc213.github.io/senditgo-carrier-demo/roster/?tour=roster)
 - [Route Planning](https://melissacc213.github.io/senditgo-carrier-demo/run-management/route-planning/?tour=route-planning)
+- [Insight](https://melissacc213.github.io/senditgo-carrier-demo/insight/?tour=insight): in English, or in Traditional Chinese when Profile › Language is 繁體中文 (also `insight/?lang=zh-TW&tour=insight`)
 
 The workflow adds the guided tours from `.github/guided-tour/src` after preparing the upstream demo. The published inventory includes the final HTML and tour runtime hashes. Chrome follows each tour to its end screen before upload and again on the live site. Scheduled checks with no upstream changes compare the live tour assets with the version in this repository.
 

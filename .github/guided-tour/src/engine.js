@@ -38,7 +38,43 @@ export const TEXT = {
   narrowBody: 'Make the window wider, or open the demo on a computer.',
   startAgain: 'Start again',
   close: 'Close',
+  back: 'Back',
 };
+
+/**
+ * The engine's words in Traditional Chinese (Taiwan). A tour that declares `locales: ['en', 'zh-TW']` is shown in
+ * Chinese while the page says it is in Chinese (`<html lang="zh-…">`, which the demo sets from Profile's language),
+ * and in English otherwise. Switching the language keeps the step; the step is drawn again in the new words.
+ */
+export const TEXT_ZH = {
+  next: '下一步',
+  finish: '完成',
+  continue: '繼續',
+  leave: '離開導覽',
+  clickHint: '點選醒目標示的控制項即可繼續。',
+  count: (step, total) => `${step} / ${total}`,
+  stepLabel: (step, total) => `導覽步驟 ${step}／${total}`,
+  lostTitle: (label) => `在此畫面找不到${label}`,
+  lostBody: '導覽正在等待它出現。請讓它回到畫面上，或離開導覽。',
+  wrongPage: (page) => `此步驟位於「${page}」頁面。`,
+  goTo: (page) => `前往${page}`,
+  narrowTitle: '此導覽需要較寬的視窗',
+  narrowBody: '請放大視窗，或在電腦上開啟展示。',
+  startAgain: '重新開始',
+  close: '關閉',
+  back: '上一步',
+};
+
+/** 'zh-TW' when the page's language is Chinese, else 'en'. */
+export const localeOf = (lang) => (/^zh\b/i.test(String(lang || '')) ? 'zh-TW' : 'en');
+
+/**
+ * A tour text in the page's language: `item[key + 'Zh']` for Chinese when the tour has it, else `item[key]`.
+ */
+export const pick = (item, key, locale) =>
+  locale === 'zh-TW' && item && typeof item[`${key}Zh`] === 'string'
+    ? item[`${key}Zh`]
+    : item && item[key];
 
 const escapeHtml = (value) =>
   String(value).replace(
@@ -75,6 +111,14 @@ export function createTourRunner({
 }) {
   const doc = win.document;
   let state = null;
+
+  /** The tour's language now: Chinese only for a tour written in it, on a page in Chinese. */
+  const locale = () =>
+    state && (state.tour.locales || []).includes('zh-TW')
+      ? localeOf(doc.documentElement.getAttribute('lang'))
+      : 'en';
+  const T = () => (locale() === 'zh-TW' ? TEXT_ZH : TEXT);
+  const say = (item, key) => pick(item, key, locale());
 
   const currentStep = () =>
     state && !state.ended ? state.tour.steps[state.index] : null;
@@ -216,6 +260,8 @@ export function createTourRunner({
     root.className = 'sgt-root';
     root.setAttribute('data-senditgo-tour-root', '');
     root.setAttribute('data-tour', state.tour.id);
+    // The tour writes its own words in the page's language; a page translator must leave them alone.
+    root.setAttribute('translate', 'no');
     root.innerHTML =
       `<svg class="sgt-dim" aria-hidden="true" focusable="false"><defs><mask id="${maskId}">` +
       '<rect x="0" y="0" width="100%" height="100%" fill="#fff"></rect></mask></defs>' +
@@ -228,7 +274,28 @@ export function createTourRunner({
     doc.addEventListener('keydown', onKeydown, true);
     doc.addEventListener('click', onClick, true);
     doc.addEventListener('pointerdown', onVisitorInput, true);
+    if (win.MutationObserver) {
+      state.langWatch = new win.MutationObserver(relocalise);
+      state.langWatch.observe(doc.documentElement, {
+        attributes: true,
+        attributeFilter: ['lang'],
+      });
+    }
+    state.locale = locale();
     state.frame = win.requestAnimationFrame(tick);
+  }
+
+  /** The page's language changed: draw the same step (or end page) again in the new words. */
+  function relocalise() {
+    if (!state) return;
+    const now = locale();
+    if (now === state.locale) return;
+    state.locale = now;
+    if (state.ended) {
+      if (state.card) state.card.remove();
+      state.card = null;
+      showEnd();
+    } else show(state.index, { stay: true });
   }
 
   function clearStep() {
@@ -294,20 +361,26 @@ export function createTourRunner({
     const tip = doc.createElement('div');
     tip.className = `sgt-tip${main ? ' sgt-tip--main' : ''}`;
     const textId = `sgt-text-${stepNumber}-${position}`;
+    const text = say(prompt, 'text');
+    const W = T();
     if (main) {
       const clickStep = step.advanceOn === 'click';
       tip.setAttribute('role', 'dialog');
       tip.setAttribute('aria-modal', 'false');
-      tip.setAttribute('aria-label', TEXT.stepLabel(stepNumber, total));
+      tip.setAttribute('aria-label', W.stepLabel(stepNumber, total));
       tip.setAttribute('aria-describedby', textId);
       tip.tabIndex = -1;
       tip.innerHTML =
-        `<div class="sgt-tip__head"><span class="sgt-tip__count">${TEXT.count(stepNumber, total)}</span>` +
-        `<button type="button" class="sgt-tip__close" data-sgt="leave" aria-label="${TEXT.leave}"><span aria-hidden="true">×</span></button></div>` +
-        `<p class="sgt-tip__text" id="${textId}">${richText(prompt.text)}</p>${
+        `<div class="sgt-tip__head"><span class="sgt-tip__count">${W.count(stepNumber, total)}</span>` +
+        `<button type="button" class="sgt-tip__close" data-sgt="leave" aria-label="${W.leave}"><span aria-hidden="true">×</span></button></div>` +
+        `<p class="sgt-tip__text" id="${textId}">${richText(text)}</p>${
           clickStep
-            ? `<p class="sgt-tip__hint">${TEXT.clickHint}</p>`
-            : `<div class="sgt-tip__foot"><button type="button" class="sgt-btn" data-sgt="next">${stepNumber === total ? TEXT.finish : TEXT.next}<span aria-hidden="true"> →</span></button></div>`
+            ? `<p class="sgt-tip__hint">${W.clickHint}</p>`
+            : `<div class="sgt-tip__foot">${
+                state.tour.back && stepNumber > 1
+                  ? `<button type="button" class="sgt-btn sgt-btn--ghost sgt-btn--back" data-sgt="back">${W.back}</button>`
+                  : ''
+              }<button type="button" class="sgt-btn" data-sgt="next">${stepNumber === total ? W.finish : W.next}<span aria-hidden="true"> →</span></button></div>`
         }<span class="sgt-tip__arrow" aria-hidden="true"></span>`;
       tip
         .querySelector('[data-sgt="leave"]')
@@ -325,11 +398,13 @@ export function createTourRunner({
           nextButton.before(link);
         }
         nextButton.addEventListener('click', () => next());
+        const backButton = tip.querySelector('[data-sgt="back"]');
+        if (backButton) backButton.addEventListener('click', () => back());
         if (step.practice === 'stale-selection') addSelectionPractice(tip, nextButton);
       }
     } else {
       tip.setAttribute('role', 'note');
-      tip.innerHTML = `<p class="sgt-tip__text" id="${textId}">${richText(prompt.text)}</p><span class="sgt-tip__arrow" aria-hidden="true"></span>`;
+      tip.innerHTML = `<p class="sgt-tip__text" id="${textId}">${richText(text)}</p><span class="sgt-tip__arrow" aria-hidden="true"></span>`;
     }
 
     const hole = doc.createElementNS('http://www.w3.org/2000/svg', 'rect');
@@ -352,10 +427,10 @@ export function createTourRunner({
   const alreadyDone = (step) =>
     Boolean(step.skipWhen && onRoute(step) && seen(toSelector(step.skipWhen)));
 
-  function show(index) {
+  function show(index, { stay = false } = {}) {
     const total = state.tour.steps.length;
     // Skip steps whose result is already there (for example a panel the user left open).
-    while (index < total && alreadyDone(state.tour.steps[index])) index += 1;
+    while (!stay && index < total && alreadyDone(state.tour.steps[index])) index += 1;
     if (index >= total) {
       showEnd();
       return;
@@ -375,10 +450,10 @@ export function createTourRunner({
   function stepSpoken(step) {
     const shown = state.prompts
       .filter((item) => item.visible)
-      .map((item) => item.prompt.text);
-    const hint = step.advanceOn === 'click' ? [TEXT.clickHint] : [];
+      .map((item) => say(item.prompt, 'text'));
+    const hint = step.advanceOn === 'click' ? [T().clickHint] : [];
     return [
-      `${TEXT.stepLabel(state.index + 1, state.tour.steps.length)}.`,
+      `${T().stepLabel(state.index + 1, state.tour.steps.length)}.`,
       ...shown,
       ...hint,
     ].join(' ');
@@ -449,23 +524,30 @@ export function createTourRunner({
     if (state.card && state.card.dataset.kind === 'narrow') return;
     showCard(
       'narrow',
-      `<p class="sgt-card__title">${TEXT.narrowTitle}</p><p class="sgt-card__text">${TEXT.narrowBody}</p>` +
-        `<div class="sgt-card__actions"><button type="button" class="sgt-btn sgt-btn--ghost" data-sgt="leave">${TEXT.leave}</button></div>`,
+      `<p class="sgt-card__title">${T().narrowTitle}</p><p class="sgt-card__text">${T().narrowBody}</p>` +
+        `<div class="sgt-card__actions"><button type="button" class="sgt-btn sgt-btn--ghost" data-sgt="leave">${T().leave}</button></div>`,
       (card) => {
         card
           .querySelector('[data-sgt="leave"]')
           .addEventListener('click', () => stop());
       }
     );
-    setPhase('narrow', `${TEXT.narrowTitle}. ${TEXT.narrowBody}`);
+    setPhase('narrow', `${T().narrowTitle}. ${T().narrowBody}`);
   }
 
   function showLost(step) {
+    const TEXT = T();
+    const zh = locale() === 'zh-TW';
     const wrongPage = !onRoute(step);
-    const label = step.prompts[0].label
-      ? `“${step.prompts[0].label}”`
-      : 'the next control';
-    const page = step.page || 'right';
+    const own = say(step.prompts[0], 'label');
+    const label = own
+      ? zh
+        ? `「${own}」`
+        : `“${own}”`
+      : zh
+        ? '下一個控制項'
+        : 'the next control';
+    const page = say(step, 'page') || 'right';
     showCard(
       'lost',
       `<p class="sgt-card__title">${escapeHtml(wrongPage ? TEXT.wrongPage(page) : TEXT.lostTitle(label))}</p>${
@@ -505,7 +587,9 @@ export function createTourRunner({
   }
 
   function showUnavailable(step) {
-    const { action, message, nextStep } = step.unavailable;
+    const TEXT = T();
+    const { action, nextStep } = step.unavailable;
+    const message = say(step.unavailable, 'message');
     const label = action === 'finish' ? TEXT.finish : TEXT.continue;
     showCard(
       'unavailable',
@@ -538,7 +622,8 @@ export function createTourRunner({
   function showEnd() {
     clearStep();
     state.ended = true;
-    const { end } = state.tour;
+    const TEXT = T();
+    const end = { title: say(state.tour.end, 'title'), text: say(state.tour.end, 'text') };
     showCard(
       'end',
       `<h2 class="sgt-card__heading" id="sgt-end-title">${richText(end.title)}</h2>` +
@@ -572,6 +657,17 @@ export function createTourRunner({
     if (!state || state.ended) return;
     if (state.index + 1 >= state.tour.steps.length) showEnd();
     else show(state.index + 1);
+  }
+
+  /**
+   * One step back (tours with `back: true`). A step whose result is on screen already (a tab that is open) would
+   * move straight on again, so Back passes over it to the step before.
+   */
+  function back() {
+    if (!state || state.ended || state.index === 0) return;
+    let index = state.index - 1;
+    while (index > 0 && alreadyDone(state.tour.steps[index])) index -= 1;
+    show(index, { stay: true });
   }
 
   /**
@@ -801,6 +897,7 @@ export function createTourRunner({
     const finished = state;
     state = null;
     win.cancelAnimationFrame(finished.frame);
+    if (finished.langWatch) finished.langWatch.disconnect();
     doc.removeEventListener('keydown', onKeydown, true);
     doc.removeEventListener('click', onClick, true);
     doc.removeEventListener('pointerdown', onVisitorInput, true);

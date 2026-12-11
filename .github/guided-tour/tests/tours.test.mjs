@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { describeAnchor, toSelector } from '../src/anchors.js';
-import { richText, routeOf } from '../src/engine.js';
+import { localeOf, pick, richText, routeOf, TEXT, TEXT_ZH } from '../src/engine.js';
 import { tours } from '../src/tours/index.js';
 import {
   blockingResults,
@@ -356,6 +356,10 @@ const PAGE_TOUR_CLICKS = new Set([
   'css:[data-testid^="roster-shift-chip-"]:not(:disabled)',
   'exact:roster-shifts-cancel',
   'exact:unsaved-discard',
+  // Insight (11 Dec 2026): open Hours Worked and two tabs; nothing is saved, exported or filtered.
+  'exact:insight-card-hoursWorked',
+  'exact:insight-tab-routing',
+  'exact:insight-tab-cost',
 ]);
 const clickTargets = (tour) =>
   tour.steps
@@ -373,7 +377,8 @@ test('the three page tours start on their own page and only explain', () => {
     byId['route-planning'].steps[0].route,
     '/run-management/route-planning'
   );
-  for (const id of ['roster', 'order-management', 'route-planning'])
+  assert.equal(byId.insight.steps[0].route, '/insight');
+  for (const id of ['roster', 'order-management', 'route-planning', 'insight'])
     for (const target of clickTargets(byId[id]))
       assert.ok(
         PAGE_TOUR_CLICKS.has(normalised(target)),
@@ -476,4 +481,42 @@ test('only the non-submitting Changes step offers the stale-selection practice',
       practice: 'stale-selection',
     },
   ]);
+});
+
+// calibration: deleting the `twin(spot, prompt, 'text', …)` call in tools/lib/tour-rules.mjs turned this red (a
+// missing textZh passed); restored byte-identical (cmp).
+test('a bilingual tour needs a Chinese twin of every text, in Taiwan wording (negative controls)', () => {
+  const insight = tours.find((tour) => tour.id === 'insight');
+  assert.deepEqual(insight.locales, ['en', 'zh-TW']);
+  const broken = (change) => {
+    const tour = clone(insight);
+    change(tour);
+    return validateTours([tour]).join(' ');
+  };
+  assert.match(broken((t) => delete t.steps[0].prompts[0].textZh), /textZh \(Traditional Chinese\) is missing/);
+  assert.match(broken((t) => delete t.steps[0].prompts[0].labelZh), /labelZh/);
+  assert.match(broken((t) => delete t.steps[0].pageZh), /pageZh/);
+  assert.match(broken((t) => delete t.end.textZh), /textZh/);
+  assert.match(broken((t) => (t.end.textZh = '歡迎您自由瀏覽。')), /honorific/);
+  assert.match(broken((t) => (t.steps[0].prompts[0].textZh = '三個頁籤。')), /different number of labels/);
+  assert.match(broken((t) => (t.steps[0].prompts[0].textZh = '一。二。三。')), /more than two sentences/);
+  assert.match(broken((t) => (t.locales = ['zh-TW'])), /locales must be/);
+  // A one-language tour needs no twin.
+  assert.deepEqual(validateTours([tours.find((tour) => tour.id === 'roster')]), []);
+});
+
+// calibration: making localeOf in src/engine.js always answer 'en' turned this red; restored byte-identical (cmp).
+test('the engine reads the page language and has every word in both languages', () => {
+  assert.equal(localeOf('zh-Hant-TW'), 'zh-TW');
+  assert.equal(localeOf('zh-TW'), 'zh-TW');
+  assert.equal(localeOf('en'), 'en');
+  assert.equal(localeOf(''), 'en');
+  assert.equal(localeOf(null), 'en');
+  const prompt = { text: 'Open **Routing Plan**.', textZh: '開啟**路線規劃**。' };
+  assert.equal(pick(prompt, 'text', 'zh-TW'), '開啟**路線規劃**。');
+  assert.equal(pick(prompt, 'text', 'en'), 'Open **Routing Plan**.');
+  assert.equal(pick({ text: 'English only' }, 'text', 'zh-TW'), 'English only');
+  assert.deepEqual(Object.keys(TEXT_ZH).sort(), Object.keys(TEXT).sort());
+  for (const [key, value] of Object.entries(TEXT_ZH))
+    assert.doesNotMatch(typeof value === 'function' ? value('甲', 2) : value, /您/, key);
 });

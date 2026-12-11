@@ -198,8 +198,60 @@ async function checkMapGuide() {
   }
 }
 
+// Insight (11 Dec 2026): the guide follows the demo's own language setting (Profile › Language). Mid-guide the
+// visitor goes to Profile, picks 繁體中文 and comes back: the same step shows in Chinese, and the metric and the
+// drivers search are kept. A control that goes away shows the engine's own "can't find" card, in Chinese too.
+async function checkInsightLanguage() {
+  const tour = tours.find((entry) => entry.id === 'insight');
+  const index = tour.steps.findIndex((step) => step.prompts[0].target === 'insight-driver-search');
+  assert(index > 0, 'The Insight tour teaches the drivers search');
+  const number = index + 1;
+  const page = await browser.newPage(options);
+  page.setDefaultTimeout(20_000);
+  try {
+    const link = new URL('insight/', base);
+    link.searchParams.set('metric', 'hoursWorked');
+    link.searchParams.set('tour', 'insight');
+    link.searchParams.set('step', String(number));
+    await page.goto(link.href, { waitUntil: 'domcontentloaded' });
+    const root = page.locator(`${rootSelector}[data-tour="insight"]`);
+    const at = (state) => page.locator(`${rootSelector}[data-tour="insight"][data-step="${number}"][data-state="${state}"]`);
+    await at('step').waitFor();
+    await page.getByTestId('insight-driver-search').fill('Dale');
+    await page.waitForFunction(() => new URLSearchParams(location.search).get('dq') === 'Dale');
+    await page.getByTestId('account-button').click();
+    await page.getByTestId('account-profile').click();
+    await page.getByTestId('pref-language').getByText('繁體中文').click();
+    await page.goBack();
+    await at('step').waitFor();
+    const text = tour.steps[index].prompts[0].textZh.replaceAll('**', '');
+    await page.waitForFunction((want) => document.querySelector('.sgt-tip--main .sgt-tip__text')?.textContent === want, text);
+    assert.equal(await page.evaluate(() => document.documentElement.lang), 'zh-Hant-TW');
+    assert.equal((await root.locator('.sgt-tip--main [data-sgt="next"]').textContent()).trim(), '下一步 →');
+    assert.equal((await root.locator('.sgt-tip--main [data-sgt="back"]').textContent()).trim(), '上一步');
+    const params = new URL(page.url()).searchParams;
+    assert.equal(params.get('metric'), 'hoursWorked');
+    assert.equal(params.get('dq'), 'Dale');
+    assert.equal(await page.getByTestId('insight-driver-search').inputValue(), 'Dale');
+    assert.equal(await page.getByTestId('insight-card-hoursWorked').getAttribute('aria-pressed'), 'true');
+    console.log('insight: language change in Profile keeps the step, the metric and the drivers search, in Chinese');
+    // GPS Route Coverage (Routing Plan's first card) has no drivers search: the step's control is gone.
+    await page.getByTestId('insight-tab-routing').click();
+    await at('lost').waitFor({ timeout: 10_000 });
+    assert.match(await root.locator('.sgt-card--lost').innerText(), /找不到「搜尋司機姓名」/);
+    // Back on a tab with the drivers search (the visitor scrolls to it): the step comes back.
+    await page.getByTestId('insight-tab-delivery').click();
+    await page.getByTestId('insight-driver-search').scrollIntoViewIfNeeded();
+    await at('step').waitFor({ timeout: 10_000 });
+    console.log('insight: a missing control shows the Chinese "can\'t find" card and the step comes back with it');
+  } finally {
+    await page.close();
+  }
+}
+
 try {
   for (const tour of tours) await walk(tour);
+  await checkInsightLanguage();
   await checkReviewBranches();
   await checkMapGuide();
 } finally {

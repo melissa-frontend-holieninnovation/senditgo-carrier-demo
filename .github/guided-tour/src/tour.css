@@ -174,7 +174,13 @@
 .sgt-tip__foot {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
   margin-top: 10px;
+}
+
+/* Back sits at the start of the foot, Next at its end. */
+.sgt-btn--back {
+  margin-right: auto;
 }
 
 .sgt-practice {

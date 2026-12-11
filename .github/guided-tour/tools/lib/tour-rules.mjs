@@ -22,7 +22,15 @@ const INTERNAL_COPY = [
   },
   { pattern: /#\d{3,}/, reason: 'ticket number' },
   { pattern: /data-testid|testid/i, reason: 'implementation detail' },
+  // Taiwan Chinese for a fleet manager: never the honorific 您 (house rule).
+  { pattern: /您/, reason: 'honorific 您' },
 ];
+
+/** A Chinese twin: one or two short sentences, the same ** labels as the English. */
+const zhSentences = (text) =>
+  plain(text)
+    .split(/[。！？]/)
+    .filter((part) => part.trim()).length;
 
 const plain = (text) => text.replace(/\*\*/g, '');
 const sentences = (text) =>
@@ -66,6 +74,37 @@ export function validateTours(tours) {
       tour.end && tour.end.title,
       tour.end && tour.end.text,
     ];
+    if (tour.locales !== undefined) {
+      if (
+        !Array.isArray(tour.locales) ||
+        tour.locales.join() !== 'en,zh-TW'
+      )
+        fail(name, "locales must be ['en', 'zh-TW']");
+    }
+    const bilingual = Array.isArray(tour.locales) && tour.locales.includes('zh-TW');
+    /** A Chinese twin that a bilingual tour must have, with the same rules as its English. */
+    const twin = (where, item, key, { prompt = false } = {}) => {
+      if (!bilingual) return;
+      const zh = item && item[`${key}Zh`];
+      if (typeof zh !== 'string' || !zh.trim()) {
+        fail(where, `${key}Zh (Traditional Chinese) is missing`);
+        return;
+      }
+      if (prompt) {
+        if (plain(zh).length > MAX_TEXT) fail(where, `${key}Zh is longer than ${MAX_TEXT} characters`);
+        if (zhSentences(zh) > 2) fail(where, `${key}Zh has more than two sentences`);
+        const bold = (t) => (t.match(/\*\*/g) || []).length;
+        if (bold(zh) !== bold(item[key])) fail(where, `${key}Zh marks a different number of labels than ${key}`);
+      }
+      copy.push(zh);
+    };
+    twin(name, tour, 'title');
+    if (tour.end) {
+      twin(`${name} end`, tour.end, 'title');
+      twin(`${name} end`, tour.end, 'text');
+    }
+    if (tour.back !== undefined && tour.back !== true)
+      fail(name, 'back can only be true');
     const stepIds = new Set();
     tour.steps.forEach((step, index) => {
       const where = `${name} step ${index + 1}`;
@@ -119,6 +158,7 @@ export function validateTours(tours) {
         }
       }
       if (!step.page) fail(where, 'page name is missing');
+      else twin(where, step, 'page');
       if (step.advanceOn !== 'next' && step.advanceOn !== 'click')
         fail(where, 'advanceOn must be "next" or "click"');
       if (step.skipWhen !== undefined) {
@@ -165,6 +205,8 @@ export function validateTours(tours) {
         if (sentences(prompt.text) > 2)
           fail(spot, 'text has more than two sentences');
         copy.push(prompt.text);
+        twin(spot, prompt, 'text', { prompt: true });
+        if (prompt.label) twin(spot, prompt, 'label');
       });
       if (step.advanceOn === 'click' && step.prompts[0].kind !== 'hotspot')
         fail(where, 'the control to click (first prompt) must be a hotspot');
