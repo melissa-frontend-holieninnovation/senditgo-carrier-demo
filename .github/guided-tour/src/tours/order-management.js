@@ -11,7 +11,7 @@
 const unavailableInspection = {
   when: 'css:[data-testid="pending-empty"], [data-testid="pending-section-toggle"][aria-expanded="false"]',
   message:
-    'No pending order is visible in this list. Continue to the map tools.',
+    'No unallocated order is visible in this list. Continue to the map tools.',
   action: 'continue',
   nextStep: 'map-tools',
 };
@@ -53,7 +53,7 @@ export const orderManagement = {
       prompts: [
         {
           target: 'pending-section-toggle',
-          label: 'Pending Orders',
+          label: 'Unallocated Orders',
           kind: 'callout',
           side: 'right',
           text: 'Orders here need a run. If your role lacks **Assign**, you can inspect an order and ask a dispatcher with assignment access to place it.',
@@ -118,13 +118,13 @@ export const orderManagement = {
           label: 'Map / List',
           kind: 'callout',
           side: 'right',
-          text: 'At a shared pending marker, **Select all eligible orders** picks available orders at that address. Clear it to deselect that group.',
+          text: 'At a shared unallocated marker, **Select all eligible orders** picks available orders at that address. Clear it to deselect that group.',
         },
         {
           target: 'om-map-select-toggle',
           label: 'Select Orders',
           kind: 'callout',
-          text: '**Select Orders** picks scheduled orders from numbered stops. Pending orders have their own checkboxes in the left panel.',
+          text: '**Select Orders** picks scheduled orders from numbered stops. Unallocated orders have their own checkboxes in the left panel.',
         },
         {
           target: 'om-next-stop-legend',
@@ -237,6 +237,6 @@ export const orderManagement = {
   ],
   end: {
     title: "That's Order Management",
-    text: 'You can return to pending orders, review a draft assignment or inspect a run sheet in the demo.',
+    text: 'You can return to unallocated orders, review a draft assignment or inspect a run sheet in the demo.',
   },
 };

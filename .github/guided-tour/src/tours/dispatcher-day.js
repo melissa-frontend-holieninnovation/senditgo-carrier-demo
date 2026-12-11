@@ -38,7 +38,7 @@ export const dispatcherDay = {
           target: 'home-stats',
           label: "Today's numbers",
           kind: 'callout',
-          text: "**Today's numbers**: drivers on shift, Run Sheets, stops done and Pending Orders.",
+          text: "**Today's numbers**: drivers on shift, Run Sheets, stops done and Unallocated Orders.",
         },
         {
           target: 'home-list-panel',
@@ -146,10 +146,10 @@ export const dispatcherDay = {
       prompts: [
         {
           target: 'pending-section-toggle',
-          label: 'Pending Orders',
+          label: 'Unallocated Orders',
           kind: 'callout',
           side: 'right',
-          text: 'Pending orders are waiting for a run. The order number opens its delivery details.',
+          text: 'Unallocated orders are waiting for a run. The order number opens its delivery details.',
         },
         {
           target: { testid: 'pending-order-add-', match: 'prefix' },
