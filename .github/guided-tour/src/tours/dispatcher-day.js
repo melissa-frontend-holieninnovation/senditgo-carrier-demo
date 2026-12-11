@@ -102,7 +102,7 @@ export const dispatcherDay = {
           label: 'Delivery times',
           kind: 'callout',
           side: 'left',
-          text: 'Delivery times for the region. Orders that come in after the **cut-off** go to the next delivery day.',
+          text: 'Delivery times of the open delivery shift. Orders that come in after the **cut-off** go to the next delivery day.',
         },
       ],
     },

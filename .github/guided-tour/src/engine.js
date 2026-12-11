@@ -73,6 +73,16 @@ export const TEXT_ZH = {
 export const localeOf = (lang) => (/^zh\b/i.test(String(lang || '')) ? 'zh-TW' : 'en');
 
 /**
+ * The tour's language: the address's own `lang` (the demo's link parameter) first, as the tour's links already do,
+ * then the page's. Only Insight translates its page, so on another page a `?lang=zh-TW` link is the one way a
+ * Chinese reader keeps the tour in Chinese.
+ */
+export const localeFrom = (pageLang, search) => {
+  const asked = new URLSearchParams(String(search || '')).get('lang');
+  return localeOf(asked || pageLang);
+};
+
+/**
  * A tour text in the page's language: `item[key + 'Zh']` for Chinese when the tour has it, else `item[key]`.
  */
 export const pick = (item, key, locale) =>
@@ -123,6 +133,10 @@ export function createTourRunner({
    */
   const locale = () => {
     if (!state || !(state.tour.locales || []).includes('zh-TW')) return 'en';
+    // An explicit `lang` in the address wins (as in the tour's own links); else the page; else the tour's opening choice.
+    if (new win.URLSearchParams(win.location.search).get('lang')) {
+      return localeFrom(doc.documentElement.getAttribute('lang'), win.location.search);
+    }
     if (localeOf(doc.documentElement.getAttribute('lang')) === 'zh-TW') return 'zh-TW';
     return state.asked === 'zh-TW' ? 'zh-TW' : 'en';
   };

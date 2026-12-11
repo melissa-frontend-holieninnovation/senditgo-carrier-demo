@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { describeAnchor, toSelector } from '../src/anchors.js';
-import { localeOf, pick, richText, routeOf, TEXT, TEXT_ZH } from '../src/engine.js';
+import { localeFrom, localeOf, pick, richText, routeOf, TEXT, TEXT_ZH } from '../src/engine.js';
 import { tours } from '../src/tours/index.js';
 import {
   blockingResults,
@@ -546,4 +546,28 @@ test('the Roster guide is bilingual, names Assign All, and its This week step en
   const views = main('roster-view').prompts[0];
   assert.match(views.text, /\*\*By driver\*\*.*\*\*By shift\*\*/);
   assert.match(views.textZh, /依司機.*依班次/);
+});
+
+// calibration: making localeFrom in src/engine.js read only the page's lang (ignore `search`) turned this red; restored
+// byte-identical (cmp).
+test('a ?lang=zh-TW link keeps a bilingual tour in Chinese on a page that stays in English', () => {
+  assert.equal(localeFrom('en', '?tour=route-planning&lang=zh-TW'), 'zh-TW');
+  assert.equal(localeFrom('zh-Hant-TW', ''), 'zh-TW');
+  assert.equal(localeFrom('en', '?tour=route-planning'), 'en');
+  // The address wins, as in the tour's own links.
+  assert.equal(localeFrom('zh-Hant-TW', '?lang=en'), 'en');
+  assert.equal(localeFrom(null, null), 'en');
+});
+
+// calibration: dropping `locales: ['en', 'zh-TW']` from src/tours/route-planning.js turned this red; restored byte-identical (cmp).
+test('Route Planning teaches Delivery shifts, the timeline, Shift rules, map colour and saving, in both languages', () => {
+  const tour = tours.find((item) => item.id === 'route-planning');
+  assert.deepEqual(tour.locales, ['en', 'zh-TW']);
+  const targets = tour.steps.flatMap((step) => step.prompts.map((prompt) => prompt.target));
+  for (const target of ['rp-shifts', 'rp-shift-new', 'rp-shift-add', 'rp-times', 'rp-days', 'rp-shift-rules', 'rp-shift-apply', 'rp-map-colour', 'rp-tool-draw', 'rp-footer', 'rp-undo', 'rp-allocate'])
+    assert.ok(targets.includes(target), target);
+  // The retired anchors of Days and times and Create Shift are gone.
+  assert.ok(!targets.includes('create-shift-save'));
+  assert.deepEqual(validateTours([tour]), []);
+  assert.ok(tour.steps.every((step) => step.advanceOn === 'next'), 'the tour only explains');
 });
