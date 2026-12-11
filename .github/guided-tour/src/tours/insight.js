@@ -121,7 +121,8 @@ export const insight = {
           label: 'Search driver name',
           labelZh: '搜尋司機姓名',
           kind: 'callout',
-          side: 'top',
+          // Left of the field, over the table head: above it the prompt would cover the chart's week labels.
+          side: 'left',
           text: '**Search driver name** narrows the Drivers table and its records. The Fleet figures and the comparison with the Fleet average stay the same.',
           textZh: '**搜尋司機姓名**只會篩選司機表格及其紀錄，車隊數值與「相較車隊平均」不會改變。',
         },
