@@ -253,8 +253,11 @@ export function createTourRunner({
         : `?tour=${tour.id}`;
     // A page reload loses the demo's in-memory language, so a Chinese page carries it in the link (the demo's own
     // `lang` parameter): the reader stays in the language they chose.
-    const lang =
-      localeOf(doc.documentElement.getAttribute('lang')) === 'zh-TW'
+    // The address wins (the page may not have applied it yet when the tour redirects), then the page's language.
+    const asked = new win.URLSearchParams(win.location.search).get('lang');
+    const lang = asked
+      ? `&lang=${encodeURIComponent(asked)}`
+      : localeOf(doc.documentElement.getAttribute('lang')) === 'zh-TW'
         ? '&lang=zh-TW'
         : '';
     return `${basePath}${route}${query}${lang}`;
