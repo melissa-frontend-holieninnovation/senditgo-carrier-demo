@@ -361,6 +361,32 @@ const PAGE_TOUR_CLICKS = new Set([
   'exact:insight-card-hoursWorked',
   'exact:insight-tab-routing',
   'exact:insight-tab-cost',
+  // Order Management (11 Dec 2026): Run Sheet 48214's card, Reorder Stops (a draft in the List, nothing saved), the Map
+  // view (the same draft) and Discard Stop Order, which throws the draft away.
+  'exact:om-overview-plan-48214',
+  'exact:om-reorder-stops',
+  'css:[data-testid="om-view-toggle"] button[data-value="map"]',
+  'exact:om-sequence-discard',
+  // Order Status (11 Dec 2026): stage chips and order rows only filter and open; Edit Order opens fields in place and
+  // its Cancel throws them away. Nothing is saved, delayed, reported or dated.
+  'exact:os-stage-pickup',
+  'exact:os-stage-delivered',
+  'exact:os-stage-schedule',
+  'exact:os-clear-all',
+  'exact:os-row-S0170024',
+  'exact:os-row-S0170005',
+  'exact:os-row-S0170101',
+  'exact:os-edit-order',
+  'exact:os-edit-cancel',
+  // Run Sheets (11 Dec 2026): open a stop and an order, Edit items and its Cancel, back to Stops, Reorder Stops and
+  // Discard Stop Order. Nothing is saved.
+  'exact:rs-stop-1',
+  'prefix:rs-order-items-',
+  'prefix:rs-edit-items-',
+  'css:[data-testid^="rs-edit-"][data-testid$="-cancel"]',
+  'exact:rs-stop-back',
+  'exact:rs-reorder',
+  'exact:rs-reorder-cancel',
 ]);
 const clickTargets = (tour) =>
   tour.steps
@@ -379,7 +405,9 @@ test('the three page tours start on their own page and only explain', () => {
     '/run-management/route-planning'
   );
   assert.equal(byId.insight.steps[0].route, '/insight');
-  for (const id of ['roster', 'order-management', 'route-planning', 'insight'])
+  assert.equal(byId['order-status'].steps[0].route, '/run-management/order-status');
+  assert.equal(byId['run-sheets'].steps[0].route, '/run-management/run-sheets/48214');
+  for (const id of ['roster', 'order-management', 'order-status', 'run-sheets', 'route-planning', 'insight'])
     for (const target of clickTargets(byId[id]))
       assert.ok(
         PAGE_TOUR_CLICKS.has(normalised(target)),
@@ -570,4 +598,26 @@ test('Route Planning teaches Delivery shifts, the timeline, Shift rules, map col
   assert.ok(!targets.includes('create-shift-save'));
   assert.deepEqual(validateTours([tour]), []);
   assert.ok(tour.steps.every((step) => step.advanceOn === 'next'), 'the tour only explains');
+});
+
+// OM, Order Status and Run Sheets (11 Dec 2026): bilingual, the order-action words of the Demo, and never a retired one.
+// calibration: putting 'Reassign' back in the OM stop-actions text and deleting order-status's `locales` each turned this
+// red; both restored byte-identical (cmp).
+test('the OM, Order Status and Run Sheets guides are bilingual and use the 11 Dec order-action words', () => {
+  const byId = Object.fromEntries(tours.map((tour) => [tour.id, tour]));
+  for (const id of ['order-management', 'order-status', 'run-sheets']) {
+    assert.deepEqual(byId[id].locales, ['en', 'zh-TW'], id);
+    assert.deepEqual(validateTours([byId[id]]), [], id);
+  }
+  const words = JSON.stringify([byId['order-management'], byId['order-status'], byId['run-sheets']]);
+  for (const word of ['Change Driver', 'Delay Delivery', 'Return to Unallocated', 'Remove Order', 'Set Delivery Date', 'Reorder Stops', 'Edit Order', 'Edit items', 'Report Exception'])
+    assert.ok(words.includes(word), word);
+  assert.doesNotMatch(words, /Reassign|Reschedul|Cancel Order|Reorder Stops On Map|Pending Orders/i);
+  // Reorder Stops is taught in List AND Map on the OM page, and on a Run Sheet.
+  const om = byId['order-management'].steps.map((step) => normalised(step.prompts[0].target));
+  assert.ok(om.includes('exact:om-reorder-stops') && om.includes('exact:om-reorder-sequence'));
+  assert.ok(byId['run-sheets'].steps.some((step) => step.prompts[0].target === 'rs-reorder'));
+  // Order Status uses one fixture per lifecycle: awaiting pickup, delivered, unallocated.
+  const routes = byId['order-status'].steps.map((step) => step.route);
+  for (const id of ['S0170024', 'S0170005', 'S0170101']) assert.ok(routes.includes(`/run-management/order-status/${id}`), id);
 });

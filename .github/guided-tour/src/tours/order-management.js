@@ -1,17 +1,28 @@
 // Tour: Order Management, from the Orders waiting for a driver to a Run Sheet's stops.
 //
-// The format is described at the top of dispatcher-day.js. This tour starts on the
-// Order Management page and only explains: it never assigns an Order or applies a
-// change. It points at panels and cards, not at labels the map draws, so it also
-// works where the map cannot load. Each main prompt is a control that stays on screen
-// whatever the visitor does on that step (a section heading, not the list under it),
-// and a control that only exists in one view or build is a secondary note.
+// The format is described at the top of dispatcher-day.js; `locales` and the Chinese twins
+// (textZh, labelZh, pageZh, titleZh, messageZh) at the top of insight.js. Order Management stays
+// in English when the demo is in Traditional Chinese, so the Chinese prompts name each control by
+// its English label on screen, in bold, with the Chinese meaning beside it.
+//
+// This tour starts on the Order Management page and only explains: it never assigns an Order or
+// applies a change. It points at panels and cards, not at labels the map draws, so it also works
+// where the map cannot load. Each main prompt is a control that stays on screen whatever the
+// visitor does on that step (a section heading, not the list under it), and a control that only
+// exists in one view or build is a secondary note.
+//
+// 11 Dec 2026: the order-action words (Change Driver, Delay Delivery, Return to Unallocated,
+// Remove Order, Set Delivery Date, Assign Unallocated Orders, Reorder Stops) and Reorder Stops in
+// List AND Map on one draft. The tour opens Sophie Taylor's Run Sheet 48214 (Scheduled, so its
+// stops can move), starts Reorder Stops in the List, switches to the Map with the same draft and
+// leaves through Discard Stop Order: nothing is saved.
 
 // Both targets are visible markers of a legitimate queue state.
 const unavailableInspection = {
   when: 'css:[data-testid="pending-empty"], [data-testid="pending-section-toggle"][aria-expanded="false"]',
   message:
     'No unallocated order is visible in this list. Continue to the map tools.',
+  messageZh: '這個清單目前看不到未分配訂單。請繼續查看地圖工具。',
   action: 'continue',
   nextStep: 'map-tools',
 };
@@ -19,34 +30,46 @@ const unavailableInspection = {
 const inspectedSummary =
   'css:[data-testid="om-left-rail"] [data-testid^="om-order-summary-"]';
 
+// The Run Sheet the reorder part uses: Scheduled, so its stops can move.
+const SHEET = 'plan-48214';
+const page = {
+  route: '/run-management/order-management',
+  page: 'Order Management',
+  pageZh: 'Order Management（訂單管理）',
+};
+
 export const orderManagement = {
   id: 'order-management',
   title: 'Order Management: inspect and plan deliveries',
+  titleZh: '訂單管理：查看並規劃配送',
+  locales: ['en', 'zh-TW'],
   minWidth: 1024,
   steps: [
     {
-      route: '/run-management/order-management',
-      page: 'Order Management',
+      ...page,
       advanceOn: 'click',
       skipWhen: 'om-left-rail',
       prompts: [
         {
           target: 'rail-left-open',
           label: 'Orders & Run Sheets',
+          labelZh: 'Orders & Run Sheets（訂單與運送計劃）',
           kind: 'hotspot',
           text: "Open **Orders & Run Sheets**: the Orders still waiting for a driver, and today's Run Sheets.",
+          textZh: '開啟**Orders & Run Sheets**（訂單與運送計劃）：尚待指派司機的訂單，以及今天的運送計劃。',
         },
         {
           target: 'om-search',
           label: 'Search',
+          labelZh: '搜尋',
           kind: 'callout',
           text: 'Search for an Order, a driver or a Run Sheet.',
+          textZh: '搜尋訂單、司機或運送計劃。',
         },
       ],
     },
     {
-      route: '/run-management/order-management',
-      page: 'Order Management',
+      ...page,
       advanceOn: 'next',
       // Both sections of the rail in one step, straight after the step that opens the rail:
       // closing the rail now brings that step back.
@@ -54,29 +77,34 @@ export const orderManagement = {
         {
           target: 'pending-section-toggle',
           label: 'Unallocated Orders',
+          labelZh: 'Unallocated Orders（未分配訂單）',
           kind: 'callout',
           side: 'right',
-          text: 'Orders here need a run. If your role lacks **Assign**, you can inspect an order and ask a dispatcher with assignment access to place it.',
+          text: 'Orders here need a run. Tick several to assign them together, set their earliest delivery date or remove them, from the bar below.',
+          textZh: '這裡的訂單尚未排入運送計劃。勾選多筆後，可從下方工具列一起指派、設定最早配送日期或移除。',
         },
         {
           target: { testid: 'pending-order-add-', match: 'prefix' },
           label: 'Assign',
+          labelZh: 'Assign（指派）',
           kind: 'callout',
           side: 'right',
-          text: '**Assign** opens a draft. Choose a run and a stop position, then review before confirming.',
+          text: '**Assign** opens a draft to assign this Unallocated Order. Choose a run and a stop position, then review before confirming.',
+          textZh: '**Assign**（指派）會開啟草稿，把這筆未分配訂單排入運送計劃。選擇運送計劃與站點位置，確認前會先檢視。',
         },
         {
           target: 'runsheet-section-toggle',
           label: 'Run Sheets',
+          labelZh: 'Run Sheets（運送計劃）',
           kind: 'callout',
           side: 'right',
           text: '**Run Sheets** shows existing runs and available drivers. A new run for a free driver needs an eligible shift.',
+          textZh: '**Run Sheets**（運送計劃）列出現有運送計劃與可指派的司機。為空檔司機建立新運送計劃時，需要符合資格的班次。',
         },
       ],
     },
     {
-      route: '/run-management/order-management',
-      page: 'Order Management',
+      ...page,
       advanceOn: 'click',
       skipWhen: inspectedSummary,
       unavailable: unavailableInspection,
@@ -84,91 +112,100 @@ export const orderManagement = {
         {
           target: { testid: 'pending-select-', match: 'prefix' },
           label: 'the order number',
+          labelZh: '訂單編號',
           kind: 'hotspot',
           side: 'right',
           text: 'Open this order number to inspect its delivery and items. The checkbox beside it picks the order for an action.',
+          textZh: '點選訂單編號，查看配送與品項。旁邊的勾選框則是選取這筆訂單以執行操作。',
         },
       ],
     },
     {
-      route: '/run-management/order-management',
-      page: 'Order Management',
+      ...page,
       advanceOn: 'next',
       unavailable: unavailableInspection,
       prompts: [
         {
           target: inspectedSummary,
           label: 'Order details',
+          labelZh: '訂單明細',
           kind: 'callout',
           side: 'right',
           text: 'Read the requested delivery, SKUs and remaining quantities here. Item exceptions appear beside the affected SKU when recorded.',
+          textZh: '這裡可查看要求的配送、SKU 與剩餘數量。若有回報品項異常，會顯示在該 SKU 旁。',
         },
       ],
     },
     {
       id: 'map-tools',
       guide: 'markers',
-      route: '/run-management/order-management',
-      page: 'Order Management',
+      ...page,
       advanceOn: 'next',
       prompts: [
         {
           // The switch is there in both views; the two map notes only show in Map view.
           target: 'om-view-toggle',
           label: 'Map / List',
+          labelZh: 'Map / List（地圖／清單）',
           kind: 'callout',
           side: 'right',
           text: 'At a shared unallocated marker, **Select all eligible orders** picks available orders at that address. Clear it to deselect that group.',
+          textZh: '在共用的未分配標記上，**Select all eligible orders**（選取所有符合條件的訂單）會選取該地址可操作的訂單。取消勾選即可取消選取。',
         },
         {
           target: 'om-map-select-toggle',
           label: 'Select Orders',
+          labelZh: 'Select Orders（選取訂單）',
           kind: 'callout',
           text: '**Select Orders** picks scheduled orders from numbered stops. Unallocated orders have their own checkboxes in the left panel.',
+          textZh: '**Select Orders**（選取訂單）可從編號站點選取已排程的訂單。未分配訂單請用左側面板的勾選框。',
         },
         {
           target: 'om-next-stop-legend',
           label: 'Next stops under 10 min are locked',
+          labelZh: 'Next stops under 10 min are locked（10 分鐘內的下一站已鎖定）',
           kind: 'callout',
           side: 'top',
           text: 'The driver is due in under ten minutes. The next stop is locked to prevent a last-minute route change.',
+          textZh: '司機將在十分鐘內抵達，下一站因此鎖定，避免臨時變更路線。',
           // Not in the demo build of 19 Nov; the tour leaves the note out there.
           optional: true,
         },
       ],
     },
     {
-      route: '/run-management/order-management',
-      page: 'Order Management',
+      ...page,
       advanceOn: 'click',
       skipWhen: 'changes-rail',
       prompts: [
         {
           target: 'rail-right-open',
           label: 'Changes',
+          labelZh: 'Changes（變更）',
           kind: 'hotspot',
           text: 'Open **Changes** to review adjustments saved for later. This panel can be empty.',
+          textZh: '開啟**Changes**（變更），檢視稍後再套用的調整。這個面板可能是空的。',
         },
       ],
     },
     {
-      route: '/run-management/order-management',
-      page: 'Order Management',
+      ...page,
       advanceOn: 'next',
       practice: 'stale-selection',
       prompts: [
         {
           target: 'changes-rail',
           label: 'Changes',
+          labelZh: 'Changes（變更）',
           kind: 'callout',
           side: 'left',
-          text: 'Saved changes wait here. Try the practice selection to see what happens when another dispatcher takes one of two example orders.',
+          text: 'Saved changes wait here for review and assignment. Try the practice selection to see what happens when another dispatcher takes one of two example orders.',
+          textZh: '保留的變更會在這裡等待檢視與指派。試試練習選取，看看另一位調度員取走兩筆範例訂單之一時會怎樣。',
         },
       ],
     },
     {
-      route: '/run-management/order-management',
-      page: 'Order Management',
+      ...page,
       advanceOn: 'click',
       skipWhen: 'om-runsheet-overview',
       prompts: [
@@ -176,40 +213,44 @@ export const orderManagement = {
           target:
             'css:[data-testid="om-view-toggle"] button[data-value="list"]',
           label: 'List',
+          labelZh: 'List（清單）',
           kind: 'hotspot',
           text: "Switch to **List** to see today's Run Sheets as cards.",
+          textZh: '切換到**List**（清單），以卡片查看今天的運送計劃。',
         },
       ],
     },
     {
-      route: '/run-management/order-management',
-      page: 'Order Management',
+      ...page,
       advanceOn: 'click',
       skipWhen: 'om-detail-title',
       unavailable: {
         when: 'css:[data-testid="om-runsheet-overview"] [data-brand-part="empty-state"]',
         message:
           'There are no run sheets to inspect in this view. You can finish the tour here.',
+        messageZh: '這個檢視沒有可查看的運送計劃。可以在這裡結束導覽。',
         action: 'finish',
       },
       prompts: [
         {
-          // Any Run Sheet will do: which ones exist depends on the fleet and the scenario.
-          target: { testid: 'om-overview-', match: 'prefix' },
-          label: 'a Run Sheet',
+          // Sophie Taylor's Run Sheet 48214 is Scheduled, so the stops can move later in the tour.
+          target: `om-overview-${SHEET}`,
+          label: 'Run Sheet 48214',
+          labelZh: '運送計劃 48214',
           kind: 'hotspot',
-          text: 'Open a run sheet to inspect its stops and orders. Available actions depend on your role and the current stop and run status.',
+          text: "Open Sophie Taylor's run sheet to inspect its stops and orders. Available actions depend on your role and the stop and run status.",
+          textZh: '開啟 Sophie Taylor 的運送計劃，查看站點與訂單。可用的操作取決於角色，以及站點與運送計劃的狀態。',
         },
       ],
     },
     {
-      route: '/run-management/order-management',
-      page: 'Order Management',
+      ...page,
       advanceOn: 'next',
       unavailable: {
         when: 'om-detail-idle',
         message:
           'This driver has no run sheet to inspect. You can finish the tour here.',
+        messageZh: '這位司機沒有可查看的運送計劃。可以在這裡結束導覽。',
         action: 'finish',
       },
       prompts: [
@@ -217,26 +258,152 @@ export const orderManagement = {
           target:
             'css:[data-testid="om-detail-panel"]:not(:has([data-testid="om-detail-idle"])) [data-testid="om-detail-figures"]',
           label: 'Run Sheet summary',
+          labelZh: '運送計劃摘要',
           kind: 'callout',
           text: 'Read the shift and route totals here. Open an order number below to inspect that delivery.',
+          textZh: '這裡顯示班次與路線合計。點選下方的訂單編號即可查看該筆配送。',
         },
         {
           target: { testid: 'stop-time-', match: 'prefix' },
           label: 'Stop time',
+          labelZh: '站點時間',
           kind: 'callout',
           text: 'Plan is the scheduled time, ETA is the estimate and Arrived is shown once an arrival is recorded.',
+          textZh: 'Plan 是排定時間，ETA 是預估時間，記錄抵達後會顯示 Arrived。',
         },
         {
           target: 'om-select-all',
           label: 'Pick every Order on this Run Sheet',
+          labelZh: 'Pick every Order on this Run Sheet（選取此運送計劃所有訂單）',
           kind: 'callout',
           text: 'Selection skips warehouse stops and orders at the protected next stop. Each action has its own eligibility checks.',
+          textZh: '選取時會略過倉庫站點與受保護的下一站訂單。每個操作都有各自的資格檢查。',
+        },
+      ],
+    },
+    {
+      ...page,
+      advanceOn: 'next',
+      prompts: [
+        {
+          target: { testid: 'stop-actions-', match: 'prefix' },
+          label: 'Order actions',
+          labelZh: '訂單操作',
+          kind: 'callout',
+          text: "**Change Driver**, **Delay Delivery** (a later date), **Return to Unallocated** (no date, still active) and **Remove Order** (for good) act on a stop's orders.",
+          textZh: '**Change Driver**（更換司機）、**Delay Delivery**（延後到較晚日期）、**Return to Unallocated**（不設日期，訂單仍有效）與**Remove Order**（移除，無法復原）作用於站點的訂單。',
+        },
+      ],
+    },
+    {
+      ...page,
+      advanceOn: 'click',
+      skipWhen: 'css:[data-testid^="stop-list-"][data-reorder="true"]',
+      prompts: [
+        {
+          target: 'om-reorder-stops',
+          label: 'Reorder Stops',
+          labelZh: 'Reorder Stops（調整站點順序）',
+          kind: 'hotspot',
+          text: 'Click **Reorder Stops**. It starts a draft here in the List; nothing is saved until you review it.',
+          textZh: '點選**Reorder Stops**（調整站點順序），會在清單中開始一份草稿；檢視確認前不會儲存。',
+        },
+      ],
+    },
+    {
+      ...page,
+      advanceOn: 'next',
+      prompts: [
+        {
+          target: 'css:[data-testid^="stop-handle-"]:not(:disabled)',
+          label: 'the drag handle',
+          labelZh: '拖曳把手',
+          kind: 'callout',
+          side: 'right',
+          text: 'Drag a stop by its handle, or use its up and down arrows. The numbers change at once; the Warehouse and stops already reached stay, with the reason.',
+          textZh: '拖曳站點的把手，或用上下箭頭移動。編號會立即更新；倉庫與已抵達的站點維持不動，並說明原因。',
+        },
+        {
+          target: 'om-reorder-figures',
+          label: 'Route preview',
+          labelZh: '路線預覽',
+          kind: 'callout',
+          text: 'The route preview compares distance and drive time with the saved order.',
+          textZh: '路線預覽會與已儲存的順序比較距離與行駛時間。',
+          optional: true,
+        },
+        {
+          target: 'om-reorder-cancel',
+          label: 'Discard Stop Order',
+          labelZh: 'Discard Stop Order（捨棄站點順序）',
+          kind: 'callout',
+          side: 'left',
+          text: '**Review Stop Order** checks and saves with the usual review. **Discard Stop Order** brings the saved order back.',
+          textZh: '**Review Stop Order**（檢視站點順序）會依一般檢視流程確認並儲存。**Discard Stop Order**（捨棄站點順序）會恢復已儲存的順序。',
+        },
+      ],
+    },
+    {
+      ...page,
+      advanceOn: 'click',
+      skipWhen: 'om-reorder-sequence',
+      prompts: [
+        {
+          target:
+            'css:[data-testid="om-view-toggle"] button[data-value="map"]',
+          label: 'Map',
+          labelZh: 'Map（地圖）',
+          kind: 'hotspot',
+          text: 'Switch to **Map**. The same draft goes with you.',
+          textZh: '切換到**Map**（地圖），同一份草稿會一起帶過去。',
+        },
+      ],
+    },
+    {
+      ...page,
+      advanceOn: 'next',
+      prompts: [
+        {
+          target: 'om-reorder-sequence',
+          label: 'Stop sequence',
+          labelZh: '站點順序',
+          kind: 'callout',
+          side: 'right',
+          text: 'The Map keeps the stop sequence beside it. Pick a numbered marker or a stop to highlight its row, then move it here or on the map.',
+          textZh: '地圖旁會保留站點順序。點選編號標記或站點即可標示該列，再於這裡或地圖上移動。',
+        },
+        {
+          target: 'reorder-dock',
+          label: 'Review Stop Order',
+          labelZh: 'Review Stop Order（檢視站點順序）',
+          kind: 'callout',
+          side: 'top',
+          text: 'Markers renumber and the route line follows the draft. Addresses never move.',
+          textZh: '標記會重新編號，路線也會跟著草稿更新。地址不會移動。',
+          optional: true,
+        },
+      ],
+    },
+    {
+      ...page,
+      advanceOn: 'click',
+      prompts: [
+        {
+          target: 'om-sequence-discard',
+          label: 'Discard Stop Order',
+          labelZh: 'Discard Stop Order（捨棄站點順序）',
+          kind: 'hotspot',
+          side: 'right',
+          text: 'Click **Discard Stop Order** to leave the draft. The saved order stays as it was.',
+          textZh: '點選**Discard Stop Order**（捨棄站點順序）離開草稿，已儲存的順序維持不變。',
         },
       ],
     },
   ],
   end: {
     title: "That's Order Management",
+    titleZh: '訂單管理導覽結束',
     text: 'You can return to unallocated orders, review a draft assignment or inspect a run sheet in the demo.',
+    textZh: '可以回到未分配訂單、檢視指派草稿，或在展示站查看運送計劃。',
   },
 };

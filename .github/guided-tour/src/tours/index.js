@@ -3,7 +3,9 @@
 import { dispatcherDay } from './dispatcher-day.js';
 import { insight } from './insight.js';
 import { orderManagement } from './order-management.js';
+import { orderStatus } from './order-status.js';
 import { roster } from './roster.js';
 import { routePlanning } from './route-planning.js';
+import { runSheets } from './run-sheets.js';
 
-export const tours = [dispatcherDay, roster, orderManagement, routePlanning, insight];
+export const tours = [dispatcherDay, roster, orderManagement, orderStatus, runSheets, routePlanning, insight];
