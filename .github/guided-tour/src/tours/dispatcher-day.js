@@ -188,8 +188,8 @@ export const dispatcherDay = {
           labelZh: '指派',
           kind: 'callout',
           side: 'right',
-          text: '**Assign** starts a draft in **Changes**. Choose a route and a + stop position, or a driver and shift for a new run.',
-          textZh: '選擇 **Assign**（指派）後，**Changes**（變更）會顯示草稿。選擇路線並按 ＋ 插入站點，或選擇司機與班次建立新計劃。',
+          text: '**Assign** starts a draft in **Changes**. Use + or an address on an existing route, or choose a driver and shift for a new run.',
+          textZh: '選擇 **Assign**（指派）後，**Changes**（變更）會顯示草稿。選好路線後，按 ＋ 或依地址選擇停靠順序；新計劃則選擇司機和班次。',
         },
         {
           target: 'rail-right-open',

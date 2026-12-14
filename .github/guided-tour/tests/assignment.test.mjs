@@ -49,3 +49,19 @@ test('a failed OM map cannot silently accept a direct assignment or suggest it w
   assert.match(mapBlock({querySelector: () => ({})}, false).message, /Retry/);
   assert.doesNotMatch(mapBlock(failed, false).message, /Retry/);
 });
+
+test('accessible insertion choices map to the current enabled gaps, not their DOM order', async () => {
+  const { placementOptions } = await import('../src/assignment.js');
+  const gap = (n, disabled=false) => ({
+    dataset:{afterStop:'a'+n,beforeStop:'b'+n},disabled,
+    getAttribute:key=>({'aria-label':'Position '+n+'. After '+n,'aria-pressed':n===2?'true':'false'}[key]),
+  });
+  const first=gap(1), second=gap(2);
+  const choices=placementOptions([second,gap(3,true),first]);
+  assert.deepEqual(choices.map(x=>x.number),[1,2]);
+  assert.equal(choices[1].button,second);
+  assert.equal(choices[1].selected,true);
+  assert.notEqual(choices[0].key,choices[1].key);
+  assert.equal(placementOptions([]).length,0);
+  assert.equal(placementOptions([gap(1),gap(1)]).length,0);
+});

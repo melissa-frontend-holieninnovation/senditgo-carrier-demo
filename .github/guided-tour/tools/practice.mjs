@@ -55,7 +55,16 @@ async function assignment({page, go, sample, repeat}) {
   assert((await read(draft)).includes(sample));
   await byName(page, /^Sophie Taylor · Run Sheet 48214/).click();
   const position = repeat ? 2 : 3;
-  await byName(page, new RegExp('^Position ' + position + '\\.')).click();
+  const marker = byName(page, new RegExp('^Position ' + position + '\\.'));
+  const chooser = id(page, 'om-position-by-address');
+  await visible(chooser);
+  const target = await marker.getAttribute('aria-label');
+  if (repeat) await chooser.selectOption({label: target});
+  else await marker.click();
+  await page.waitForFunction(label => Array.from(document.querySelectorAll('[data-testid="om-insertion-gap"]'))
+    .some(b=>b.getAttribute('aria-label')===label && b.getAttribute('aria-pressed')==='true'),target);
+  assert.equal(await chooser.locator('option:checked').textContent(),target);
+  assert(await chooser.evaluate(el => el.getBoundingClientRect().right <= el.closest('.om-placement-dock').getBoundingClientRect().right + 1));
   await visible(id(page,'om-placement-apply'));
   await page.getByText('Keep existing stop order', {exact:true}).click();
   assert.match(await read(draft), /Sophie Taylor/);
@@ -224,9 +233,12 @@ async function metric({page,go,repeat}) {
   const week = id(page,'insight-week');
   await visible(id(page,'insight-tabs'));
   const selected = await read(week);
+  const range = await week.innerText();
   await id(page,'insight-week-prev').click();
+  await page.waitForFunction(old => !!document.querySelector('[data-testid="insight-week-home"]') && document.querySelector('[data-testid="insight-week"]')?.innerText !== old,range);
   assert.notEqual(await read(week),selected);
   await id(page,'insight-week-next').click();
+  await page.waitForFunction(old => document.querySelector('[data-testid="insight-week"]')?.innerText === old,range);
   assert.equal(await read(week),selected);
   const key = repeat ? 'distanceDriven' : 'hoursWorked';
   const card = id(page,'insight-card-' + key);

@@ -98,8 +98,8 @@ export const orderManagement = {
           labelZh: 'Assign（指派）',
           kind: 'callout',
           side: 'right',
-          text: '**Assign** starts a draft in **Changes**. Choose a route and a + for the stop, or cancel to leave the order unallocated.',
-          textZh: '選擇 **Assign**（指派）後，草稿會顯示在 **Changes**（變更）。選擇路線並按 ＋ 插入站點，或取消以保留未分配狀態。',
+          text: '**Assign** starts a draft in **Changes**. Choose a route and use + or select a position by address.',
+          textZh: '選擇 **Assign**（指派）後，草稿會顯示在 **Changes**（變更）。選好路線後，按 ＋ 或依地址選擇停靠順序。',
         },
         {
           target: 'runsheet-section-toggle',

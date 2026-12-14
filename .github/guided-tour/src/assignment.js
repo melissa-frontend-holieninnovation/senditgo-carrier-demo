@@ -27,7 +27,7 @@ export function readAssignment(bar, zh) {
   else if (apply) next = selected
     ? say('Review the shift, then select Create run sheet.', '確認班次後，選擇 Create run sheet（建立運送計劃）。')
     : say('Review the stop, then select Apply changes.', '確認站點後，選擇 Apply changes（套用變更）。');
-  else if (existing) next = say('Select a + on the route to place this stop.', '選擇路線上的 ＋，插入配送站點。');
+  else if (existing) next = say('Select a + on the map or choose the stop position by address.', '選擇地圖上的 ＋，或依地址選擇停靠順序。');
   else if (selected) next = say('Choose an eligible shift for this driver.', '選擇這位司機可用的班次。');
   else if (heading === 'No eligible routes') next = say('No eligible routes. Nothing has been assigned.', '沒有可用的路線，訂單尚未指派。');
   else if (heading === 'Choose a driver') next = say('Choose a driver for a new run sheet.', '選擇司機以建立運送計劃。');
@@ -104,12 +104,84 @@ function guardPlacement(doc, isChinese) {
   }, true);
 }
 
+
+// Positions can share screen coordinates at the current zoom. Offer the
+// map's existing eligible gaps by address, without moving or renumbering pins.
+const gapSelector = '[data-testid="om-insertion-gap"]';
+export function placementOptions(buttons) {
+  const entries = [];
+  const keys = new Set();
+  for (const button of buttons) {
+    if (button.disabled || button.getAttribute('aria-disabled') === 'true') continue;
+    const label = button.getAttribute('aria-label') || '';
+    const number = Number(/^Position (\d+)\./.exec(label)?.[1]);
+    if (!number) continue;
+    const key = JSON.stringify([button.dataset.afterStop, button.dataset.beforeStop]);
+    if (keys.has(key)) return []; // transient duplicate markers during a route change
+    keys.add(key);
+    entries.push({button, key, number, label, selected:button.getAttribute('aria-pressed') === 'true'});
+  }
+  return entries.sort((a,b) => a.number-b.number);
+}
+
+function syncPositions(bar, zh, enabled) {
+  if (!bar) return;
+  const doc = bar.ownerDocument;
+  const map = bar.closest('[data-testid="om-map-col"]');
+  const receiver = bar.querySelector('.om-placement-receiver');
+  const wrapper = bar.querySelector('[data-testid="om-position-field"]');
+  const live = () => placementOptions(map.querySelectorAll(gapSelector));
+  const choices = map && receiver && enabled ? live() : [];
+  if (!choices.length) { wrapper?.remove(); return; }
+  const route = receiver.textContent;
+  const signature = JSON.stringify([zh,route,choices.map(c=>[c.key,c.label])]);
+  let select = wrapper?.querySelector('select');
+  if (wrapper?.dataset.options !== signature) {
+    wrapper?.remove();
+    const field = doc.createElement('label');
+    field.className = 'om-placement-field';
+    field.dataset.testid = 'om-position-field';
+    field.dataset.options = signature;
+    select = doc.createElement('select');
+    select.dataset.testid = 'om-position-by-address';
+    select.style.minWidth = '0';
+    select.style.maxWidth = '100%';
+    select.setAttribute('aria-label',zh ? '依地址選擇停靠順序' : 'Choose stop position by address');
+    const prompt = doc.createElement('option');
+    prompt.textContent = zh ? '依地址選擇停靠順序' : 'Choose stop position by address';
+    prompt.value = '';
+    prompt.disabled = true;
+    select.append(prompt);
+    for (const choice of choices) {
+      const item = doc.createElement('option');
+      item.value = choice.key;
+      item.textContent = zh ? choice.label.replace(/^Position (\d+)\./,'第 $1 站 ·') : choice.label;
+      select.append(item);
+    }
+    select.addEventListener('change', () => {
+      // Recheck identity and availability. Only the native map control
+      // changes a draft. Apply, permissions and dispatch remain untouched.
+      const choice = live().find(c => c.key === select.value);
+      if (choice && !choice.selected && receiver.isConnected &&
+          receiver.textContent === route && !receiver.querySelector('button:disabled') &&
+          !bar.querySelector('.om-unavailable-orders') && !select.disabled) choice.button.click();
+      queueMicrotask(() => { if (field.isConnected) select.value = live().find(c=>c.selected)?.key || ''; });
+    });
+    field.append(select);
+    receiver.after(field);
+  }
+  const busy = Boolean(receiver.querySelector('button:disabled') || bar.querySelector('.om-placement-header button:disabled'));
+  if (select.disabled !== busy) select.disabled = busy;
+  select.value = choices.find(c=>c.selected)?.key || '';
+}
+
 export function showAssignments(doc, isChinese) {
   guardPlacement(doc, isChinese);
   let card, currentBar, last;
   function sync() {
     const bar = doc.querySelector(barSelector);
     const view = bar && readAssignment(bar, isChinese());
+    syncPositions(bar, isChinese(), Boolean(view && !bar.querySelector('.om-unavailable-orders')));
     const tray = view && doc.querySelector(traySelector);
     if (!view || !tray) {
       card?.remove();
@@ -157,14 +229,14 @@ export function showAssignments(doc, isChinese) {
       if (card?.contains(record.target)) return false;
       if (record.type === 'attributes' && record.attributeName === 'lang') return true;
       const node = record.target.nodeType === 1 ? record.target : record.target.parentElement;
-      if (node?.closest(barSelector)) return true;
+      if (node?.closest(barSelector) || node?.matches(gapSelector)) return true;
       return [...record.addedNodes, ...record.removedNodes].some(el =>
-        el.nodeType === 1 && (el.matches(barSelector + ',' + traySelector) ||
-          el.querySelector(barSelector + ',' + traySelector)));
+        el.nodeType === 1 && (el.matches(barSelector + ',' + traySelector + ',' + gapSelector) ||
+          el.querySelector(barSelector + ',' + traySelector + ',' + gapSelector)));
     })) sync();
   });
   observer.observe(doc.documentElement, {
-    childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['lang', 'disabled'],
+    childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['lang', 'disabled', 'aria-pressed', 'aria-label'],
   });
   doc.addEventListener('change', event => {
     if (event.target.closest?.(barSelector)) queueMicrotask(sync);
