@@ -6,6 +6,15 @@
 // Shifts in one section, one editor open at a time, with the original delivery-time timeline and the Shift rules.
 // The page itself stays in English (only Insight is translated), so the Chinese text names its controls as written.
 
+// Cancel and Apply both close the editor. A closed editor is not a missing control.
+const editorClosed = {
+  when: 'css:[data-testid="rp-shifts"]:not(:has([data-testid="rp-shift-editor"]))',
+  action: 'continue',
+  nextStep: 'map-colour',
+  message: 'The shift editor is closed. Open a shift to resume, or continue to Map colour.',
+  messageZh: '班別編輯區已關閉。展開班別即可繼續，或直接前往地圖顏色。',
+};
+
 export const routePlanning = {
   id: 'route-planning',
   title: 'Route Planning: where and when you deliver',
@@ -109,6 +118,7 @@ export const routePlanning = {
       route: '/run-management/route-planning',
       page: 'Route Planning',
       pageZh: '路線規劃',
+      unavailable: editorClosed,
       advanceOn: 'next',
       prompts: [
         {
@@ -135,6 +145,7 @@ export const routePlanning = {
       route: '/run-management/route-planning',
       page: 'Route Planning',
       pageZh: '路線規劃',
+      unavailable: editorClosed,
       advanceOn: 'next',
       prompts: [
         {
@@ -152,8 +163,8 @@ export const routePlanning = {
           labelZh: '套用變更',
           kind: 'callout',
           side: 'left',
-          text: '**Apply changes** keeps the change in this region’s draft. **Cancel** puts the editor back.',
-          textZh: '**Apply changes** 會把變更保留在此區域的草稿中。**Cancel** 會還原編輯區。',
+          text: '**Apply changes** keeps the change in this region’s draft. **Cancel** discards this edit and closes the editor.',
+          textZh: '**Apply changes** 會把變更保留在此區域的草稿中。**Cancel** 會捨棄此次修改並關閉編輯區。',
         },
       ],
     },
@@ -161,6 +172,7 @@ export const routePlanning = {
       route: '/run-management/route-planning',
       page: 'Route Planning',
       pageZh: '路線規劃',
+      id: 'map-colour',
       advanceOn: 'next',
       prompts: [
         {

@@ -30,15 +30,19 @@ async function operationalData(page) {
     /^sg-v3-proto:(operations|regions|shifts|leaves|trays|unconfirmed):/.test(key))));
 }
 
-async function openTour(page, tour, first = 1) {
+async function openTour(page, tour, first = 1, zh = false) {
   const link = new URL(tourUrl(tour));
+  if (zh) link.searchParams.set('lang', 'zh-TW');
   if (first > 1) link.searchParams.set('step', String(first));
   const response = await page.goto(link.href, { waitUntil: 'domcontentloaded' });
   assert.equal(response?.status(), 200, tour.id + ' entry');
   return page.locator(`${rootSelector}[data-tour="${tour.id}"]`);
 }
 
-async function walk(tour) {
+async function walk(tour, zh = false) {
+  const language = zh ? 'zh-TW' : 'en';
+  console.log('Checking', tour.id, language);
+  let selected;
   const context = await browser.newContext(options);
   try {
     const page = await context.newPage();
@@ -48,7 +52,7 @@ async function walk(tour) {
       const url = new URL(request.url());
       if (url.origin === base.origin && !['GET', 'HEAD', 'OPTIONS'].includes(request.method())) writes.push(request.method() + ' ' + url.pathname);
     });
-    const root = await openTour(page, tour);
+    const root = await openTour(page, tour, 1, zh);
     await root.locator('.sgt-tip--main:visible').waitFor();
     const before = await operationalData(page);
     let inspected;
@@ -60,8 +64,8 @@ async function walk(tour) {
       const prompt = step.prompts[0];
       const main = active.getByRole('dialog');
       const target = page.locator(toSelector(prompt.target)).filter({ visible: true }).first();
-      assert.equal(await main.getAttribute('aria-label'), `Tour step ${number} of ${tour.steps.length}`);
-      assert.equal(await main.locator('.sgt-tip__text').innerText(), prompt.text.replaceAll('**', ''), tour.id + ' visible copy at ' + number);
+      assert.equal(await main.getAttribute('aria-label'), zh ? `導覽步驟 ${number}／${tour.steps.length}` : `Tour step ${number} of ${tour.steps.length}`);
+      assert.equal(await main.locator('.sgt-tip__text').innerText(), (zh ? prompt.textZh : prompt.text).replaceAll('**', ''), tour.id + ' visible copy at ' + number);
       const route = new URL(page.url()).pathname.slice(base.pathname.length).replace(/\/$/, '');
       assert.equal('/' + route, step.route);
       await target.waitFor();
@@ -81,6 +85,57 @@ async function walk(tour) {
         factsSeen = true;
       }
 
+      // Assert the application state independently of what the tour claims.
+      const id = key => page.getByTestId(key);
+      if (tour.id === 'dispatcher-day' && number === 7) {
+        assert(await page.locator('[data-testid^="pending-order-add-"]:visible').count() > 0);
+      }
+      if (tour.id === 'roster' && [8,11,12].includes(number)) {
+        const count = Number.parseInt(await id('roster-shifts-count').innerText(), 10);
+        if (number === 8) {
+          assert(count > 0);
+          assert.equal(await id('roster-shifts-select-all').getAttribute('data-all'), 'true');
+        } else if (number === 11) assert(count < selected, 'whole shift cleared');
+        else {
+          assert.equal(count, selected - 1, 'one individual day cleared');
+          assert(await page.locator('[data-testid^="roster-shift-all-"] input[aria-checked="mixed"]').count() > 0);
+        }
+        selected = count;
+      }
+      if (tour.id === 'order-management' && number === 17) {
+        assert.match(await target.innerText(), /\b5\s*→\s*2\b/, 'original stop IDs, moved 5 before 2');
+      }
+      if (tour.id === 'order-status') {
+        if (number === 4) assert.equal(await id('os-pod').getAttribute('data-pod'), 'none');
+        if (number === 6) assert.equal(await id('order-delivery-details').getAttribute('data-editing'), 'true');
+        if (number === 10) assert(await id('re-add').isDisabled(), 'comments required');
+        if (number === 15) {
+          assert.equal(await target.getAttribute('data-pod'), 'on-file');
+          assert.equal(await id('os-edit-order').count(), 0);
+        }
+        if (number === 19) assert.equal(await id('os-quick-report').count(), 0, 'no repeated report');
+        if (number === 23) assert(await id('os-edit-order').isVisible(), 'unallocated order can be edited');
+      }
+      if (tour.id === 'run-sheets') {
+        if (number === 7) assert.equal(await target.getAttribute('data-reorder'), 'true');
+        if (number === 8) assert(await target.isDisabled(), 'simulate needs an actual move');
+        if (number === 17) assert.match(route, /order-status\/S0170044$/);
+      }
+      if (tour.id === 'route-planning') {
+        if (number === 3) assert.equal(await id('rp-shift-editor').count(), 1);
+        if (number === 6) assert.equal(await target.getByRole('radio').count(), 6);
+      }
+      if (tour.id === 'insight' && number === 10) {
+        const parts = await target.locator('.sb-seg[data-part]').evaluateAll(nodes =>
+          nodes.map(n => [n.dataset.part, Number(n.style.flexGrow), getComputedStyle(n).backgroundColor]));
+        assert.deepEqual(parts.map(p => p[1]), [2,1,1,2,1]);
+        assert.equal(new Set(parts.map(p => p[2])).size, 5, 'distinguishable exception colours');
+        for (const [key,,colour] of parts) {
+          const swatch = target.locator('.sb-legend [data-part="' + key + '"] .sb-sw');
+          assert.equal(await swatch.evaluate(el => getComputedStyle(el).backgroundColor), colour, key);
+        }
+      }
+
       const action = step.advanceOn === 'click' ? target : main.locator('[data-sgt="next"]');
       // A ringed checkbox row hands the focus to its checkbox, which Space toggles (Enter does not).
       assert.equal(await action.evaluate((element) => element === document.activeElement || element.contains(document.activeElement)), true, tour.id + ' keyboard focus at step ' + number);
@@ -88,15 +143,15 @@ async function walk(tour) {
       await page.keyboard.press(box ? 'Space' : 'Enter');
     }
     await root.locator('.sgt-card--end').waitFor();
-    assert.equal(await root.getByRole('heading').innerText(), tour.end.title);
+    assert.equal(await root.getByRole('heading').innerText(), zh ? tour.end.titleZh : tour.end.title);
     assert.deepEqual(await operationalData(page), before, tour.id + ' changed operational data');
     assert.deepEqual(writes, [], tour.id + ' sent a write request');
     if (tour.id === 'order-management') assert(factsSeen, 'OM must demonstrate inspection without selecting an order for dispatch');
-    await root.getByRole('button', { name: 'Start again' }).click();
+    await root.getByRole('button', { name: zh ? '重新開始' : 'Start again' }).click();
     await root.locator('.sgt-tip--main:visible').waitFor();
     await page.keyboard.press('Escape');
     await root.waitFor({ state: 'detached' });
-    console.log(`${tour.id}: ${tour.steps.length} steps, end, restart and keyboard exit`);
+    console.log(`${tour.id} ${language}: ${tour.steps.length} steps, end, restart and keyboard exit`);
   } finally {
     await context.close();
   }
@@ -343,9 +398,61 @@ async function checkPlacementDraft() {
   }
 }
 
+// Follow the optional actions that change the controls under a running guide.
+// Use an isolated context and leave without submitting or saving anything.
+async function optionalActions() {
+  for (const [key, first] of [['order-status', 8], ['route-planning', 4]]) {
+    const page = await browser.newPage(options);
+    page.setDefaultTimeout(15000);
+    try {
+      const tour = tours.find(t => t.id === key);
+      const root = await openTour(page, tour, 1, true);
+      const at = n => page.locator(rootSelector + '[data-tour="' + key + '"][data-step="' + n + '"][data-state="step"]');
+      const id = k => page.getByTestId(k);
+      for (let n = 1; n < first; ++n) {
+        await at(n).waitFor();
+        await page.keyboard.press('Enter');
+      }
+      await at(first).waitFor();
+      const before = await operationalData(page);
+      if (key === 'order-status') {
+        await id('os-quick-report').click();
+        await at(9).waitFor();
+        await page.locator(toSelector(tour.steps[8].prompts[0].target)).first().click();
+        await at(10).waitFor();
+        assert(await id('re-add').isDisabled());
+        await id('re-form').locator('textarea').fill('Demo only: one item missing');
+        await id('re-add').click();
+        await id('re-entry-0').waitFor();
+        assert(await id('re-submit').isEnabled());
+        await at(11).waitFor();
+        await id('re-close').click();
+        await at(12).waitFor();
+        assert.equal(await id('re-dialog').count(), 0);
+      } else {
+        await id('rp-rules-edit').click();
+        const rules = id('rp-rules-form').locator('input[type=checkbox]');
+        assert.equal(await rules.count(), 3);
+        await rules.first().press('Space');
+        assert(await id('rp-shift-apply').isEnabled());
+        await id('rp-shift-cancel').click();
+        await root.locator('.sgt-card--unavailable [data-sgt="continue"]').click();
+        await at(6).waitFor();
+        assert.equal(await id('rp-shift-editor').count(), 0);
+      }
+      assert.deepEqual(await operationalData(page), before, key + ' draft leaked');
+      console.log(key, 'optional action recovered, no saved change');
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 try {
   await checkPlacementDraft();
   for (const tour of tours) await walk(tour);
+  for (const tour of tours) await walk(tour, true);
+  await optionalActions();
   await checkInsightLanguage();
   await checkRosterEditorOpenedEarly();
   await checkReviewBranches();

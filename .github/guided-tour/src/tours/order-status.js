@@ -82,8 +82,8 @@ export const orderStatus = {
           labelZh: '訂單操作',
           kind: 'callout',
           side: 'left',
-          text: '**Delay Delivery** moves this delivery to a later date. **Report Exception** reports a damaged, missing or wrong item for this order.',
-          textZh: '**Delay Delivery**（延後配送）把這筆配送移到較晚的日期。**Report Exception**（回報異常）回報這筆訂單的品項損壞、遺失或錯誤。',
+          text: '**Delay Delivery** returns the order to Unallocated Orders for a later day. **Report Exception** records missing, damaged or incorrect items.',
+          textZh: '**Delay Delivery**（延後配送）會將訂單退回未分配清單，等待日後排程。**Report Exception**（回報異常）回報這筆訂單的品項損壞、遺失或錯誤。',
         },
         {
           target: 'os-open-runsheet',
@@ -207,6 +207,8 @@ export const orderStatus = {
     {
       ...order('S0170024'),
       advanceOn: 'next',
+      // Adding an item replaces the editor with a staged entry, not a receipt.
+      skipWhen: 'css:[data-testid="re-dialog"]:not(:has([data-testid="re-form"])) [data-testid="re-entry-0"]',
       prompts: [
         {
           target: 're-type',
@@ -249,8 +251,8 @@ export const orderStatus = {
           labelZh: 'Close（關閉）',
           kind: 'hotspot',
           side: 'top',
-          text: 'Click **Close**: nothing is reported in this tour.',
-          textZh: '點選**Close**（關閉）：本導覽不會回報任何內容。',
+          text: 'Click **Close** to discard unsubmitted entries. Nothing is reported in this tour.',
+          textZh: '點選 **Close**（關閉）捨棄未送出的項目。本導覽不會送出異常回報。',
         },
       ],
     },
