@@ -1,0 +1,36 @@
+name: Record the public Carrier walkthroughs
+on:
+  push:
+    branches: [review/record-carrier-walkthroughs-125]
+permissions:
+  contents: read
+jobs:
+  recording:
+    name: Capture ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [en, zh, practice]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Record sample browser only
+        working-directory: .github/guided-tour
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright-core install ffmpeg || export STILLS_ONLY=1
+          node tools/record-review.mjs ${{ matrix.part }}
+      - if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: walkthrough-${{ matrix.part }}
+          path: .github/guided-tour/captures/
+          retention-days: 2
+          compression-level: 0
+          if-no-files-found: error
