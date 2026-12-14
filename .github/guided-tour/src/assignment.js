@@ -1,0 +1,107 @@
+// The upstream showcase owns placement, validation and history. Project the
+// currently rendered placement into Changes, never into the saved-change queue.
+// No dispatch calls, local storage, inferred receipts or duplicate Apply button.
+const barSelector = '[data-testid="om-placement-bar"]';
+const traySelector = '[data-testid="pending-tray"]';
+const text = (root, selector) => root.querySelector(selector)?.textContent.trim() || '';
+
+export function readAssignment(bar, zh) {
+  const say = (en, tw) => zh ? tw : en;
+  const context = text(bar, '.om-placement-context');
+  if (!context.endsWith(' · Unallocated Orders')) return null;
+  const order = context.split(' · ')[0];
+  const driver = bar.querySelector('.om-placement-fields select');
+  const selected = driver?.value ? driver.selectedOptions[0]?.textContent.trim() : '';
+  const existing = text(bar, '.om-placement-receiver strong');
+  const sheet = text(bar, '.om-placement-receiver span:not(.om-placement-dot)');
+  const position = text(bar, '.om-placement-position').replace(/^Selected position · /, '');
+  const shift = text(bar, '[data-testid="target-shift"] .ant-select-selection-item');
+  const apply = bar.querySelector('[data-testid="om-placement-apply"]');
+  const busy = bar.querySelector('.om-placement-header button')?.disabled;
+  const problem = bar.querySelector('.om-unavailable-orders, [role="alert"]');
+  const heading = text(bar, '.om-placement-header h3');
+  const target = [existing || selected, sheet || (selected && say('New run sheet', '新增運送計劃'))].filter(Boolean).join(' · ');
+  let next;
+  if (busy) next = say('Waiting for confirmation…', '等待確認中…');
+  else if (problem || apply?.disabled) next = say('Check the issue on the map before continuing.', '請先查看地圖上的提示。');
+  else if (apply) next = selected
+    ? say('Review the shift, then select Create run sheet.', '確認班次後，選擇 Create run sheet（建立運送計劃）。')
+    : say('Review the stop, then select Apply changes.', '確認站點後，選擇 Apply changes（套用變更）。');
+  else if (existing) next = say('Select a + on the route to place this stop.', '選擇路線上的 ＋，插入配送站點。');
+  else if (selected) next = say('Choose an eligible shift for this driver.', '選擇這位司機可用的班次。');
+  else if (heading === 'No eligible routes') next = say('No eligible routes. Nothing has been assigned.', '沒有可用的路線，訂單尚未指派。');
+  else if (heading === 'Choose a driver') next = say('Choose a driver for a new run sheet.', '選擇司機以建立運送計劃。');
+  else next = say('Choose a driver’s route on the map.', '在地圖上選擇司機的路線。');
+  return {
+    order, target, detail: selected ? shift : position, next,
+    status: busy ? say('Applying…', '套用中…') : say('Draft', '草稿'),
+    label: say('Assign order', '指派訂單'),
+  };
+}
+
+export function showAssignments(doc, isChinese) {
+  let card, currentBar, last;
+  function sync() {
+    const bar = doc.querySelector(barSelector);
+    const view = bar && readAssignment(bar, isChinese());
+    const tray = view && doc.querySelector(traySelector);
+    if (!view || !tray) {
+      card?.remove();
+      card = last = undefined;
+      if (!view) currentBar = undefined;
+    }
+    if (!view) return;
+    if (bar !== currentBar) {
+      currentBar = bar;
+      // Reveal once on wide screens. Never cover the phone's map or reopen
+      // a panel the dispatcher deliberately closes while editing this draft.
+      if (!tray && doc.defaultView.matchMedia('(min-width: 1181px)').matches) {
+        doc.querySelector('[data-testid="rail-right-open"]:not(:disabled)')?.click();
+      }
+    }
+    if (!tray) return;
+    if (!card || card.parentNode !== tray) {
+      card = doc.createElement('section');
+      card.dataset.testid = 'om-assignment-draft';
+      card.className = 'sgt-assignment';
+      card.setAttribute('role', 'status');
+      card.setAttribute('aria-atomic', 'true');
+      tray.prepend(card);
+      tray.scrollTop = 0;
+      last = undefined;
+    }
+    const signature = JSON.stringify(view);
+    if (signature === last) return;
+    last = signature;
+    const line = (tag, value) => {
+      const el = doc.createElement(tag);
+      el.textContent = value;
+      return el;
+    };
+    const title = line('div', '');
+    title.append(line('strong', view.label), line('span', view.status));
+    card.replaceChildren(title, line('b', view.order),
+      ...[view.target, view.detail].filter(Boolean).map(value => line('div', value)),
+      line('p', view.next));
+  }
+
+  // Watch the changing dock and rail, not marker transforms or map camera frames.
+  const observer = new MutationObserver(records => {
+    if (records.some(record => {
+      if (card?.contains(record.target)) return false;
+      if (record.type === 'attributes' && record.attributeName === 'lang') return true;
+      const node = record.target.nodeType === 1 ? record.target : record.target.parentElement;
+      if (node?.closest(barSelector)) return true;
+      return [...record.addedNodes, ...record.removedNodes].some(el =>
+        el.nodeType === 1 && (el.matches(barSelector + ',' + traySelector) ||
+          el.querySelector(barSelector + ',' + traySelector)));
+    })) sync();
+  });
+  observer.observe(doc.documentElement, {
+    childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['lang', 'disabled'],
+  });
+  doc.addEventListener('change', event => {
+    if (event.target.closest?.(barSelector)) queueMicrotask(sync);
+  });
+  sync();
+}

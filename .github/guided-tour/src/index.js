@@ -5,7 +5,8 @@
 //                             <site>/?tour=<tour id>&step=3   (opens on step 3)
 // or from the console:        SenditGoTour.start('<tour id>')
 
-import { createTourRunner } from './engine.js';
+import { showAssignments } from './assignment.js';
+import { createTourRunner, localeFrom } from './engine.js';
 import { tours } from './tours/index.js';
 
 const here = new URL(import.meta.url);
@@ -28,6 +29,7 @@ const runner = createTourRunner({
   theme: 'light',
 });
 window.SenditGoTour = runner;
+showAssignments(document, () => localeFrom(document.documentElement.lang, location.search) === 'zh-TW');
 
 const params = new URLSearchParams(window.location.search);
 const requested = params.get('tour');

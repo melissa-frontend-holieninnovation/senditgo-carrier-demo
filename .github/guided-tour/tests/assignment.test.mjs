@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readAssignment } from '../src/assignment.js';
+
+function read(fields = {}, zh = false) {
+  const elements = { '.om-placement-context': 'S0170061 · Unallocated Orders', ...fields };
+  return readAssignment({querySelector(key) {
+    const value = elements[key];
+    return typeof value === 'string' ? {textContent: value} : value;
+  }}, zh);
+}
+const route = {'.om-placement-receiver strong':'Sophie Taylor', '.om-placement-receiver span:not(.om-placement-dot)':'Run Sheet 48214'};
+const apply = {'[data-testid="om-placement-apply"]': {disabled:false}};
+const newRun = {'.om-placement-fields select':{value:'driver', selectedOptions:[{textContent:'Alex'}]}};
+test('Assign identifies this order as a draft, not a previous confirmation', () => {
+  const draft = read();
+  assert.equal(draft.order, 'S0170061');
+  assert.equal(draft.status, 'Draft');
+  assert.equal(draft.target, '');
+  assert.match(draft.next, /route/);
+  assert.equal(read({'.om-placement-context': 'S0170061 · From Run Sheet 48214'}), null);
+});
+test('route and stop follow the current choice', () => {
+  const draft = read(route);
+  assert.equal(draft.target, 'Sophie Taylor · Run Sheet 48214');
+  assert.match(draft.next, /\+/);
+  const ready = read({...route, ...apply, '.om-placement-position':'Selected position · After Stop 4'});
+  assert.equal(ready.detail, 'After Stop 4');
+  assert.match(ready.next, /Apply changes/);
+  assert.equal(ready.status, 'Draft');
+});
+test('new driver needs a shift and the original create control', () => {
+  assert.match(read(newRun).next, /shift/);
+  assert.match(read({...newRun,...apply}).next, /Create run sheet/);
+  assert.equal(read(newRun, true).status, '草稿');
+});
+test('disabled, submitting and empty routes do not imply success', () => {
+  assert.match(read({'[data-testid="om-placement-apply"]':{disabled:true}}).next,/Check/);
+  assert.match(read({'.om-placement-header button':{disabled:true}}).status,/Applying/);
+  assert.match(read({'.om-placement-header h3':'No eligible routes'}).next,/No eligible/);
+});

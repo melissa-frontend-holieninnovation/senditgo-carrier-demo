@@ -373,3 +373,26 @@
 }
 
 .sgt-guide-link { color: var(--sgt-on-action); font-size: 13px; margin-inline-end: auto; align-self: center; }
+
+/* One active draft, independent of saved changes and the native action log. */
+.sgt-assignment {
+  flex: none;
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  box-shadow: inset 0 0 0 1px var(--color-border-subtle);
+  color: var(--color-text-primary);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.sgt-assignment > div:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; }
+.sgt-assignment > div:first-child span { color: var(--color-action); font-weight: 600; }
+.sgt-assignment > p { margin: 0; color: var(--color-text-secondary); }
+.sgt-assignment ~ [data-testid="changes-empty"],
+.sgt-root[data-editing-assignment] { display: none !important; }
+[data-testid="recent-actions"] li > strong { display: block; }
+[data-testid="recent-actions"] li > span { margin-block: 2px; }

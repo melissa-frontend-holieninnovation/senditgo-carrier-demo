@@ -298,7 +298,53 @@ async function checkRosterEditorOpenedEarly() {
   }
 }
 
+// Clicking Assign is optional during the tour. A real click must reveal the
+// current draft, not the previous receipt, and never submit anything.
+async function checkPlacementDraft() {
+  const page = await browser.newPage({ ...options, viewport: { width: 1680, height: 900 } });
+  page.setDefaultTimeout(15000);
+  try {
+    const url = new URL('run-management/order-management/?tour=dispatcher-day&step=6', base);
+    await page.goto(url.href, { waitUntil: 'domcontentloaded' });
+    const guide = page.locator(rootSelector + '[data-tour="dispatcher-day"][data-step="7"]');
+    await page.locator(rootSelector + ' .sgt-tip--main:visible').waitFor();
+    const left = page.getByTestId('rail-left-open');
+    if (await left.isVisible()) await left.click();
+    await guide.locator('.sgt-tip--main').waitFor();
+    const assign = page.locator('[data-testid^="pending-order-add-"]:visible').first();
+    const order = (await assign.getAttribute('data-testid')).slice('pending-order-add-'.length);
+    const before = await operationalData(page);
+    await assign.click();
+    const dock = page.getByTestId('om-placement-bar');
+    await dock.waitFor();
+    const draft = page.getByTestId('pending-tray').getByTestId('om-assignment-draft');
+    await draft.waitFor();
+    assert((await draft.innerText()).includes(order), 'Changes identifies the current order');
+    assert.match(await draft.innerText(), /Draft/);
+    assert.equal(await page.getByTestId('changes-empty').isVisible(), false);
+    await guide.locator('.sgt-tip--main').waitFor({ state: 'hidden' });
+    const history = await page.getByTestId('recent-actions').allTextContents();
+    const driver = dock.locator('select');
+    if (await driver.count() && await driver.locator('option').count() > 1) {
+      await driver.selectOption({ index: 1 });
+      await dock.getByTestId('target-shift').waitFor();
+      const name = await driver.locator('option:checked').textContent();
+      await draft.getByText(name, { exact: false }).first().waitFor();
+      assert.match(await draft.innerText(), /shift/i);
+    }
+    await dock.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await draft.waitFor({ state: 'detached' });
+    await guide.locator('.sgt-tip--main').waitFor();
+    assert.deepEqual(await page.getByTestId('recent-actions').allTextContents(), history);
+    assert.deepEqual(await operationalData(page), before, 'Assign then Cancel must not write operations');
+    console.log('OM: live assignment draft, guide pause, cancellation and resume');
+  } finally {
+    await page.close();
+  }
+}
+
 try {
+  await checkPlacementDraft();
   for (const tour of tours) await walk(tour);
   await checkInsightLanguage();
   await checkRosterEditorOpenedEarly();
