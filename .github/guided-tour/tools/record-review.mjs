@@ -525,8 +525,92 @@ async function express({page,go}) {
   return 'Review only';
 }
 
+async function checkPlacementDraft() {
+  const context=await begin('task-13',{width:1680,height:900});
+  const page=await context.newPage();
+  page.setDefaultTimeout(15000);
+  try {
+    const url = new URL('run-management/order-management/?tour=dispatcher-day&step=6', base);
+    await page.goto(url.href, { waitUntil: 'domcontentloaded' });
+    const guide = page.locator(rootSelector + '[data-tour="dispatcher-day"][data-step="7"]');
+    await page.locator(rootSelector + ' .sgt-tip--main:visible').waitFor();
+    const left = page.getByTestId('rail-left-open');
+    if (await left.isVisible()) await perform(page,left,'click');
+    await guide.locator('.sgt-tip--main').waitFor();
+    const assign = page.locator('[data-testid^="pending-order-add-"]:visible').first();
+    const order = (await assign.getAttribute('data-testid')).slice('pending-order-add-'.length);
+    const before = await operationalData(page);
+    await perform(page,assign,'click');
+    const dock = page.getByTestId('om-placement-bar');
+    await dock.waitFor();
+    const draft = page.getByTestId('pending-tray').getByTestId('om-assignment-draft');
+    await draft.waitFor();
+    assert((await draft.innerText()).includes(order), 'Changes identifies the current order');
+    assert.match(await draft.innerText(), /Draft/);
+    assert.equal(await page.getByTestId('changes-empty').isVisible(), false);
+    await guide.locator('.sgt-tip--main').waitFor({ state: 'hidden' });
+    const history = await page.getByTestId('recent-actions').allTextContents();
+    const driver = dock.locator('select');
+    if (await driver.count() && await driver.locator('option').count() > 1) {
+      await perform(page,driver,'selectOption',{index:1});
+      await dock.getByTestId('target-shift').waitFor();
+      const name = await driver.locator('option:checked').textContent();
+      await draft.getByText(name, { exact: false }).first().waitFor();
+      assert.match(await draft.innerText(), /shift/i);
+    }
+    await perform(page,dock.getByRole('button',{name:'Cancel',exact:true}),'click');
+    await draft.waitFor({ state: 'detached' });
+    await guide.locator('.sgt-tip--main').waitFor();
+    assert.deepEqual(await page.getByTestId('recent-actions').allTextContents(), history);
+    assert.deepEqual(await operationalData(page), before, 'Assign then Cancel must not write operations');
+    console.log('OM: live assignment draft, guide pause, cancellation and resume');
+    await observe(page,'end');
+  } finally {
+    await finish(context);
+  }
+}
+async function checkMapUnavailable() {
+  const context=await begin('task-14',{width:1680,height:900});
+  const page=await context.newPage();
+  page.setDefaultTimeout(15000);
+  try {
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function(type, ...args) {
+        if (/webgl/i.test(type)) return null;
+        return original.call(this, type, ...args);
+      };
+    });
+    await page.goto(new URL('run-management/order-management/?tour=dispatcher-day&step=6', base).href,
+      { waitUntil: 'domcontentloaded' });
+    await page.locator('[data-testid="om-map-col"] [data-map-state="failed"]').waitFor();
+    await page.locator(rootSelector + ' .sgt-tip--main:visible').waitFor();
+    const left = page.getByTestId('rail-left-open');
+    if (await left.isVisible()) await perform(page,left,'click');
+    const tip = page.locator(rootSelector + '[data-step="7"] .sgt-tip--main');
+    await tip.waitFor();
+    const before = await operationalData(page);
+    const assign = page.locator('[data-testid^="pending-order-add-"]:visible').first();
+    const order = (await assign.getAttribute('data-testid')).slice('pending-order-add-'.length);
+    await perform(page,assign,'click');
+    const notice = page.getByTestId('om-assignment-blocked');
+    await notice.waitFor();
+    assert((await notice.innerText()).includes(order));
+    assert.match(await notice.innerText(), /not assigned|not been assigned|unassigned|not yet assigned/i);
+    await observe(page,'blocked');
+    await page.keyboard.press('Escape');
+    await notice.waitFor({state:'detached'});
+    await tip.waitFor();
+    assert.equal(await page.getByTestId('om-assignment-draft').count(), 0);
+    assert.deepEqual(await operationalData(page), before);
+    console.log('OM: map unavailable, order identified, no draft or write, guide resumed');
+    await observe(page,'end');
+  } finally {
+    await finish(context);
+  }
+}
 const part=process.argv[2];
-assert(['en','zh','practice'].includes(part));
+assert(['en','zh','practice','recovery'].includes(part));
 let folder, shots, beginTime;
 async function begin(name,viewport){
   folder='captures/'+name;
@@ -562,7 +646,10 @@ async function perform(page,control,action,...args) {
 }
 const failed=[];
 try{
-  if(part==='practice'){
+  if(part==='recovery'){
+    await checkPlacementDraft();
+    await checkMapUnavailable();
+  }else if(part==='practice'){
     for(const [i,task] of [startDay,assignment,reorder,availability,shift,proof,metric,express].entries()){
       const context=await begin('task-'+(i+5),{width:1680,height:900});
       try{
