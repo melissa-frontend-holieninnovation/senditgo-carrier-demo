@@ -40,6 +40,53 @@ async function openTour(page, tour, first = 1, zh = false) {
   return page.locator(`${rootSelector}[data-tour="${tour.id}"]`);
 }
 
+// Capture the narration and all rings on the SAME animation frame. A step
+// counter alone does not prove the guide is pointing to what it describes.
+async function verifyCues(active, step, zh, key) {
+  const cues = step.prompts.map(p => ({
+    selector: toSelector(p.target), copy: (zh ? p.textZh : p.text).replaceAll('**','')
+  }));
+  const result = await active.evaluate(async (root, cues) => {
+    function check() {
+      const tips = [...root.querySelectorAll('.sgt-tip')];
+      const rings = [...root.querySelectorAll('.sgt-ring')];
+      if (tips.length !== cues.length || rings.length !== tips.length) return 'wrong cue count';
+      const speech = [tips[0].getAttribute('aria-label')+'.'];
+      for (const [i, {selector,copy}] of cues.entries()) {
+        const ring = rings[i], tip = tips[i];
+        const visible = getComputedStyle(tip).visibility === 'visible';
+        if (visible !== (getComputedStyle(ring).visibility === 'visible')) return 'orphaned ring '+selector;
+        if (!visible && i === 0) return 'missing main cue';
+        if (!visible) continue;
+        const words = tip.querySelector('.sgt-tip__text').textContent;
+        if (words !== copy) return 'wrong language or cue '+selector;
+        speech.push(words);
+        const r = ring.getBoundingClientRect();
+        const aligned = [...document.querySelectorAll(selector)].some(el => {
+          const b = el.getBoundingClientRect();
+          // The ring may be clipped to the viewport or a scrolling panel.
+          return b.width>0 && b.height>0 && r.width>8 && r.height>8 &&
+            getComputedStyle(el).visibility !== 'hidden' &&
+            r.left+5>=b.left && r.top+5>=b.top && r.right-5<=b.right && r.bottom-5<=b.bottom;
+        });
+        if (!aligned) return 'misplaced ring '+selector;
+      }
+      const hint=tips[0].querySelector('.sgt-tip__hint');
+      if (hint) speech.push(hint.textContent);
+      if (root.querySelector('.sgt-live').textContent !== speech.join(' ')) return 'stale spoken cue';
+      return '';
+    }
+    let issue;
+    for (let i=0; i<30; i++) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      issue=check();
+      if (!issue) break;
+    }
+    return issue;
+  }, cues);
+  assert.equal(result, '', key+' '+result);
+}
+
 async function walk(tour, zh = false) {
   const language = zh ? 'zh-TW' : 'en';
   console.log('Checking', tour.id, language);
@@ -70,6 +117,7 @@ async function walk(tour, zh = false) {
       const route = new URL(page.url()).pathname.slice(base.pathname.length).replace(/\/$/, '');
       assert.equal('/' + route, step.route);
       await target.waitFor();
+      await verifyCues(active, step, zh, tour.id+' '+language+' '+number);
 
       if (toSelector(prompt.target).includes('pending-select-')) {
         const id = (await target.getAttribute('data-testid')).slice('pending-select-'.length);
@@ -155,6 +203,7 @@ async function walk(tour, zh = false) {
     await root.locator('.sgt-tip--main:visible').waitFor();
     await page.keyboard.press('Escape');
     await root.waitFor({ state: 'detached' });
+    console.log('Aligned rings, visible copy and screen-reader text: '+tour.id+' '+language+' '+tour.steps.length);
     console.log(`${tour.id} ${language}: ${tour.steps.length} steps, end, restart and keyboard exit`);
   } finally {
     await context.close();
@@ -173,6 +222,10 @@ async function checkReviewBranches() {
     const queue = page.getByTestId('pending-section-toggle');
     await root.locator('[data-sgt="next"]:visible').waitFor();
     await queue.click();
+    await page.waitForFunction(() => {
+      const live=document.querySelector('.sgt-live')?.textContent || '';
+      return live.includes('Unallocated Orders') && !live.includes('opens a draft');
+    });
     await root.locator('[data-sgt="next"]').click();
     const notice = root.locator('.sgt-card--unavailable');
     await notice.waitFor();
@@ -382,6 +435,8 @@ async function checkPlacementDraft() {
     assert.match(await draft.innerText(), /Draft/);
     assert.equal(await page.getByTestId('changes-empty').isVisible(), false);
     await guide.locator('.sgt-tip--main').waitFor({ state: 'hidden' });
+    assert.equal(await guide.locator('.sgt-live').textContent(), '', 'previous guidance silent while choosing a route');
+    assert.equal(await guide.locator('.sgt-ring[data-placed]').count(), 0);
     const history = await page.getByTestId('recent-actions').allTextContents();
     const driver = dock.locator('select');
     if (await driver.count() && await driver.locator('option').count() > 1) {
@@ -394,6 +449,7 @@ async function checkPlacementDraft() {
     await dock.getByRole('button', { name: 'Cancel', exact: true }).click();
     await draft.waitFor({ state: 'detached' });
     await guide.locator('.sgt-tip--main').waitFor();
+    assert.match(await guide.locator('.sgt-live').textContent(), /Unallocated Orders/i);
     assert.deepEqual(await page.getByTestId('recent-actions').allTextContents(), history);
     assert.deepEqual(await operationalData(page), before, 'Assign then Cancel must not write operations');
     console.log('OM: live assignment draft, guide pause, cancellation and resume');

@@ -112,6 +112,13 @@ export function routeOf(pathname, basePath) {
   return path || '/';
 }
 
+// Changes to optional controls can change the narration without a step change.
+// Update once per visible change, not once per animation frame.
+export function syncSpeech(live, words) {
+  const plain = words.replace(/\*\*/g, '');
+  if (live.textContent !== plain) live.textContent = plain;
+}
+
 let maskSequence = 0;
 
 /**
@@ -158,7 +165,9 @@ export function createTourRunner({
    * `senditgo-tour` event. A step that turns out to be done already therefore never counts as shown.
    */
   function setPhase(phase, spoken = '') {
-    if (!state || state.phase === phase) return;
+    if (!state) return;
+    syncSpeech(state.live, spoken);
+    if (state.phase === phase) return;
     state.phase = phase;
     state.root.setAttribute('data-state', phase);
     state.root.setAttribute(
@@ -166,7 +175,6 @@ export function createTourRunner({
       state.ended ? 'end' : String(state.index + 1)
     );
     if (phase === 'waiting') return;
-    state.live.textContent = spoken.replace(/\*\*/g, '');
     win.dispatchEvent(
       new win.CustomEvent('senditgo-tour', {
         detail: {
@@ -431,8 +439,8 @@ export function createTourRunner({
           link.href = new URL('map-guide.html#' + step.guide, import.meta.url).href;
           link.target = '_blank';
           link.rel = 'noopener';
-          link.textContent = 'Map controls guide ↗';
-          link.setAttribute('aria-label', 'Map controls guide (opens in a new tab)');
+          link.textContent = state.locale === 'zh-TW' ? '地圖操作說明（英文）↗' : 'Map controls guide ↗';
+          link.setAttribute('aria-label', state.locale === 'zh-TW' ? '地圖操作說明（英文，另開分頁）' : 'Map controls guide (opens in a new tab)');
           link.className = 'sgt-guide-link';
           nextButton.before(link);
         }
@@ -755,6 +763,9 @@ export function createTourRunner({
       !!doc.querySelector('[data-testid="om-placement-bar"], [data-testid="om-assignment-blocked"]');
     if (editing) {
       if (!state.root.hasAttribute('data-editing-assignment')) {
+        // The native draft status is now the only instruction.
+        syncSpeech(state.live, '');
+        for (const item of state.prompts) setVisible(item, false);
         state.root.setAttribute('data-editing-assignment', '');
         state.visitorActed = true;
       }
@@ -780,7 +791,7 @@ export function createTourRunner({
       return;
     }
 
-    const found = state.prompts.map((item) => locate(item.selector, view));
+    const found = state.prompts.map((item) => onRoute(step) ? locate(item.selector, view) : null);
 
     const main = found[0];
     const mainShown = Boolean(main && main.rect);
@@ -793,7 +804,7 @@ export function createTourRunner({
     const placed = [];
     state.prompts.forEach((item, position) => {
       const hit = found[position];
-      if (!hit || !hit.rect) {
+      if (!mainShown || !hit || !hit.rect) {
         setVisible(item, false);
         return;
       }
@@ -890,6 +901,8 @@ export function createTourRunner({
       return;
     }
 
+    // During transitions never read a previous instruction or an orphaned note.
+    if (state.phase === 'step') setPhase('waiting');
     // The control of this step is not on screen (yet).
     if (!state.missingSince) state.missingSince = now;
     const missingFor = now - state.missingSince;

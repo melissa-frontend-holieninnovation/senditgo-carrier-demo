@@ -49,6 +49,22 @@ async function assignment({page, go, sample, repeat}) {
   const size = async () => Number.parseInt(await id(page,'pending-count').getAttribute('aria-label'),10);
   const initial = await size();
   assert(initial > 0);
+  if (repeat) {
+    // A user changes their mind after selecting the insertion address.
+    const history = await id(page,'recent-actions').allTextContents();
+    await assign.click();
+    await byName(page, /^Sophie Taylor · Run Sheet 48214/).click();
+    const choice = id(page,'om-position-by-address');
+    await visible(choice);
+    await choice.selectOption({index:1});
+    await visible(id(page,'om-placement-apply'));
+    await id(page,'om-placement-bar').getByRole('button',{name:'Cancel',exact:true}).click();
+    await id(page,'om-assignment-draft').waitFor({state:'detached'});
+    assert.equal(await size(),initial);
+    assert.deepEqual(await id(page,'recent-actions').allTextContents(),history);
+    await visible(assign);
+    console.log('Edge: cancelled position leaves queue and history intact; retrying same order');
+  }
   await assign.click();
   const draft = id(page, 'om-assignment-draft');
   await visible(draft);
@@ -206,6 +222,8 @@ async function proof({page,go,repeat}) {
   const item = repeat ? items.last() : items.first();
   const sku = await read(item.locator('.sku-id'));
   await item.click();
+  assert(await id(page,'re-add').isDisabled(), 'missing comment blocks entry');
+  assert.equal(await id(page,'re-entry-0').count(),0);
   const note = repeat ? 'Sample repeat: item absent' : 'Sample only: one item missing';
   await id(page,'re-form').locator('textarea').fill(note);
   await id(page,'re-add').click();
@@ -256,6 +274,15 @@ async function metric({page,go,repeat}) {
   const chosen = repeat ? drivers.last() : drivers.first();
   const name = await read(chosen.locator('td').first());
   assert.equal(await chosen.locator('td').count(),6);
+  if (repeat) {
+    const filter = id(page,'insight-weekly-search');
+    await filter.fill('Nonexistentdriver');
+    await page.waitForFunction(() => !document.querySelector('[data-testid="insight-weekly-table"] tbody tr td:nth-child(2)'));
+    assert.equal(await read(card), headline);
+    await filter.fill('');
+    await page.waitForFunction(n=>document.querySelectorAll('[data-testid="insight-weekly-table"] tbody tr').length === n,total);
+    console.log('Edge: cleared empty driver search restores all rows and retains fleet total');
+  }
   await id(page,'insight-weekly-search').fill(name);
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="insight-weekly-table"] tbody tr').length === 1);
   assert(total > 1);
