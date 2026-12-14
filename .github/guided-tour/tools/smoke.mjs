@@ -451,7 +451,47 @@ async function optionalActions() {
   }
 }
 
+// Exercise the real unsupported-map branch, not a fabricated success state.
+async function checkMapUnavailable() {
+  const page = await browser.newPage(options);
+  page.setDefaultTimeout(15000);
+  try {
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function(type, ...args) {
+        if (/webgl/i.test(type)) return null;
+        return original.call(this, type, ...args);
+      };
+    });
+    await page.goto(new URL('run-management/order-management/?tour=dispatcher-day&step=6&lang=zh-TW', base).href,
+      { waitUntil: 'domcontentloaded' });
+    await page.locator('[data-testid="om-map-col"] [data-map-state="failed"]').waitFor();
+    await page.locator(rootSelector + ' .sgt-tip--main:visible').waitFor();
+    const left = page.getByTestId('rail-left-open');
+    if (await left.isVisible()) await left.click();
+    const tip = page.locator(rootSelector + '[data-step="7"] .sgt-tip--main');
+    await tip.waitFor();
+    const before = await operationalData(page);
+    const assign = page.locator('[data-testid^="pending-order-add-"]:visible').first();
+    const order = (await assign.getAttribute('data-testid')).slice('pending-order-add-'.length);
+    await assign.click();
+    const notice = page.getByTestId('om-assignment-blocked');
+    await notice.waitFor();
+    assert((await notice.innerText()).includes(order));
+    assert.match(await notice.innerText(), /尚未指派/);
+    await page.keyboard.press('Escape');
+    await notice.waitFor({state:'detached'});
+    await tip.waitFor();
+    assert.equal(await page.getByTestId('om-assignment-draft').count(), 0);
+    assert.deepEqual(await operationalData(page), before);
+    console.log('OM: map unavailable, order identified, no draft or write, guide resumed');
+  } finally {
+    await page.close();
+  }
+}
+
 try {
+  await checkMapUnavailable();
   await checkPlacementDraft();
   for (const tour of tours) await walk(tour);
   for (const tour of tours) await walk(tour, true);

@@ -19,6 +19,13 @@
 // final review without opening it, then goes Back and leaves through Cancel: nothing is saved.
 
 // Both targets are visible markers of a legitimate queue state.
+const mapUnavailable = {
+  when: 'css:[data-testid="om-map-col"] [data-map-state="failed"]',
+  message: 'The map did not load, so stop reordering cannot be demonstrated. Leave the tour and try again with a working map.',
+  messageZh: '地圖未載入，無法示範調整站點順序。請離開導覽，待地圖恢復後再試。',
+  action: 'finish',
+};
+
 const unavailableInspection = {
   when: 'css:[data-testid="pending-empty"], [data-testid="pending-section-toggle"][aria-expanded="false"]',
   message:
@@ -316,6 +323,7 @@ export const orderManagement = {
     {
       ...page,
       advanceOn: 'click',
+      unavailable: mapUnavailable,
       skipWhen: 'reorder-dock',
       prompts: [
         {
@@ -330,6 +338,7 @@ export const orderManagement = {
     },
     {
       ...page,
+      unavailable: mapUnavailable,
       advanceOn: 'click',
       skipWhen: 'css:[data-testid="reorder-pin"][data-state="picked"]',
       prompts: [
@@ -356,6 +365,7 @@ export const orderManagement = {
     },
     {
       ...page,
+      unavailable: mapUnavailable,
       advanceOn: 'click',
       skipWhen: 'reorder-choice',
       prompts: [
@@ -372,6 +382,7 @@ export const orderManagement = {
     },
     {
       ...page,
+      unavailable: mapUnavailable,
       advanceOn: 'click',
       skipWhen: 'reorder-sequence-line',
       prompts: [
@@ -388,6 +399,7 @@ export const orderManagement = {
     },
     {
       ...page,
+      unavailable: mapUnavailable,
       advanceOn: 'next',
       prompts: [
         {
@@ -422,6 +434,7 @@ export const orderManagement = {
     },
     {
       ...page,
+      unavailable: mapUnavailable,
       advanceOn: 'click',
       skipWhen: 'route-change-card',
       prompts: [
@@ -438,6 +451,7 @@ export const orderManagement = {
     },
     {
       ...page,
+      unavailable: mapUnavailable,
       advanceOn: 'next',
       prompts: [
         {
@@ -463,6 +477,7 @@ export const orderManagement = {
     },
     {
       ...page,
+      unavailable: mapUnavailable,
       advanceOn: 'next',
       prompts: [
         {
@@ -478,6 +493,7 @@ export const orderManagement = {
     },
     {
       ...page,
+      unavailable: mapUnavailable,
       advanceOn: 'click',
       skipWhen: 'reorder-dock',
       prompts: [
@@ -494,6 +510,7 @@ export const orderManagement = {
     },
     {
       ...page,
+      unavailable: mapUnavailable,
       advanceOn: 'click',
       prompts: [
         {

@@ -39,7 +39,73 @@ export function readAssignment(bar, zh) {
   };
 }
 
+const failedMap = '[data-testid="om-map-col"] [data-map-state="failed"]';
+const blockedSelector = '[data-testid="om-assignment-blocked"]';
+
+export function mapBlock(failed, zh) {
+  if (!failed) return null;
+  const retry = failed.querySelector('[data-testid="map-retry"]');
+  return {
+    title: zh ? '指派需要地圖' : 'Assign needs the map',
+    message: zh
+      ? '地圖無法載入，訂單尚未指派。' + (retry ? '請在地圖上選擇 Retry，載入後再指派。' : '請在支援 WebGL 的瀏覽器中開啟展示頁面，再試一次。')
+      : 'The map didn’t load. This order was not assigned. ' + (retry
+        ? 'Select Retry on the map, then choose Assign once the routes appear.'
+        : 'Open the demo in a browser with WebGL enabled, then try again.'),
+    close: zh ? '關閉' : 'Close',
+  };
+}
+
+// The showcase renders the placement dock inside the map. Its failure screen
+// has neither route selection nor a dock. Never synthesize an assignment.
+function guardPlacement(doc, isChinese) {
+  let requested;
+  function warn() {
+    if (!requested) return false;
+    const zh = isChinese();
+    const issue = mapBlock(doc.querySelector(failedMap), zh);
+    if (!issue) return false;
+    const order = requested;
+    requested = null;
+    if (doc.querySelector(blockedSelector)) return true;
+    const dialog = doc.createElement('dialog');
+    dialog.lang = zh ? 'zh-TW' : 'en';
+    dialog.className = 'sgt-map-block';
+    dialog.dataset.testid = 'om-assignment-blocked';
+    dialog.setAttribute('aria-labelledby', 'sgt-block-title');
+    dialog.setAttribute('aria-describedby', 'sgt-block-message');
+    const title = doc.createElement('strong');
+    title.id = 'sgt-block-title';
+    title.textContent = issue.title;
+    const detail = doc.createElement('p');
+    detail.id = 'sgt-block-message';
+    detail.textContent = order + ' · ' + issue.message;
+    const close = doc.createElement('button');
+    close.type = 'button';
+    close.textContent = issue.close;
+    close.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => dialog.remove(), { once: true });
+    dialog.append(title, detail, close);
+    doc.body.append(dialog);
+    dialog.showModal();
+    return true;
+  }
+  doc.addEventListener('click', event => {
+    const button = event.target.closest?.('button.om-quick-assign[data-testid^="pending-order-add-"]:not(:disabled)');
+    if (!button) return;
+    requested = button.dataset.testid.slice('pending-order-add-'.length);
+    if (warn()) {
+      event.preventDefault();
+      event.stopPropagation();
+    } else {
+      // List switches into Map. Check for the explicit failure state on mount.
+      doc.defaultView.requestAnimationFrame(() => { warn(); requested = null; });
+    }
+  }, true);
+}
+
 export function showAssignments(doc, isChinese) {
+  guardPlacement(doc, isChinese);
   let card, currentBar, last;
   function sync() {
     const bar = doc.querySelector(barSelector);

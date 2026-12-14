@@ -39,3 +39,13 @@ test('disabled, submitting and empty routes do not imply success', () => {
   assert.match(read({'.om-placement-header button':{disabled:true}}).status,/Applying/);
   assert.match(read({'.om-placement-header h3':'No eligible routes'}).next,/No eligible/);
 });
+
+test('a failed OM map cannot silently accept a direct assignment or suggest it was saved', async () => {
+  const { mapBlock } = await import('../src/assignment.js');
+  assert.equal(mapBlock(null, false), null);
+  const failed = {querySelector: () => null};
+  assert.match(mapBlock(failed, false).message, /not assigned/i);
+  assert.match(mapBlock(failed, true).message, /尚未指派/);
+  assert.match(mapBlock({querySelector: () => ({})}, false).message, /Retry/);
+  assert.doesNotMatch(mapBlock(failed, false).message, /Retry/);
+});
