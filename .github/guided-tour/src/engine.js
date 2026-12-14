@@ -77,9 +77,9 @@ export const localeOf = (lang) => (/^zh\b/i.test(String(lang || '')) ? 'zh-TW' :
  * then the page's. Only Insight translates its page, so on another page a `?lang=zh-TW` link is the one way a
  * Chinese reader keeps the tour in Chinese.
  */
-export const localeFrom = (pageLang, search) => {
+export const localeFrom = (pageLang, search, openingChoice) => {
   const asked = new URLSearchParams(String(search || '')).get('lang');
-  return localeOf(asked || pageLang);
+  return localeOf(asked || openingChoice || pageLang);
 };
 
 /**
@@ -126,19 +126,11 @@ export function createTourRunner({
   const doc = win.document;
   let state = null;
 
-  /**
-   * The tour's language now: Chinese only for a tour written in it, on a page in Chinese, or on a page the demo has not
-   * translated (its <html lang> stays English) when the tour was opened with `lang=zh-TW`. That choice is kept for the
-   * whole tour, because the app's own links drop the parameter, until the page itself changes its language.
-   */
+  // Navigation rewrites <html lang> from the profile and strips the query.
+  // That is not a user language choice. Keep the tour link's locale in memory.
   const locale = () => {
     if (!state || !(state.tour.locales || []).includes('zh-TW')) return 'en';
-    // An explicit `lang` in the address wins (as in the tour's own links); else the page; else the tour's opening choice.
-    if (new win.URLSearchParams(win.location.search).get('lang')) {
-      return localeFrom(doc.documentElement.getAttribute('lang'), win.location.search);
-    }
-    if (localeOf(doc.documentElement.getAttribute('lang')) === 'zh-TW') return 'zh-TW';
-    return state.asked === 'zh-TW' ? 'zh-TW' : 'en';
+    return localeFrom(doc.documentElement.lang, win.location.search, state.asked);
   };
   /** The language the address asks for (the demo's own `lang` parameter), or null. */
   const askedLocale = () => {
@@ -320,17 +312,18 @@ export function createTourRunner({
       });
     }
     state.locale = locale();
+    root.lang = state.locale;
     state.frame = win.requestAnimationFrame(tick);
   }
 
   /** The page's language changed: draw the same step (or end page) again in the new words. */
   function relocalise() {
     if (!state) return;
-    // The page changed its own language (Profile › Language): from now on the page decides.
-    state.asked = null;
+    // A route change alone must not reset the reader's choice.
     const now = locale();
     if (now === state.locale) return;
     state.locale = now;
+    state.root.lang = now;
     if (state.ended) {
       if (state.card) state.card.remove();
       state.card = null;
@@ -361,8 +354,14 @@ export function createTourRunner({
     const group = doc.createElement('div');
     group.className = 'sgt-practice';
     group.setAttribute('role', 'group');
-    group.setAttribute('aria-label', 'Practice selection');
-    group.innerHTML =
+    const chinese = locale() === 'zh-TW';
+    group.setAttribute('aria-label', chinese ? '練習選取' : 'Practice selection');
+    group.innerHTML = chinese ?
+      '<strong>練習選取</strong>' +
+      '<ul><li><b>範例 01</b><span>可指派</span></li>' +
+      '<li data-sgt="unavailable-order"><b>範例 02</b><span id="sgt-example-reason">無法指派 · 已由他人指派</span>' +
+      '<button type="button" aria-describedby="sgt-example-reason">移出練習清單</button></li></ul>' +
+      '<p role="status" tabindex="-1"></p>' :
       '<strong>Practice selection</strong>' +
       '<ul><li><b>Example 01</b><span>Available</span></li>' +
       '<li data-sgt="unavailable-order"><b>Example 02</b><span id="sgt-example-reason">Unavailable · Assigned elsewhere</span>' +
@@ -386,7 +385,7 @@ export function createTourRunner({
     remove.addEventListener('click', () => {
       const keepFocus = doc.activeElement === remove;
       row.remove();
-      result.textContent = 'Example 02 removed. Example 01 is still selected.';
+      result.textContent = chinese ? '已移除範例 02，範例 01 仍選取中。' : 'Example 02 removed. Example 01 is still selected.';
       if (keepFocus) result.focus({ preventScroll: true });
     });
     tip.querySelector('.sgt-tip__foot').before(group);
@@ -924,6 +923,11 @@ export function createTourRunner({
   }
 
   function onClick(event) {
+    if (state && event.target.closest?.('[data-testid="pref-language"]')) {
+      state.asked = null;
+      // Also handle choosing the existing profile value (no lang mutation).
+      win.setTimeout(relocalise, 0);
+    }
     const step = currentStep();
     if (!step || step.advanceOn !== 'click') return;
     const element = find(state.prompts[0].selector);

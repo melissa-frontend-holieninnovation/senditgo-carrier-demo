@@ -29,7 +29,8 @@ const runner = createTourRunner({
   theme: 'light',
 });
 window.SenditGoTour = runner;
-showAssignments(document, () => localeFrom(document.documentElement.lang, location.search) === 'zh-TW');
+showAssignments(document, () => localeFrom(document.documentElement.lang, location.search,
+  document.querySelector('[data-senditgo-tour-root]')?.lang) === 'zh-TW');
 
 const params = new URLSearchParams(window.location.search);
 const requested = params.get('tour');

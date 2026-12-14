@@ -102,6 +102,9 @@ async function walk(tour, zh = false) {
         }
         selected = count;
       }
+      if (tour.id === 'order-management' && number === 7 && zh) {
+        assert(await root.getByRole('group', { name: '練習選取' }).isVisible());
+      }
       if (tour.id === 'order-management' && number === 17) {
         assert.match(await target.innerText(), /\b5\s*→\s*2\b/, 'original stop IDs, moved 5 before 2');
       }

@@ -25,3 +25,12 @@ test('completion of optional demo actions leads to a reachable step', () => {
   assert.match(status.steps[form].skipWhen, /re-entry-0/);
   assert.equal(status.steps[form+1].prompts[0].target, 're-close');
 });
+
+import { localeFrom } from '../src/engine.js';
+
+test('a tour link survives app navigation until the visitor chooses a profile language', () => {
+  assert.equal(localeFrom('en', '', 'zh-TW'), 'zh-TW');
+  assert.equal(localeFrom('zh-Hant-TW', '?lang=en', 'zh-TW'), 'en');
+  assert.equal(localeFrom('en', '', null), 'en');
+  assert.equal(localeFrom('zh-Hant-TW', '', null), 'zh-TW');
+});
