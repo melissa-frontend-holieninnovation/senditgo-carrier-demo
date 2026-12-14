@@ -1,3 +1,4 @@
+import { practice } from './practice.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox, webkit } from 'playwright-core';
 import { toSelector } from '../src/anchors.js';
@@ -491,6 +492,7 @@ async function checkMapUnavailable() {
 }
 
 try {
+  const failures = await practice(browser, base, options, false);
   await checkMapUnavailable();
   await checkPlacementDraft();
   for (const tour of tours) await walk(tour);
@@ -500,6 +502,8 @@ try {
   await checkRosterEditorOpenedEarly();
   await checkReviewBranches();
   await checkMapGuide();
+  failures.push(...await practice(browser, base, options, true));
+  assert.deepEqual(failures, [], 'Desktop practice tasks must pass before publishing');
 } finally {
   await browser.close();
 }
