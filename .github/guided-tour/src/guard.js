@@ -1,0 +1,58 @@
+// A spotlight explains a control; only a click step authorises it. These
+// additional paths are the deliberately supported practice/recovery tasks.
+const practice = {
+  'dispatcher-day:7': '[data-testid^="pending-order-add-"]',
+  'order-management:2': '[data-testid="pending-section-toggle"],[data-testid^="pending-order-add-"]',
+  'order-management:9': '[data-testid="rail-left-open"], [data-testid="runsheet-section-toggle"], [data-testid="runsheet-filter"] [data-value="idle"], [data-testid^="runsheet-card-"][aria-label$=" free driver" i]',
+  'order-status:10': '[data-testid="re-form"] textarea,[data-testid="re-add"]',
+  'roster:5': '[data-testid="roster-panel-assign-shifts"]',
+  'insight:6': '[data-testid="insight-driver-search"]',
+};
+const preference = '[data-testid="theme-toggle"],[data-testid="account-button"],[data-testid="account-profile"],[data-testid="pref-language"]';
+const shift = '[data-testid="rp-rules-edit"],[data-testid="rp-rules-form"] label,[data-testid="rp-rules-form"] input[type="checkbox"],[data-testid="rp-shift-cancel"]';
+export function optionalControl(id, number, target) {
+  const selector = id === 'route-planning' && [4,5].includes(number) ? shift : practice[id + ':' + number];
+  return target.closest?.(preference) || (selector && target.closest?.(selector));
+}
+
+// Capture before native menus, links, assignment handlers and delegated
+// events. Scroll, hover, browser shortcuts and programmatic UI recovery are
+// not activation. Never copy a click to the suggested action.
+export function installGuard(win, doc, getState, control, remind) {
+  function guard(event) {
+    const s = getState();
+    if (!s || !event.isTrusted || event.defaultPrevented) return;
+    const el = event.target;
+    if (!el || !el.closest) return;
+    if (s.root.hasAttribute('data-editing-assignment') ||
+        doc.querySelector('[data-testid="om-placement-bar"],[data-testid="om-assignment-blocked"]')) return;
+    const key = event.type === 'keydown';
+    if (key && (event.metaKey || event.ctrlKey || event.altKey || event.key === 'Escape')) return;
+    const main = !s.card && !s.ended && s.tour.steps[s.index]?.advanceOn === 'click' ? control() : null;
+    const inside = s.root.contains(el);
+    const optional = optionalControl(s.tour.id, s.index + 1, el);
+    if (key && event.key === 'Tab') {
+      // Keep the built-in keyboard pair for the stale-selection exercise.
+      if (optional || s.root.querySelector('.sgt-practice') ||
+          s.tour.steps[s.index]?.practice === 'stale-selection') return;
+      const buttons = [...s.root.querySelectorAll('button:not(:disabled),a[href]')].filter(node =>
+        node.getClientRects().length && win.getComputedStyle(node).visibility === 'visible');
+      const real = main && (main.matches('button,input,a,[tabindex]') ? main : main.querySelector('button,input,a,[tabindex]'));
+      if (real) buttons.unshift(real);
+      if (!buttons.length) return;
+      const i = buttons.indexOf(doc.activeElement);
+      event.preventDefault();
+      buttons[(i + buttons.length + (event.shiftKey ? -1 : 1)) % buttons.length].focus({preventScroll:true});
+      return;
+    }
+    if (inside || main?.contains(el) || optional) return;
+    if (key && !['Enter',' ','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return;
+    if (key && event.key.startsWith('Arrow') && !el.closest('input,select,button,[role="radio"]')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.type !== 'mousedown' && event.type !== 'touchstart') remind();
+  }
+  const events = ['pointerdown','mousedown','touchstart','click','auxclick','dblclick','keydown'];
+  for (const name of events) win.addEventListener(name, guard, {capture:true, passive:false});
+  return () => { for (const name of events) win.removeEventListener(name, guard, true); };
+}

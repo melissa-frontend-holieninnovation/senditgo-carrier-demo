@@ -3,9 +3,10 @@
 // The demo ships as generated files, so the tour runs as an overlay: it finds
 // the real controls by their data-testid, draws a ring and a prompt next to
 // them, and moves on when the user clicks the highlighted control or the Next
-// button. The overlay never blocks the page: every control stays clickable,
+// button. Only the required action and supported practice paths are active,
 // and leaving the tour removes everything it added.
 
+import { installGuard } from './guard.js';
 import { toSelector } from './anchors.js';
 import { clipTo, computePlacement, showsEnough } from './placement.js';
 
@@ -307,6 +308,8 @@ export function createTourRunner({
       '<div class="sgt-live" role="status" aria-live="polite"></div>';
     doc.body.appendChild(root);
     state.root = root;
+    state.unguard = installGuard(win, doc, () => state,
+      () => state?.prompts[0] && locate(state.prompts[0].selector)?.element, remind);
     state.mask = root.querySelector('mask');
     state.live = root.querySelector('.sgt-live');
     doc.addEventListener('keydown', onKeydown, true);
@@ -345,6 +348,7 @@ export function createTourRunner({
       item.tip.remove();
       item.hole.remove();
     }
+    state.root.removeAttribute('data-reminded');
     state.prompts = [];
     if (state.card) {
       state.card.remove();
@@ -399,10 +403,35 @@ export function createTourRunner({
     tip.querySelector('.sgt-tip__foot').before(group);
   }
 
+  function instruction(step) {
+    const label = say(step.prompts[0], 'label');
+    if (!label) return T().clickHint;
+    return locale() === 'zh-TW' ? '點選「' + label + '」繼續。' : 'Select ' + label + ' to continue.';
+  }
+
+  function remind() {
+    if (!state || Date.now() - (state.lastHint || 0) < 550) return;
+    state.lastHint = Date.now();
+    const item = state.prompts[0];
+    if (!item?.visible || state.card) return;
+    const cue = item.tip.querySelector('[data-sgt="next"]') || item.ring;
+    // Replaying the short cue must not move the hit area or run an action.
+    for (const animation of cue.getAnimations({subtree:true})) {
+      animation.currentTime = 0;
+      animation.play();
+    }
+    const target = state.focusTarget;
+    if (target?.isConnected) target.focus({preventScroll:true});
+    syncSpeech(state.live, '');
+    state.root.setAttribute('data-reminded','');
+    const root = state.root;
+    win.setTimeout(() => root.removeAttribute('data-reminded'), 900);
+  }
+
   function buildPrompt(prompt, position, step, stepNumber, total) {
     const main = position === 0;
     const ring = doc.createElement('div');
-    ring.className = `sgt-ring${prompt.kind === 'hotspot' ? ' sgt-ring--pulse' : ''}`;
+    ring.className = `sgt-ring${main && step.advanceOn === 'click' ? ' sgt-ring--pulse' : ''}`;
     ring.setAttribute('aria-hidden', 'true');
 
     const tip = doc.createElement('div');
@@ -422,7 +451,7 @@ export function createTourRunner({
         `<button type="button" class="sgt-tip__close" data-sgt="leave" aria-label="${W.leave}"><span aria-hidden="true">×</span></button></div>` +
         `<p class="sgt-tip__text" id="${textId}">${richText(text)}</p>${
           clickStep
-            ? `<p class="sgt-tip__hint">${W.clickHint}</p>`
+            ? `<p class="sgt-tip__hint">${escapeHtml(instruction(step))}</p>`
             : `<div class="sgt-tip__foot">${
                 state.tour.back && stepNumber > 1
                   ? `<button type="button" class="sgt-btn sgt-btn--ghost sgt-btn--back" data-sgt="back">${W.back}</button>`
@@ -456,7 +485,7 @@ export function createTourRunner({
 
     const hole = doc.createElementNS('http://www.w3.org/2000/svg', 'rect');
     hole.setAttribute('fill', '#000');
-    hole.setAttribute('rx', '10');
+    hole.setAttribute('rx', '7');
     state.mask.appendChild(hole);
     state.root.append(ring, tip);
     return {
@@ -498,7 +527,7 @@ export function createTourRunner({
     const shown = state.prompts
       .filter((item) => item.visible)
       .map((item) => say(item.prompt, 'text'));
-    const hint = step.advanceOn === 'click' ? [T().clickHint] : [];
+    const hint = step.advanceOn === 'click' ? [instruction(step)] : [];
     return [
       `${T().stepLabel(state.index + 1, state.tour.steps.length)}.`,
       ...shown,
@@ -801,7 +830,14 @@ export function createTourRunner({
       main.element.scrollIntoView({ block: 'center', inline: 'nearest' });
     }
 
+    // Include the painted border, not just the DOM bounds. Secondary
+    // annotations may not obscure an earlier cue, its target, or Next.
+    const padded = (box, pad) => ({left:box.left-pad, top:box.top-pad,
+      width:box.width+2*pad, height:box.height+2*pad});
+    const overlaps = (a,b) => a.left < b.left+b.width && b.left < a.left+a.width &&
+      a.top < b.top+b.height && b.top < a.top+a.height;
     const placed = [];
+    const occupied = [];
     state.prompts.forEach((item, position) => {
       const hit = found[position];
       if (!mainShown || !hit || !hit.rect) {
@@ -816,7 +852,7 @@ export function createTourRunner({
       const avoid = [
         ...found
           .filter((other, index) => other && other.rect && index !== position)
-          .map((other) => other.rect),
+          .map((other) => padded(other.rect, 8)),
         ...placed,
       ];
       // Everything the position depends on. It is worked out again only when one of these changes.
@@ -853,6 +889,8 @@ export function createTourRunner({
           tip: tipSize,
           viewport: view,
           prefer: item.prompt.side || 'bottom',
+          gap: 16,
+          margin: 12,
           avoid,
         });
         item.tip.style.left = `${spot.left}px`;
@@ -877,7 +915,17 @@ export function createTourRunner({
           height: tipSize.height,
         };
       }
-      placed.push(item.spot);
+      const frame = padded(hit.rect, RING_PAD + 3);
+      if (position && (occupied.some(box => overlaps(box, frame) || overlaps(box, item.spot)) ||
+          overlaps(frame, item.spot))) {
+        item.hole.setAttribute('width', '0');
+        item.hole.setAttribute('height', '0');
+        item.key = '';
+        setVisible(item, false);
+        return;
+      }
+      occupied.push(padded(item.spot, 8), padded(frame, 3));
+      placed.push(padded(item.spot, 8));
       setVisible(item, true);
     });
 
@@ -983,6 +1031,7 @@ export function createTourRunner({
     doc.removeEventListener('keydown', onKeydown, true);
     doc.removeEventListener('click', onClick, true);
     doc.removeEventListener('pointerdown', onVisitorInput, true);
+    finished.unguard();
     finished.root.remove();
     win.dispatchEvent(
       new win.CustomEvent('senditgo-tour', {

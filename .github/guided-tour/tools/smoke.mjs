@@ -51,6 +51,19 @@ async function verifyCues(active, step, zh, key) {
       const tips = [...root.querySelectorAll('.sgt-tip')];
       const rings = [...root.querySelectorAll('.sgt-ring')];
       if (tips.length !== cues.length || rings.length !== tips.length) return 'wrong cue count';
+      const visibleTips = tips.filter(el => getComputedStyle(el).visibility === 'visible');
+      const frames = rings.filter(el => el.hasAttribute('data-placed'));
+      if (root.querySelectorAll('.sgt-ring--pulse[data-placed],.sgt-tip[data-placed] [data-sgt="next"]').length !== 1) return 'expected exactly one action cue';
+      const collides = (a,b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      for (const [i, tip] of visibleTips.entries()) {
+        const box = tip.getBoundingClientRect();
+        if (box.left < -1 || box.right > innerWidth+1 || box.top < -1 || box.bottom > innerHeight+1) return 'clipped instruction';
+        for (const other of visibleTips.slice(i+1)) if (collides(box, other.getBoundingClientRect())) return 'overlapping tour prompts';
+        for (const [j, frame] of frames.entries()) {
+          if (i !== j && collides(box, frame.getBoundingClientRect())) return 'prompt covers another highlight';
+          if (j > i && collides(frames[i].getBoundingClientRect(), frame.getBoundingClientRect())) return 'overlapping frames';
+        }
+      }
       const speech = [tips[0].getAttribute('aria-label')+'.'];
       for (const [i, {selector,copy}] of cues.entries()) {
         const ring = rings[i], tip = tips[i];
@@ -188,6 +201,23 @@ async function walk(tour, zh = false) {
         }
       }
 
+      if (tour.id === 'run-sheets' && number === 4) {
+        assert.equal(await active.locator('.sgt-tip:visible').count(), 1);
+        assert.equal(await active.locator('.sgt-ring[data-placed]').count(), 1);
+        assert.doesNotMatch(await page.locator('body').innerText(), /Return to Unallocated/i);
+      }
+      if (tour.id === 'order-management' && [11,12].includes(number)) {
+        const url = page.url();
+        const cue = number === 11 ? active.locator('[data-sgt="next"]') : active.locator('.sgt-ring--pulse');
+        await cue.waitFor();
+        if (zh) await page.emulateMedia({reducedMotion:'reduce'});
+        const animation = await cue.evaluate(el => getComputedStyle(el,'::after').animationName);
+        assert.equal(animation, zh ? 'none' : 'sgt-pulse');
+        await page.getByTestId('tab-order-status').click({timeout:5000});
+        assert.equal(page.url(), url, 'unrelated header link must not navigate');
+        assert.equal(await root.getAttribute('data-step'), String(number));
+        if (zh) await page.emulateMedia({reducedMotion:'no-preference'});
+      }
       const action = step.advanceOn === 'click' ? target : main.locator('[data-sgt="next"]');
       // A ringed checkbox row hands the focus to its checkbox, which Space toggles (Enter does not).
       assert.equal(await action.evaluate((element) => element === document.activeElement || element.contains(document.activeElement)), true, tour.id + ' keyboard focus at step ' + number);
@@ -348,11 +378,16 @@ async function checkInsightLanguage() {
     assert.equal(await page.getByTestId('insight-card-hoursWorked').getAttribute('aria-pressed'), 'true');
     console.log('insight: language change in Profile keeps the step, the metric and the drivers search, in Chinese');
     // GPS Route Coverage (Routing Plan's first card) has no drivers search: the step's control is gone.
-    await page.getByTestId('insight-tab-routing').click();
+    const routing = page.getByTestId('insight-tab-routing');
+    await routing.click();
+    assert.equal(await page.getByTestId('insight-driver-search').inputValue(), 'Dale', 'outside click must not switch tab');
+    await at('step').waitFor();
+    // Also exercise recovery if the app changes state independently of the visitor.
+    await routing.evaluate(el => el.click());
     await at('lost').waitFor({ timeout: 10_000 });
     assert.match(await root.locator('.sgt-card--lost').innerText(), /找不到「搜尋司機姓名」/);
     // Back on a tab with the drivers search (the visitor scrolls to it): the step comes back.
-    await page.getByTestId('insight-tab-delivery').click();
+    await page.getByTestId('insight-tab-delivery').evaluate(el => el.click());
     await page.getByTestId('insight-driver-search').scrollIntoViewIfNeeded();
     await at('step').waitFor({ timeout: 10_000 });
     console.log('insight: a missing control shows the Chinese "can\'t find" card and the step comes back with it');

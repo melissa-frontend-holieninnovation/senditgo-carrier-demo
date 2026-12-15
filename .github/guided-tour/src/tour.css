@@ -21,7 +21,7 @@
   position: fixed;
   inset: 0;
   z-index: 2147483000;
-  pointer-events: none; /* the page under the overlay stays fully usable */
+  pointer-events: none; /* keep native hit targets and scrolling; guard.js filters activations */
   font-family: var(
     --font-ui,
     'Inter Variable',
@@ -66,10 +66,8 @@
 /* Ring around the control a prompt explains. Two tones so it shows on light and dark surfaces. */
 .sgt-ring {
   position: absolute;
-  border-radius: 10px;
-  box-shadow:
-    0 0 0 2px #f2f7ff,
-    0 0 0 5px var(--sgt-action);
+  border-radius: 7px;
+  box-shadow: 0 0 0 2px var(--sgt-action), 0 0 0 3px #fff;
   visibility: hidden;
 }
 
@@ -78,24 +76,46 @@
 }
 
 .sgt-ring--pulse[data-placed] {
-  animation: sgt-pulse 1.6s ease-out infinite;
+  box-shadow: 0 0 0 3px var(--sgt-action), 0 0 0 5px #fff;
 }
-
+.sgt-ring--pulse[data-placed]::after,
+.sgt-tip[data-placed] [data-sgt="next"]::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 12px;
+  pointer-events: none;
+  animation: sgt-pulse 1.2s ease-out 2 both;
+}
 @keyframes sgt-pulse {
-  0% {
-    box-shadow:
-      0 0 0 2px #f2f7ff,
-      0 0 0 5px var(--sgt-action),
-      0 0 0 5px rgba(125, 185, 255, 0.7);
-  }
-  100% {
-    box-shadow:
-      0 0 0 2px #f2f7ff,
-      0 0 0 5px var(--sgt-action),
-      0 0 0 18px rgba(125, 185, 255, 0);
-  }
+  0% { box-shadow: 0 0 0 1px #fff, 0 0 0 4px #003df2; opacity: 1; }
+  45% { box-shadow: 0 0 0 6px #fff, 0 0 0 10px #003df2; opacity: .9; }
+  100% { box-shadow: 0 0 0 12px #fff, 0 0 0 16px #003df2; opacity: 0; }
 }
-
+.sgt-tip [data-sgt="next"] {
+  position: relative;
+  min-height: 44px;
+  min-width: 94px;
+  font-weight: 750;
+  font-size: 16px;
+  box-shadow: 0 0 0 2px #003df2, 0 0 0 4px #fff;
+}
+.sgt-tip[data-placed] [data-sgt="next"] span {
+  display: inline-block;
+  animation: sgt-point 1.2s ease-in-out 2 both;
+}
+@keyframes sgt-point {
+  0%, 100% { transform: translateX(0); }
+  45% { transform: translateX(5px); }
+}
+.sgt-root[data-reminded] .sgt-tip__hint,
+.sgt-root[data-reminded] .sgt-tip [data-sgt="next"] {
+  background: #fff;
+  color: #003df2;
+  border-radius: 5px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 /* Prompt next to a control. */
 .sgt-tip {
   position: absolute;
@@ -167,15 +187,15 @@
 
 .sgt-tip__hint {
   margin: 8px 0 0;
-  font-size: 12px;
-  opacity: 0.85;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .sgt-tip__foot {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 /* Back sits at the start of the foot, Next at its end. */
@@ -367,7 +387,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sgt-ring--pulse[data-placed] {
+  .sgt-ring--pulse[data-placed]::after,
+  .sgt-tip[data-placed] [data-sgt="next"] span,
+  .sgt-tip[data-placed] [data-sgt="next"]::after {
     animation: none;
   }
 }
@@ -423,3 +445,13 @@
   font-weight: 600;
   cursor: pointer;
 }
+
+.sgt-tip .sgt-btn--back {
+  min-height: 44px;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.sgt-tip__foot { align-items: center; gap: 12px; }
+.sgt-tip__close { width: 32px; height: 32px; }
+.sgt-tip__count { color: #fff; opacity: 1; }
+.sgt-tip .sgt-btn:focus-visible { outline: 2px solid #fff; outline-offset: 5px; }
