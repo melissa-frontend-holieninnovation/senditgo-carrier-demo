@@ -3,7 +3,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Order Management · SenditGo</title>
-<link rel="stylesheet" href="dispatch.css">
-<main id="app"></main>
-<script type="module" src="dispatch.js"></script>
+<a href="../run-management/order-management/">Order Management</a>
+<script type="module">
+  import { runExample } from './run-example.js';
+  const query = new URLSearchParams(location.search);
+  location.replace(runExample(query.get('task'), query.get('lang')));
+</script>
 </html>

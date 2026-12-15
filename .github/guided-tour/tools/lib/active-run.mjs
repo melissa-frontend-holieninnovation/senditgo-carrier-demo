@@ -21,7 +21,8 @@ function carrierStopLabel(stop,label){
 // Both the route preview and the native confirmation use this insertion.
 // A pickup records a plan, never a scan, a driver's acknowledgement or POD.
 export function includeCollection(stops,orders,gap,protectedId){
-  if(protectedId!=='48213-s2'||!orders.length)return stops;
+  const handover=protectedId==='48213-s3'&&orders.some(order=>order.id==='S0170025');
+  if(!orders.length||(!handover&&protectedId!=='48213-s2'))return stops;
   const depot=stops[0],pos=stops.findIndex(s=>s.id===gap.afterStopId)+1;
   if(!pos||depot.kind!=='warehouse')return stops;
   const ids=orders.map(order=>order.id);
@@ -314,7 +315,7 @@ export function patchRun(source){
   once('G=Gv(v++,"sevenhills",1,12,{runSheetId:48213});G.items=',
     'G=Gv(v++,"sevenhills",1,carrierActive?8:12,{runSheetId:48213});if(carrierActive){q.liveEta="10:45";G.history.push({at:On+"T08:02:00+11:00",statusId:8,runSheetId:48213,actor:"Driver N 03 Liam Wilson"});i[G.id]=G;q.orderIds.push(G.id)}else{G.items=');
   once('y.hasException=!0;const Y=i[y.stops[1]', 'y.hasException=!0}const Y=i[y.stops[1]');
-  once('plannedArrival:""})}return l}var NG=', 'plannedArrival:""})}return carrierActive?includeCollection(l,t,n,o):l}var NG=');
+  once('plannedArrival:""})}return l}var NG=', 'plannedArrival:""})}return includeCollection(l,t,n,o)}var NG=');
   once('function a7(e,t,n){var c;', 'function a7(e,t,n){var c;const changed=staleReview(e,t,/^zh/i.test(new URLSearchParams(location.search).get("lang")||document.documentElement.lang));if(changed)return changed;');
   once('o({...r,to:q,scanOverride:false,targetRevision:', 'o({...r,to:q,review:reviewStamp(e,{...r,to:q}),scanOverride:false,targetRevision:');
   once('o({...r,to:q,scanOverride:false,gap:G?', 'o({...r,to:q,review:reviewStamp(e,{...r,to:q}),scanOverride:false,gap:G?');

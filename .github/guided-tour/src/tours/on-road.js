@@ -26,11 +26,11 @@ export const onRoad={
     'Open **Orders & Run Sheets** to find the waiting orders.',
     '開啟 **Orders & Run Sheets**（訂單與運送計劃），查看待指派的訂單。',true,{skipWhen:'om-left-rail'}),
   step(om,'pending-section-toggle','Unallocated Orders','未分配訂單',
-    'Stop 1 is complete and Liam is approaching protected stop 2. Select S0170061 and S0170062, then **Assign** to review run 48213.',
-    '第 1 站已完成，Liam 正前往第 2 站，該站不可變更。勾選 S0170061 和 S0170062，按 **Assign** 核對運送計劃 48213。'),
-  step(om,'pending-section-toggle','Adding or transferring?','新增還是改派？',
-    'Close the guide and use **Change Driver** on Sophie’s run. Check collection, stop order and the original scan before **Assign**.',
-    '關閉導覽後，在 Sophie 的運送計劃按 **Change Driver**。核對取貨地點、站點順序與原始掃描紀錄後，再按 **Assign**。',false,{practiceTask:'transfer'})
+    'Stop 1 is complete and Liam is approaching protected stop 2. Select S0170061 and choose **Assign** to check run 48213.',
+    '第 1 站已完成，Liam 正前往第 2 站，該站不可變更。勾選 S0170061，按 **指派** 核對運送計劃 48213。'),
+  step(om,'runsheet-section-toggle','Change Driver','改派司機',
+    'Open Sophie’s run 48214 and choose **Change Driver** for S0170025. Select Liam and check the warehouse scan.',
+    '開啟 Sophie 的運送計劃 48214，對 S0170025 選擇 **Change Driver**（改派司機）。選擇 Liam，核對倉庫掃描紀錄。',false,{practiceTask:'transfer'})
  ],
  end:{title:'How to verify a change',titleZh:'如何核對變更',
    text:'After assignment, the order and stop must match in List and Map. Driver acknowledgement and collection each need separate confirmation.',

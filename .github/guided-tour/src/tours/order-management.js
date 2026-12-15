@@ -298,7 +298,7 @@ export const orderManagement = {
       practiceTask: 'transfer',
       prompts: [
         {
-          target: { testid: 'stop-actions-', match: 'prefix' },
+          target: `stop-actions-${RUN}-s2`,
           label: 'Order actions',
           labelZh: '訂單操作',
           kind: 'callout',

@@ -58,7 +58,7 @@ function auReceivingRun(u,e,t,say,ls,Sl) {
       key=>{const gap=e.gaps.find(g=>JSON.stringify([g.afterStopId,g.beforeStopId])===key);if(gap)e.chooseGap(gap)}),
     (t.from||t.ids.length>1)&&u.jsx('p',{'data-testid':'om-selected-orders',children:t.ids.join(', ')}),
     e.active?.runSheet&&moving(e.active.runSheet)&&u.jsx('p',{'data-testid':'om-handover-notice',
-      children:typeof carrierActive!=='undefined'&&carrierActive&&e.active.runSheet.id===48213
+      children:e.active.runSheet.id===48213&&((typeof carrierActive!=='undefined'&&carrierActive)||t.ids.includes('S0170025'))
         ? say('Pickup at Oakfield Depot → delivery', 'Oakfield 倉庫取貨 → 配送')
         : activeHandover(e.active,t.from,moving,say)}),
     t.from&&e.active&&t.ids.includes('S0170025')&&u.jsxs('fieldset',{
@@ -73,6 +73,18 @@ function auReceivingRun(u,e,t,say,ls,Sl) {
   ]});
 }
 
+// The release deliberately blanks the general scenario query. Read only
+// explicit native example links without enabling private scenario switches.
+export function openRunExample(location,store) {
+  const params=new URLSearchParams(location.search);
+  if (!location.pathname.replace(/\/$/,'').endsWith('/run-management/order-management') ||
+      params.get('run')!=='48213' || params.has('tour') || params.has('mode')) return;
+  const sheet=params.get('sheet'),view=params.get('view'),state=store.getState();
+  if (view==='list' && sheet==='48214' && state.world.runSheets[sheet]?.fleetId===state.fleetId)
+    store.setState({omView:view,selectedKey:'plan-'+sheet});
+  else if (view==='map') store.setState({omView:view});
+}
+
 export function patchOM(source) {
   const check=condition=>{if (!condition) throw new Error('OM source drift: check the native placement flow')};
   for(const guard of ['kt.getState().confirmLinkedChanges([c3(r,T.key)],q)','G.legsOnly:G.replan','function Sl(e)','function $8e(e,t,n)','tr.simulate(j)']) check(source.includes(guard));
@@ -85,6 +97,8 @@ export function patchOM(source) {
     source=source.replace(a,()=>b)
   }
   once('"data-testid":"om-board","data-view":k','"data-testid":"om-board","data-native-placement":"address","data-view":k');
+  const directEntry='const i=c.get("mode");';
+  once(directEntry, '('+openRunExample.toString()+')(location,kt);'+directEntry);
   // Translate rendered labels only. Route keys and permission checks stay stable.
   once('className:"om-head",eyebrow:"Run Management",title:"Order Management"', 'className:"om-head",eyebrow:orderText("Run Management","配送管理"),title:orderText("Order Management","訂單管理")');
   once('children:j.label},j.key)})})}),_&&u.jsx(YL', 'children:orderText(j.label,({"Order Management":"訂單管理","Run Sheets":"運送計劃","Order Status":"訂單狀態","Route Planning":"路線規劃"})[j.label]??j.label)},j.key)})})}),_&&u.jsx(YL');

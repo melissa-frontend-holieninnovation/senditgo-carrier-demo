@@ -86,3 +86,14 @@ test('A reload during calculation cannot claim another dispatcher’s later rece
  }
  assert.equal(rows[0].status,'check');
 });
+
+test('Scanned handover on the later run keeps stop 3 protected and collects before delivery',()=>{
+ const order='S0170025';
+ const route=[...stops.slice(0,3),delivery('48213-s3','x'),delivery('new',order)];
+ const result=includeCollection(route,[{id:order}],{afterStopId:'48213-s3'},'48213-s3');
+ assert.deepEqual(result.slice(0,4),route.slice(0,4));
+ assert.equal(result[4].kind,'pickup');
+ assert.deepEqual(result[4].orderIds,[order]);
+ assert.equal(result[5].kind,'delivery');
+ assert.equal(includeCollection(route,[{id:order}],{afterStopId:'48213-s3'},'48214-s3'),route);
+});

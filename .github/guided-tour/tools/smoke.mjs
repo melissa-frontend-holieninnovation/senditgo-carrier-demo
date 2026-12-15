@@ -1,3 +1,5 @@
+import {fileURLToPath} from 'node:url';
+import {checkExpressMove,checkScannedMove} from './express-check.mjs';
 import {checkCoverage} from './coverage-check.mjs';
 import {checkEdits} from './edit-check.mjs';
 import {checkActive} from './active-check.mjs';
@@ -32,7 +34,7 @@ function tourUrl(tour) {
 
 async function operationalData(page) {
   return page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([key]) =>
-    /^sg-v3-proto:(operations|regions|shifts|leaves|trays|unconfirmed):/.test(key))));
+    /^(?:sg-public-au-v1|sg-v3-proto):(operations|regions|shifts|leaves|trays|unconfirmed):/.test(key))));
 }
 
 async function openTour(page, tour, first = 1, zh = false) {
@@ -170,6 +172,12 @@ async function walk(tour, zh = false) {
 
       // Assert the application state independently of what the tour claims.
       const id = key => page.getByTestId(key);
+      if (step.practiceTask) {
+        const href = new URL(await main.locator('.sgt-related').getAttribute('href'),page.url());
+        assert(href.pathname.endsWith('/run-management/order-management/'));
+        assert.equal(href.searchParams.get('view'),step.practiceTask==='transfer'?'list':'map');
+        if(step.practiceTask==='transfer') assert.equal(href.searchParams.get('sheet'),'48214');
+      }
       if (step.relatedTour) {
         const url = new URL(await main.locator('.sgt-related').getAttribute('href'), page.url());
         assert.equal(url.searchParams.get('tour'), step.relatedTour);
@@ -215,16 +223,19 @@ async function walk(tour, zh = false) {
             assert.equal(await id('ed-order-check-'+order).count(),0);
           }
         }
-        if (number===11) assert(await id('ed-review').isDisabled());
-        if (number===12) {
-          assert(await id('ed-review').isEnabled());
-          assert.match(await id('ed-shift-drv-05').innerText(), /NSW PM/);
+        if (number===8) {
+          assert(await id('ed-handover-S0170025').isVisible());
+          assert.equal(await id('ed-handover-S0170029').count(),0);
         }
-        if (number===13) {
-          const line = await target.innerText();
-          assert.deepEqual(line.match(/S[0-9]{7}/g),['S0170024']);
-          for (const expected of ['48214','Noah Campbell','NSW PM']) assert(line.includes(expected),line);
-          assert.equal(await page.locator('[data-testid^="ed-line-"]').count(),1);
+        if (number===11) assert(await id('ed-move').isDisabled());
+        if (number===12) {
+          assert(await id('ed-move').isEnabled());
+          assert.match(await id('ed-shift-drv-05').innerText(), /NSW PM/);
+          assert.equal(await target.getAttribute('data-testid'),'ed-move');
+          assert.match((await target.innerText()).replace(/\s/g,''),zh?/^確認改派$/:/^MoveOrder$/i);
+          assert.equal(await page.locator('[data-testid^="ed-order-check-"] input:checked').count(),1);
+          assert(await id('ed-order-check-S0170024').locator('input').isChecked());
+          assert.equal(await id('ed-summary').count(),0);
         }
       }
       if (tour.id === 'dispatcher-day' && number === 7) {
@@ -298,6 +309,11 @@ async function walk(tour, zh = false) {
         assert.equal(await active.locator('.sgt-tip:visible').count(), 1);
         assert.equal(await active.locator('.sgt-ring[data-placed]').count(), 1);
         assert.doesNotMatch(await page.locator('body').innerText(), /Return to Unallocated/i);
+      }
+      if (tour.id==='order-management' && number===11) {
+        const row=page.locator('[data-testid^="stop-row-"]').filter({has:id('order-line-S0170025')});
+        assert.equal(await row.getByTestId(prompt.target).count(),1);
+        assert(await target.getByRole('button',{name:/^(Change Driver|改派司機|更換司機)$/i}).first().isVisible());
       }
       if (tour.id === 'order-management' && [11,12].includes(number)) {
         const url = page.url();
@@ -801,6 +817,23 @@ async function checkOMHandover(zh) {
   } finally {await page.close();}
 }
 
+async function checkBookmarks(zh) {
+  const page=await browser.newPage(options);
+  try {
+    for (const task of ['place','batch','recover','transfer']) {
+      const language=zh?'zh-TW':'en';
+      await page.goto(new URL('tour/dispatch.html?task='+task+'&lang='+language,base).href);
+      const board=page.getByTestId('om-board');
+      await board.waitFor({timeout:10000});
+      const url=new URL(page.url());
+      assert(url.pathname.endsWith('/run-management/order-management/'));
+      assert.equal(url.searchParams.get('lang'),language);
+      assert.equal(await board.getAttribute('data-view'),task==='transfer'?'list':'map');
+      if (task==='transfer') await page.getByTestId('stop-list-plan-48214').getByTestId('order-line-S0170025').waitFor();
+    }
+  } finally { await page.close(); }
+}
+
 async function checkDispatchExample(zh) {
   const context = await browser.newContext(options);
   try {
@@ -808,7 +841,14 @@ async function checkDispatchExample(zh) {
     const requests=[];
     page.on('request',r=>{if(!['GET','HEAD'].includes(r.method()))requests.push(r.method());});
     page.setDefaultTimeout(10000);
-    const response=await page.goto(new URL('tour/dispatch.html?task=place&lang='+(zh?'zh-TW':'en'),base).href);
+    // Keep the scripted failure cases isolated from the shipped demo.
+    const fixture=new URL('https://practice.invalid/dispatch.html?task=place&lang='+(zh?'zh-TW':'en'));
+    await page.route('https://practice.invalid/**',route=>{
+      const name=new URL(route.request().url()).pathname.slice(1);
+      if(!['dispatch.html','dispatch.js','dispatch.css'].includes(name))return route.abort();
+      return route.fulfill({path:fileURLToPath(new URL('../tests/fixtures/'+name,import.meta.url))});
+    });
+    const response=await page.goto(fixture.href);
     assert.equal(response.status(),200);
     const button=k=>page.locator('[data-action="'+k+'"]');
     const click=async (...keys)=>{for(const k of keys)await button(k).click();};
@@ -868,6 +908,10 @@ try {
   ]);
   const errors=additional.filter(r=>r.status==='rejected').map(r=>r.reason);
   if(errors.length)throw new AggregateError(errors,'Carrier practice checks failed');
+  await checkExpressMove(browser,base,options);
+  for(const zh of [false,true]) for(const active of [true,false]) await checkScannedMove(browser,base,options,zh,active);
+  await checkBookmarks(false);
+  await checkBookmarks(true);
   await checkDispatchExample(false);
   await checkDispatchExample(true);
   await checkOMHandover(false);

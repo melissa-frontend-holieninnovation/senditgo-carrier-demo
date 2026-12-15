@@ -15,6 +15,7 @@ test('OM guides distinguish new assignments from transfers, delayed delivery and
   both(id,2,/on the road/i,/已出車/);
   both(id,7,/earlier/i,/先前/);
   assert.equal(tour(id).steps[10].practiceTask,'transfer');
+  assert.equal(cue(id,11).target,'stop-actions-48214-s2');
   both(id,11,/Change Driver.*Delay Delivery.*Remove Order/,/更換司機.*延後配送.*移除訂單/);
   assert.doesNotMatch(JSON.stringify(cue(id,11)),/S0170025/);
 });

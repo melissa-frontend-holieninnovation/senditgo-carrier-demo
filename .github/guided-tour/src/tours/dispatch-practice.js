@@ -2,7 +2,7 @@
 // All actions go through native demo controls. No automatic submission or writes.
 const common = {locales:['en','zh-TW'], minWidth:1024, restartFresh:true};
 const roster = {route:'/roster', page:'Roster', pageZh:'班表'};
-const ed = {route:'/run-management/express-dispatch', page:'Express Dispatch', pageZh:'訂單轉派'};
+const ed = {route:'/run-management/express-dispatch', page:'Change Driver', pageZh:'改派司機'};
 function cue(page, action, target, label, labelZh, text, textZh, extra = {}) {
   return {...page, advanceOn:action, ...extra, prompts:[{
     ...(extra.waitForChoice ? {side:'left'} : {}),
@@ -22,11 +22,11 @@ const clear = (number, remaining) => act(
   {unavailable:startOver,untick:true}
 );
 export const expressDispatch = {
-  ...common, id:'express-dispatch', title:'Express Dispatch: original example', titleZh:'訂單轉派：原版操作範例',
+  ...common, id:'express-dispatch', title:'Change Driver', titleZh:'改派司機',
   steps:[
     read('ed-from','From Drivers','原配送司機',
       'Only **S0170024** needs to go to Noah this afternoon. Choosing Sophie will tick all five eligible orders.',
-      '今天下午只要把 **S0170024** 改派給 Noah。勾選 Sophie 後，系統會一併勾選 5 筆可轉派的訂單。',{practiceTask:'transfer'}),
+      '今天下午只要把 **S0170024** 改派給 Noah。勾選 Sophie 後，系統會一併勾選 5 筆可轉派的訂單。'),
     act('ed-from-check-drv-04','Sophie Taylor','Sophie Taylor',
       'Select **Sophie Taylor**, run sheet 48214. You’ll check the orders before making any changes.',
       '勾選 **Sophie Taylor**，查看運送計劃 48214 的訂單。這一步還不會改派。',{unavailable:startOver}),
@@ -34,28 +34,25 @@ export const expressDispatch = {
       'Leave **S0170024** ticked. Next, untick the four orders that Sophie will keep.',
       '保留 **S0170024** 的勾選狀態。接下來，逐筆取消勾選仍由 Sophie 配送的 4 筆訂單。'),
     clear(26,4),clear(27,3),clear(28,2),clear(30,1),
-    read('ed-kept-S0170025','Orders staying with Sophie','仍由 Sophie 配送的訂單',
-      'In this example, scanned order **S0170025** stays with Sophie. S0170029 is on hold.',
-      '這次練習將倉庫已掃描的 **S0170025** 留給 Sophie 配送。S0170029 仍暫停處理。'),
+    read('ed-kept-S0170025','Scanned order','已掃描的訂單',
+      'Use **Arrange handover** to change drivers after a scan. For this exercise, leave S0170025 with Sophie.',
+      '已掃描的訂單須透過**安排交接**改派。這次練習先將 S0170025 留給 Sophie。'),
     act('ed-to-check-drv-05','Noah Campbell','Noah Campbell',
       'Select **Noah Campbell** under To Drivers. Check that only S0170024 is ticked.',
-      '確認只勾選了 S0170024，再到 To Drivers 勾選 **Noah Campbell**。',{unavailable:startOver}),
-    act('ed-map-drv-05','Assign selected Orders','Assign selected Orders',
-      'Choose **Assign selected Orders** to put Noah on the draft. The order is still with Sophie.',
-      '點選 **Assign selected Orders**，先指定由 Noah 接手。訂單還沒轉派，目前仍由 Sophie 負責。'),
+      '確認只勾選了 S0170024，再到「接手司機」 勾選 **Noah Campbell**。',{unavailable:startOver}),
+    act('ed-map-drv-05','Choose driver','選擇司機',
+      'Select **Choose driver** for Noah. The order stays with Sophie until you move it.',
+      '點選 **選擇司機**，先指定由 Noah 接手。訂單還沒轉派，目前仍由 Sophie 負責。'),
     act('css:[data-testid="ed-shift-drv-05"] [data-state="ready"] [data-testid="target-shift-select"]','NSW PM','NSW PM（下午班）',
       'Open Pick a Shift and choose **NSW PM**. The morning shifts have already started.',
       '在 Pick a Shift 選擇 **NSW PM**（下午班）。早班已經開始，無法選取。',
-      {waitForChoice:true,skipWhen:'css:[data-testid="ed-review"]:not(:disabled)',unavailable:finish('css:[data-testid="target-shift-none"],[data-testid="target-shift-timeout"]','No shift is available for this example. Nothing has moved.','目前沒有可選的班次。訂單尚未轉派。')}),
-    act('ed-review','Review Moves','Review Moves',
-      'Select **Review Moves** to check the proposed change. This does not transfer the order.',
-      '點選 **Review Moves**，核對轉派內容。這一步還不會轉派訂單。'),
-    read('ed-line-drv-05','Check the moves','核對轉派內容',
-      'Check for one order: **S0170024** from Sophie’s run 48214 to Noah, NSW PM. Finish here without selecting Move Orders.',
-      '確認只有 **S0170024** 要從 Sophie 的運送計劃 48214 改派給 Noah，班次是 NSW PM。練習到這裡就好，不要按 Move Orders。')
+      {waitForChoice:true,skipWhen:'css:[data-testid="ed-move"]:not(:disabled)',unavailable:finish('css:[data-testid="target-shift-none"],[data-testid="target-shift-timeout"]','No shift is available for this example. Nothing has moved.','目前沒有可選的班次。訂單尚未轉派。')}),
+    read('ed-move','Move Order','確認改派',
+      'Only **S0170024** will move from Sophie to Noah on NSW PM. Finish without clicking **Move Order**.',
+      '只有 **S0170024** 會從 Sophie 改派給 Noah（NSW PM）。導覽到此結束，請勿按 **確認改派**。')
   ],
-  end:{title:'No orders moved',titleZh:'訂單尚未轉派',text:'Which order would Noah take, and which orders would stay with Sophie? The preview has not changed either run.',
-    textZh:'如果確認轉派，Noah 會接手哪一筆訂單？哪些訂單仍由 Sophie 配送？目前只是預覽，兩人的運送計劃都沒有變更。'}
+  end:{title:'No orders moved',titleZh:'訂單尚未轉派',text:'S0170024 is still on Sophie’s run 48214. Selecting a shift alone does not move an order.',
+    textZh:'S0170024 仍在 Sophie 的運送計劃 48214。選好班次後，訂單不會自動轉派。'}
 };
 export const rosterAuto = {
   ...common, id:'roster-auto-assign',title:'Roster: Auto-Assign by shift',titleZh:'班表：依班次自動排班',

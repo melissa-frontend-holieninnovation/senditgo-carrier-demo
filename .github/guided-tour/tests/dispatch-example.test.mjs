@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-const code=readFileSync(new URL('../src/dispatch.js',import.meta.url),'utf8');
+const code=readFileSync(new URL('./fixtures/dispatch.js',import.meta.url),'utf8');
 function example(task, sessionStorage){
  const events=[],root={addEventListener(){},querySelector(){return {focus(){},getBoundingClientRect(){return {top:0,bottom:0}}}}};
  const ctx=vm.createContext({sessionStorage,URL,URLSearchParams,document:{getElementById(){return root},documentElement:{},addEventListener(){}},location:new URL('https://example.org/?task='+task),history:{replaceState(){}},innerHeight:900,clearTimeout(){},setTimeout(fn){events.push(fn)}});

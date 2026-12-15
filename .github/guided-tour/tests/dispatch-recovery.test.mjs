@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const code=readFileSync(new URL('../src/dispatch.js',import.meta.url),'utf8');
+const code=readFileSync(new URL('./fixtures/dispatch.js',import.meta.url),'utf8');
 function practice(task='recover',tab=new Map()){
  const timers=[];
  const root={addEventListener(){},querySelector(){return {focus(){},getBoundingClientRect(){return {top:0,bottom:1}}}}};

@@ -6,6 +6,7 @@
 // button. Only the required action and supported practice paths are active,
 // and leaving the tour removes everything it added.
 
+import { runExample } from './run-example.js';
 import { installGuard } from './guard.js';
 import { toSelector } from './anchors.js';
 import { clipTo, computePlacement, showsEnough } from './placement.js';
@@ -497,15 +498,12 @@ export function createTourRunner({
         if (step.practiceTask) {
           const practice = doc.createElement('a');
           practice.className = 'sgt-guide-link sgt-related';
-          const url = new URL('dispatch.html', import.meta.url);
-          url.searchParams.set('task',step.practiceTask);
-          url.searchParams.set('lang',state.locale);
-          practice.href = url.href;
+          practice.href = runExample(step.practiceTask, state.locale);
           practice.target = '_blank';
           practice.rel = 'noopener';
           practice.textContent = step.practiceTask === 'transfer'
-            ? (state.locale === 'zh-TW' ? '試試改派給已出車的司機 ↗' : 'Practise an on-route handover ↗')
-            : (state.locale === 'zh-TW' ? '練習插入站點與批次指派 ↗' : 'Practise adding stops and assigning orders ↗');
+            ? (state.locale === 'zh-TW' ? '開啟 Sophie 的運送計劃 48214 ↗' : 'Open Sophie’s run 48214 ↗')
+            : (state.locale === 'zh-TW' ? '開啟訂單管理地圖 ↗' : 'Open the Order Management map ↗');
           tip.querySelector('.sgt-tip__foot').before(practice);
         }
         const related = step.relatedTour && tours.find(t => t.id === step.relatedTour);
