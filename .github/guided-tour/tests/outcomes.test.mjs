@@ -18,7 +18,7 @@ test('completion of optional demo actions leads to a reachable step', () => {
   for (const control of ['rp-times', 'rp-shift-rules']) {
     const current = route.steps.find(s => s.prompts[0].target === control);
     assert.match(current.unavailable.when, /rp-shift-editor/);
-    assert.equal(route.steps.find(s => s.id === current.unavailable.nextStep).prompts[0].target, 'rp-map-colour');
+    assert.equal(route.steps.find(s => s.id === current.unavailable.nextStep).prompts[0].target, 'rp-footer');
   }
   const status = tours.find(t => t.id === 'order-status');
   const form = status.steps.findIndex(s => s.prompts[0].target === 're-type');

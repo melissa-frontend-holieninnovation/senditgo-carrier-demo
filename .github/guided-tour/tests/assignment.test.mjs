@@ -26,7 +26,7 @@ test('route and stop follow the current choice', () => {
   assert.match(draft.next, /\+/);
   const ready = read({...route, ...apply, '.om-placement-position':'Selected position · After Stop 4'});
   assert.equal(ready.detail, 'After Stop 4');
-  assert.match(ready.next, /Apply changes/);
+  assert.match(ready.next, /select Assign\./);
   assert.equal(ready.status, 'Draft');
 });
 test('new driver needs a shift and the original create control', () => {
@@ -36,7 +36,7 @@ test('new driver needs a shift and the original create control', () => {
 });
 test('disabled, submitting and empty routes do not imply success', () => {
   assert.match(read({'[data-testid="om-placement-apply"]':{disabled:true}}).next,/Check/);
-  assert.match(read({'.om-placement-header button':{disabled:true}}).status,/Applying/);
+  assert.match(read({'.om-placement-header button':{disabled:true}}).status,/Assigning/);
   assert.match(read({'.om-placement-header h3':'No eligible routes'}).next,/No eligible/);
 });
 
