@@ -620,16 +620,16 @@ test('Route Planning teaches Delivery shifts, the timeline, Shift rules, map col
 // OM, Order Status and Run Sheets (11 Dec 2026): bilingual, the order-action words of the Demo, and never a retired one.
 // calibration: putting 'Reassign' back in the OM stop-actions text and deleting order-status's `locales` each turned this
 // red; both restored byte-identical (cmp).
-test('the OM, Order Status and Run Sheets guides are bilingual and use the 11 Dec order-action words', () => {
+test('the OM, Order Status and Run Sheets guides are bilingual and keep Delay Delivery as the only delay action', () => {
   const byId = Object.fromEntries(tours.map((tour) => [tour.id, tour]));
   for (const id of ['order-management', 'order-status', 'run-sheets']) {
     assert.deepEqual(byId[id].locales, ['en', 'zh-TW'], id);
     assert.deepEqual(validateTours([byId[id]]), [], id);
   }
   const words = JSON.stringify([byId['order-management'], byId['order-status'], byId['run-sheets']]);
-  for (const word of ['Change Driver', 'Delay Delivery', 'Return to Unallocated', 'Remove Order', 'Set Delivery Date', 'Reorder Stops', 'Edit Order', 'Report Exception', 'Open in Order Status'])
+  for (const word of ['Change Driver', 'Delay Delivery', 'Remove Order', 'Set Delivery Date', 'Reorder Stops', 'Edit Order', 'Report Exception', 'Open in Order Status'])
     assert.ok(words.includes(word), word);
-  assert.doesNotMatch(words, /Reassign|Reschedul|Cancel Order|Reorder Stops On Map|Pending Orders/i);
+  assert.doesNotMatch(words, /Return to Unallocated|Reassign|Reschedul|Cancel Order|Reorder Stops On Map|Pending Orders/i);
   // Reorder Stops on the OM Map is map-first (11 Dec 2026, evening): enter, select the stop, select the target, Move
   // Before, why the markers keep their numbers, Undo or Cancel, Simulate with Original / Proposed / Compare, and the final
   // review pointed at, never clicked. Run Sheets teaches Reorder Stops → drag → Simulate.

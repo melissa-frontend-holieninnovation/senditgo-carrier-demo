@@ -82,7 +82,7 @@ export const orderStatus = {
           labelZh: '訂單操作',
           kind: 'callout',
           side: 'left',
-          text: '**Delay Delivery** sends the order back to Unallocated Orders. Choose a date or leave it blank. **Report Exception** records missing, damaged or incorrect items.',
+          text: '**Delay Delivery** sends the order back to Unallocated Orders with or without a date. **Report Exception** records missing, damaged or incorrect items.',
           textZh: '**Delay Delivery**（延後配送）會將訂單退回未分配清單，可以選擇日期或留空。**Report Exception**（回報異常）回報這筆訂單的品項損壞、遺失或錯誤。',
         },
         {
