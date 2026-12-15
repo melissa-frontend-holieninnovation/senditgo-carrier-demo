@@ -5,7 +5,7 @@ const params=new URLSearchParams(location.search);
 const modes=['place','transfer','batch','recover'];
 let zh=params.get('lang')==='zh-TW';
 let task=modes.includes(params.get('task'))?params.get('task'):'place';
-let s={},timer;
+let s={};
 const t=(en,tw)=>zh?tw:en;
 const names=()=>[t('Add a stop','插入站點'),t('Change driver','更換司機'),t('Assign together','一起指派'),t('Order changed','訂單異動')];
 const ch=(k,label,primary=false)=>'<button type="button" data-action="'+k+'" class="'+(primary?'primary focus':'')+'">'+label+'</button>';
@@ -14,7 +14,7 @@ const panel=(title,desc,content,cls='')=>'<section class="'+cls+'"><h2>'+title+'
 const item=(title,body='',cls='item')=>'<div class="'+cls+'"><strong>'+title+'</strong>'+(body?'<p>'+body+'</p>':'')+'</div>';
 const stop=(num,place,note='')=>'<div class="item row"><b class="pin">'+num+'</b><span>'+place+(note?'<br><small>'+note+'</small>':'')+'</span></div>';
 const back=()=>ch('back',t('Back','上一步'));
-const reset=()=>{clearTimeout(timer);s={step:0,gap:0,scanned:null,a:'draft',b:'draft',checkedA:true,checkedB:true};};
+const reset=()=>{s={step:0,gap:0,scanned:null,a:'draft',b:'draft',checkedA:true,checkedB:true};};
 const go=(n)=>{s.step=n;};
 const sophie='Sophie Taylor · 48214', liam='Liam Wilson · 48213';
 const newAddress='5 Ironbark Glen Crescent';
@@ -39,7 +39,7 @@ function place(){
  !n?item(t('Choose a run sheet','選擇運送計劃'),t('You can check the route before assigning.','指派前可先確認路線。'),'note'):
  n===1?item('S0170061 → Sophie',t('Choose a stop position.','選擇插入位置。'),'selected')+actions(back()):
  item('S0170061 → Sophie',final?t('Assigned · Stop ','已指派 · 第 ')+(g+1)+t('',' 站'):t('After stop ','排在第 ')+g+t(' · Before stop ',' 站之後，第 ')+(g+1)+t('',' 站之前'),final?'ok':'selected')+
- (final?actions(ch('again',t('Try another position','試試其他位置'))):actions(ch('now',t('Assign now','立即指派'),true),ch('stage',t('Add to draft','加入草稿')),back())),'results');
+ (final?'':actions(ch('now',t('Assign now','立即指派'),true),ch('stage',t('Add to draft','加入草稿')),back())),'results');
  return [...prompts[n],left+middle+right];
 }
 function transfer(){
@@ -63,7 +63,7 @@ function transfer(){
  if(n===3) work=item(t('Override scan restriction','例外改派已掃描的訂單'),t('Reason: Sophie cannot finish. The original warehouse scan stays in the history. Liam must confirm collection.','原因：Sophie 無法完成配送。保留原本的倉庫掃描紀錄，Liam 取貨時仍須確認。'),'warning')+actions(ch('depot',t('Confirm depot pickup','確認到倉庫取貨'),true));
  if(n>=4) work=item('Sophie → Liam',ids,done?'ok':'selected')+item(move?t('2 orders · Original scan kept','2 筆訂單 · 已保留原始掃描紀錄'):t('1 order · S0170025 stays with Sophie','1 筆訂單 · S0170025 仍由 Sophie 配送'),t('S0170029 remains on hold.','S0170029 仍暫停處理。'))+
  (done?item(t('Waiting for Liam','等待 Liam 取貨'),t('No pickup receipt yet.','尚未收到取貨確認。'),'warning'):actions(ch('send',move?t('Assign 2 orders','指派 2 筆訂單'):t('Assign 1 order','指派 1 筆訂單'),true)));
- const right=panel(done?t('Practice receipt','練習結果'):t('Change Driver','更換司機'),done?t('Liam · Run sheet 48213','Liam · 運送計劃 48213'):queued(),work+(n&&!done?actions(back()):done?actions(ch('again',t('Try the other choice','試試另一種做法'))):''),'results');
+ const right=panel(done?t('Practice receipt','練習結果'):t('Change Driver','更換司機'),done?t('Liam · Run sheet 48213','Liam · 運送計劃 48213'):queued(),work+(n&&!done?actions(back()):''),'results');
  return [...prompts[n],left+middle+right];
 }
 function batch(){
@@ -81,7 +81,7 @@ function batch(){
  (s.clash?item(t('Already in Sophie’s draft','已在 Sophie 的草稿中'),t('S0170061 cannot be in two runs. Neither draft changed.','同一筆訂單不能重複指派，兩份草稿都沒有變更。'),'warning'):''));
  const choose=(k,flag)=>actions(ch('check'+k,(flag?'☑ ':'☐ ')+names[k]));
  const right=panel(done?t('Assignment results','指派結果'):t('Review and assign','檢查並指派'),done?t('One receipt per run','逐一確認每趟指派結果'):queued(),
- done?['a','b'].map(k=>item(names[k],desc[k]+' · '+(s[k]==='saved'?t('Confirmed','已確認'):t('Not submitted · Preview kept','未送出 · 已保留模擬結果')),s[k]==='saved'?'ok':'note')).join('')+actions(ch('again',t('Start again','重新開始'))):
+ done?['a','b'].map(k=>item(names[k],desc[k]+' · '+(s[k]==='saved'?t('Confirmed','已確認'):t('Not submitted · Preview kept','未送出 · 已保留模擬結果')),s[k]==='saved'?'ok':'note')).join('')+'':
  review?item(t('Select what to assign','選擇要指派的項目'),t('Each run is checked separately. If a result is unclear, stop and check its status.','系統會逐趟確認。若結果不明，請先查詢狀態，再繼續指派。'),'note')+choose('a',s.checkedA)+choose('b',s.checkedB)+actions(qty?ch('commit',t('Assign selected (','指派已選項目（')+qty+t(')','）'),true):'',back()):
  ready?actions(ch('review',t('Review 2 changes','檢查 2 項變更'),true)):item(t('No changes sent','尚未送出變更'),t('Preview both routes to compare them.','先模擬兩趟路線，再一起核對。'),'note'),'results');
  return [done?t('Check each result','逐一核對指派結果'):review?t('One confirmation, separate results','一次確認，分別查看結果'):t('Plan two changes together','一起規劃兩筆變更'),
