@@ -66,6 +66,10 @@ export function patchInsight(source) {
   change('rowKey:"uid",rows:w,columns:B', 'rowKey:"uid",rows:isDriverMeasure(s)?w.filter(row=>row.uid!=="all"):w,columns:B');
   // Weekly actual and planned figures feed the table and its CSV.
   change('n>=100?Math.round(n).toLocaleString("en-AU"):n.toFixed(1)', 'weeklyFigure(n,t)', 2);
+  // The separate Driver Weekly Records table and its chart titles use Nn and An.
+  change('const Nn=e=>e===null?null:`${Math.round(e/60).toLocaleString("en-AU")} hr`,An=e=>e===null?null:`${Math.round(e).toLocaleString("en-AU")} km`',
+    'const Nn=e=>e===null?null:`${weeklyFigure(e/60,"hours")} hr`,An=e=>e===null?null:`${weeklyFigure(e,"km")} km`');
+  change(String.raw`([\\d,]+) hr"`,String.raw`([\\d,.]+) hr"`,2);
   // The CSV should include the same driver records as the visible table.
   change('p=c.map(u=>[l(u.uid),...a.map(f=>Tl(', 'p=(n==="hours"||n==="km"?c.filter(row=>row.uid!=="all"):c).map(u=>[l(u.uid),...a.map(f=>Tl(');
   // Both driver measures share the weekly records, selection and export path.

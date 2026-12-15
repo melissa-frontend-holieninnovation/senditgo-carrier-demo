@@ -97,6 +97,7 @@ async function mapReadback(page, order, strict, lang) {
   }
   await visible(card);
   assert((await card.innerText()).includes(order),'wrong order in map card for '+stop);
+  if (strict) await capture(page,lang+'-card-'+order);
   console.log('Active run: verified List + Map',receiver,order,stop);
   return {stop,orderOfStops,prefix};
 }
@@ -128,6 +129,7 @@ async function receive(page, orders, transfer, strict, lang) {
   const picker=id(page,transfer?'om-stop-position':'om-position-by-address');
   await visible(picker);
   if (strict) {
+    if (transfer && !await id(page,'om-map').isVisible()) await toggle(page,'map').click();
     await visible(page.locator('[data-testid="om-map"][data-map-loaded="true"] canvas.mapboxgl-canvas'));
     const gaps=id(page,'om-insertion-gap');
     await visible(gaps.first());
@@ -237,7 +239,7 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const {chromium}=createRequire(import.meta.url)('playwright-core');
   const browser=await chromium.launch({
     ...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),
-    headless:process.env.HEADLESS==='1'
+    chromiumSandbox:true,headless:process.env.HEADLESS==='1'
   });
   try {
     const probe=await browser.newPage();

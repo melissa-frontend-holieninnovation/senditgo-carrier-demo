@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {activeOrderEdit, refreshActiveRoute, patchActiveEdit} from '../tools/lib/active-edit.mjs';
+import {activeOrderEdit, attachActiveAck, orderNotice, refreshActiveRoute, patchActiveEdit} from '../tools/lib/active-edit.mjs';
 
 function example(){
   const order={id:'S0170022',fleetId:1,statusId:8,runSheetId:48213};
@@ -66,4 +66,12 @@ test('active edits forward acknowledgements to the native demo owner without man
  assert.deepEqual(sent,[[48213]]);
  assert.throws(()=>attachActiveAck(src+src),/source drift/);
 });
-import {attachActiveAck} from '../tools/lib/active-edit.mjs';
+
+test('Order Status storage errors suppress success and its actions, preserving other pages',()=>{
+  const order='/senditgo-carrier-demo/run-management/order-status/S0170022/';
+  const notify=(...args)=>args;
+  const options={key:'saved'};
+  assert.deepEqual(orderNotice(notify,order,'Quota exceeded','Saved',options),['warning','Quota exceeded']);
+  assert.deepEqual(orderNotice(notify,order,null,'Saved',options),['done','Saved',options]);
+  assert.deepEqual(orderNotice(notify,'/profile','Quota exceeded','Copied',options),['done','Copied',options]);
+});

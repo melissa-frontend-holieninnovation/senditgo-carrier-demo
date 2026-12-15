@@ -65,3 +65,9 @@ test('accessible insertion choices map to the current enabled gaps, not their DO
   assert.equal(placementOptions([]).length,0);
   assert.equal(placementOptions([gap(1),gap(1)]).length,0);
 });
+test('Active guidance names the enabled immediate action and draft alternative in both languages',()=>{
+ const active={...route,'[data-testid="om-stage"]':{},'[data-testid="om-placement-apply"]':{textContent:'Assign now'}};
+ assert.match(read(active).next,/Assign now.*Add to draft/);
+ active['[data-testid="om-placement-apply"]'].textContent='立即指派';
+ assert.match(read(active,true).next,/立即指派.*加入草稿/);
+});

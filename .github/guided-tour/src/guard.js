@@ -90,4 +90,3 @@ export function installGuard(win, doc, getState, control, remind) {
   for (const name of events) win.addEventListener(name, guard, {capture:true, passive:false});
   return () => { for (const name of events) win.removeEventListener(name, guard, true); };
 }
-

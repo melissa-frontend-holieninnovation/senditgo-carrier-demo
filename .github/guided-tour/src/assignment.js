@@ -26,7 +26,9 @@ export function readAssignment(bar, zh) {
   else if (problem || apply?.disabled) next = say('Check the placement details before continuing.', '請先核對站點和指派資料。');
   else if (apply) next = selected
     ? say('Review the shift, then select Create run sheet.', '確認班次後，選擇 Create run sheet（建立運送計劃）。')
-    : say('Review the stop, then select Assign.', '確認站點後，選擇 Assign（指派）。');
+    : /^(Assign now|立即指派)$/i.test(apply.textContent?.trim()) && bar.querySelector('[data-testid="om-stage"]')
+      ? say('Review the stop, then choose Assign now or Add to draft.', '核對站點後，選擇立即指派或加入草稿。')
+      : say('Review the stop, then select Assign.', '確認站點後，選擇指派。');
   else if (existing) next = say('Select a + on the map or choose the stop position by address.', '選擇地圖上的 ＋，或依地址選擇停靠順序。');
   else if (selected) next = say('Choose an eligible shift for this driver.', '選擇這位司機可用的班次。');
   else if (heading === 'No eligible routes') next = say('No eligible routes. Nothing has been assigned.', '沒有可用的路線，訂單尚未指派。');
@@ -243,4 +245,3 @@ export function showAssignments(doc, isChinese) {
   });
   sync();
 }
-

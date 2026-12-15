@@ -472,3 +472,16 @@
 .sgt-language:hover { text-decoration: underline; }
 .sgt-language:focus-visible, .sgt-related:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .sgt-related { display: block; margin-top: 8px; padding-block: 5px; text-decoration: underline; }
+
+.om-placement-dock .om-placement-footer {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.om-placement-dock .om-placement-protection {
+  border-left: 0;
+  padding-left: 0;
+  font-weight: 600;
+}
+.om-placement-dock :is([data-testid^="om-resume-"], [data-testid="om-keep-scanned"]) {
+  margin-inline-end: 12px;
+}

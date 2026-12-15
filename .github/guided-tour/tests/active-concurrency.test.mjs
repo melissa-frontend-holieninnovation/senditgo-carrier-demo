@@ -110,3 +110,29 @@ cases('A changed address prevents applying a stale preview even without Web Lock
  assert.equal(db.read().orders.a.address,'Changed address');
  assert.equal(db.read().orders.a.runSheetId,undefined);
 });
+cases('The native map requests WebGL2 on its actual renderer',()=>{
+ assert.ok(source.includes('u.jsx(UTe,{ref:j,mapboxAccessToken:hX,useWebGL2:true,mapStyle:V,'));
+});
+cases('Missing or denied Web Locks leave the draft unassigned',async()=>{
+ for(const locks of [undefined,{request:async()=>{throw Error('denied')}}]){
+  const db=storage();db.locks=locks;
+  const a=tab(db),result=await a.add('a');
+  assert.equal(result.ok,false);
+  assert.match(result.error.message,/Web Locks/);
+  assert.equal(a.world.orders.a.runSheetId,undefined);
+  assert.equal(a.world.groups.length,1);
+  assert.equal(db.ops.length,0);
+ }
+});
+cases('A dropped reply cannot combine an unseen assignment with an older synced app state',()=>{
+ const start=source.indexOf('function reconcileDrafts('),end=source.indexOf('function operationStore(',start);
+ assert.ok(start>0&&end>start);
+ const row={draft:{to:'plan-48213',ids:['a']},label:'Liam',status:'check'};
+ const render=Function('tr','m','u','sessionStorage','location','z8','carrierActive',source.slice(start,end)+';return useRunDrafts')(
+  {getWorld:()=>({orders:{a:{runSheetId:48213}},runSheets:{48213:{id:48213,stops:[{kind:'delivery',orderIds:['a']}]}}})},
+  {useState:v=>[v],useRef:()=>({})},{jsx:(_,p)=>p,jsxs:(_,p)=>p},
+  {getItem:()=>JSON.stringify([row])},{search:'?lang=en'},'test',true);
+ const view=JSON.stringify(render({orders:{a:{}},runSheets:{48213:{id:48213,stops:[],appAck:'synced'}}},1).review);
+ assert.match(view,/Check assignment status/);
+ assert.doesNotMatch(view,/App synced/);
+});

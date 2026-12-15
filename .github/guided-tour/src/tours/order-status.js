@@ -480,4 +480,3 @@ export const orderStatus = {
     textZh: '可尋找任何訂單、查看簽收證明，並依訂單階段編輯或回報異常。',
   },
 };
-

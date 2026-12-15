@@ -58,3 +58,16 @@ test('weekly table and downloads use the chart precision for actual and planned 
     assert.ok(bar.tip.includes(planned));
   }
 });
+test('native weekly records and chart labels agree with the main table and CSV', async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const native=await readFile(new URL('../../../assets/InsightPage-DkPcgQ7y.js',import.meta.url),'utf8');
+  const patched=patchInsight(native);
+  const formatters=patched.slice(patched.indexOf('const Nn='),patched.indexOf(',ne={title:"Driver Weekly Records"'));
+  const figure=patched.slice(patched.indexOf('function weeklyFigure('),patched.indexOf(';function driverBars('));
+  const [hours,km]=Function(figure+';'+formatters+';return [Nn,An]')();
+  assert.deepEqual([2078,2127,0,null].map(hours),['34.63 hr','35.45 hr','0 hr',null]);
+  assert.deepEqual([275,292.1,0,null].map(km),['275 km','292.1 km','0 km',null]);
+  assert.ok(patched.includes(String.raw`C("([\\d,.]+) hr"`),'decimal hours must translate to 小時');
+  assert.ok(patched.includes('Rt(Nn(t.expectedMin)),Rt(Nn(t.actualMin)),Rt(An(t.expectedKm)),Rt(An(t.actualKm))'));
+  assert.ok(patched.includes('GPS gaps or time offline') && patched.includes('GPS 訊號中斷或裝置離線'));
+});

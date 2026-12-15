@@ -89,6 +89,8 @@ export function patchOM(source) {
   once('o({...r,to:q,gap:G?r.gap:void 0,sourceRevision:', 'o({...r,to:q,scanOverride:false,gap:G?r.gap:void 0,sourceRevision:');
   once('function R8e({p:e}){var l,c,i,p,v;', 'function R8e({p:e}){var l,c,i,p,v;const language=N_(state=>state.profile.language),zh=(new URLSearchParams(cd().search).get("lang")??language)==="zh-TW",say=(en,tw)=>zh?tw:en;');
   once('className:"om-placement-dock","aria-label":"Order placement"', 'className:"om-placement-dock",style:{maxHeight:"min(74%, 72dvh)",overflowY:"auto",overscrollBehavior:"contain"},"aria-label":say("Order placement","安排配送")');
+  once('t.ids.length} orders`," · ",t.from?"From Run Sheet "+Rr(t.from):"Unallocated Orders"',
+       't.ids.length}${say(" orders"," 筆訂單")}`," · ",t.from?say("From Run Sheet ","原運送計劃 ")+Rr(t.from):say("Unallocated Orders","未分配訂單")');
   once('!e.active&&e.targets.some(y=>y.runSheet)&&u.jsxs("p",{children:["Select a driver’s route label to place ",t.ids.length===1?"this order":"these orders","."]})','auReceivingRun(u,e,t,say,ls,Sl)');
   once('!t.gap&&u.jsxs("p",{children:["Select a ",u.jsx("strong",{children:"+"})," on the route between the stops you want."]})','t.from&&!t.gap&&u.jsxs("label",{className:"om-placement-field",children:[say("Stop position","插入站點的位置"),u.jsxs("select",{"data-testid":"om-stop-position",value:"",onChange:y=>e.chooseGap(e.gaps[Number(y.target.value)]),disabled:e.busy,children:[u.jsx("option",{value:"",disabled:true,children:say("Choose a position or select + on the route","選擇位置，或點選路線上的 ＋")}),e.gaps.map((y,i)=>u.jsx("option",{value:String(i),children:say(eM(y,e.stops),s7(e.stops.find(w=>w.id===y.afterStopId))+" 之後、"+s7(e.stops.find(w=>w.id===y.beforeStopId))+" 之前")},i))]})]})');
   once('disabled:!e.ready||e.busy,onClick:()=>void e.apply(),"data-testid":"om-placement-apply"','disabled:!e.ready||e.busy||needsScanReview(t),onClick:()=>void e.apply(),"data-testid":"om-placement-apply"');
@@ -149,4 +151,3 @@ const terms=[
 ];
 for(const [a,b] of terms)source=source.split(a).join(b);return source
 }
-

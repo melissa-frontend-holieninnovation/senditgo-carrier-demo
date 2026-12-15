@@ -109,7 +109,7 @@ function useRunDrafts(world,fleet,open,clear,reset,selection){
   const read=()=>{
     try{
       const list=JSON.parse(sessionStorage.getItem(key)||'[]');
-      return reconcileDrafts(list,tr.getWorld());
+      return reconcileDrafts(list,world);
     }catch{return []}
   };
   const write=list=>{
@@ -124,6 +124,11 @@ function useRunDrafts(world,fleet,open,clear,reset,selection){
   }
   const zh=(new URLSearchParams(location.search).get('lang')||document.documentElement.lang)==='zh-TW';
   const say=(a,b)=>zh?b:a;
+  function showIssue(message){
+    if(zh&&message==='No suitable schedule was found for this assignment.')warn('找不到適用於這次指派的班次。');
+    else if(zh&&message==='The connection dropped before the result came back. Check the latest status before trying again.')warn('收到結果前連線中斷。請先核對最新指派狀態，再決定是否重試。');
+    else warn(message);
+  }
   function stage(draft,active,previews){
     const list=read().filter(row=>!draft.resumeKey||row.status!=='draft'||row.draft.ids.join(',')!==draft.resumeKey);
     if(!active?.runSheet||!draft.gap||needsScanReview(draft)||a7(tr.getWorld(),draft,fleet))return;
@@ -143,7 +148,7 @@ function useRunDrafts(world,fleet,open,clear,reset,selection){
       await submitDrafts(read(),{
         validate:d=>a7(tr.getWorld(),d,fleet)||(needsScanReview(d)&&say('Review the scan.','請核對掃描紀錄。')),
         send:d=>kt.getState().confirmLinkedChanges([c3(d,d.to)],w=>a7(w,d,fleet)),
-        readWorld:()=>tr.getWorld(),write,warn,
+        readWorld:()=>tr.getWorld(),write,warn:showIssue,
         offline:say('Connection lost. Check assignment status before retrying.','連線中斷，請先核對指派狀態再重試。')
       });
     }finally{lock.current=false;setBusy(false)}
@@ -237,7 +242,7 @@ function operationStore(){
     finally{ready=true}
     return true;
   }
-  function commit(group,apply){
+  async function commit(group,apply){
     const check=()=>{
       try{if(!refresh(group))return lr(140,message())}
       catch{return lr(140,message())}
@@ -247,8 +252,18 @@ function operationStore(){
       if(result.unknown)try{write(tr.getWorld())}catch{}
       return result;
     };
-    return globalThis.navigator?.locks?.request
-      ?globalThis.navigator.locks.request(z8,check):check();
+    const unavailable=()=>lr(140,/^zh/i.test(new URLSearchParams(location.search).get('lang')||document.documentElement.lang)
+      ?'未指派。請使用支援 Web Locks 的瀏覽器，在安全連線下重新載入並核對變更。'
+      :'Not assigned. Use a secure connection and a browser with Web Locks, then reload and review your changes.');
+    let started=false;
+    try{
+      const locks=globalThis.navigator?.locks;
+      if(!locks?.request)return unavailable();
+      return await locks.request(z8,()=>{started=true;return check()});
+    }catch(error){
+      if(started)throw error;
+      return unavailable();
+    }
   }
   return {restored,write,commit};
 }
@@ -259,6 +274,8 @@ export function patchRun(source){
     if(source.split(before).length!==2)throw Error('Carrier active run source drift: '+before.slice(0,50));
     source=source.replace(before,()=>after);
   };
+  once('u.jsx(UTe,{ref:j,mapboxAccessToken:hX,mapStyle:V,',
+       'u.jsx(UTe,{ref:j,mapboxAccessToken:hX,useWebGL2:true,mapStyle:V,');
   // The transport restarts its result counter on reload. Scope inserted
   // stop IDs by run and order so the second assignment cannot reuse a pin.
   once('H=>`${n.resultId}-n${j.indexOf(H)+1}`',

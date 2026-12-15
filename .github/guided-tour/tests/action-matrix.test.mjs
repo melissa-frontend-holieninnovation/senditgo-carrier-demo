@@ -11,6 +11,8 @@ function matrix(){
  const bundle=readFileSync(file,'utf8');
  assert.equal(createHash('sha256').update(bundle).digest('hex'),'df1dbc5241f244d2eec06f1ee09e23770789eef3305fc734f58079110eceacef');
  const src=patchOM(bundle);
+ assert(src.includes('done:(r,o)=>orderNotice(n,location.pathname,kt.getState().storageWarning,r,o)'));
+ assert(src.includes('fn=dt=>{kt.setState({selectedKey:mi(dt)}),t(a("/run-management/order-management"))}'));
  function slice(a,b){
   const start=src.indexOf(a),end=src.indexOf(b,start+a.length);
   assert(start>=0&&end>start,a);
@@ -28,11 +30,13 @@ function matrix(){
    slice('function tY(e,t){','function rY(e,t)'),
    slice('function Kje(e){','function Xje('),
    'const _=g=>w$e(role,g),y=1,s={can:_,role,world:v,fleetId:y},kt=fn=>fn(s);kt.getState=()=>s;',
-   'const ss=()=>locked?{stopId:"stop"}:null,location={search:"?lang=en"},L0="delay",a1="date",Bh="return",ad=()=>"",Ft=false;',
+   'const ss=()=>locked?{stopId:"stop"}:null,location={search:"?lang="+o},L0="delay",a1="date",Bh="return",ad=()=>"",Ft=false;',
    'const '+slice('J_=e=>{const{world:t,can:n}=kt.getState()',';function e8e')+';',
    'const '+slice('Fe=dt=>{const bn=dt.runSheetId?',',Nt=')+';',
    'const '+slice('hn=dt=>_("drv_sched_exc_rpt")',',et=dt=>')+';',
-   'const edit=Kje(order);return [...Wn(order),...Jn(order,true)].map(a=>a.key).concat(Object.keys(edit).filter(k=>edit[k].shown&&!edit[k].reason),Fe(order)&&!blocksDispatch(v,order,ss)&&/Change Driver|改派司機/.test('+title+') ? ["change"]:[]).sort()'
+   'const edit=Kje(order),actions=[...Wn(order),...Jn(order,true)];',
+   'if(o==="zh-TW"&&actions.some(a=>!/[一-鿿]/.test(a.label)))throw Error("Untranslated Order Status action");',
+   'return actions.map(a=>a.key).concat(Object.keys(edit).filter(k=>edit[k].shown&&!edit[k].reason),Fe(order)&&!blocksDispatch(v,order,ss)&&/Change Driver|改派司機/.test('+title+') ? ["change"]:[]).sort()'
  ].join('\n');
  return Function('role','v','order','locked','o',body);
 }
