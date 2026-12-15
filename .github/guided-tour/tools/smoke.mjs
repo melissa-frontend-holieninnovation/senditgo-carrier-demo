@@ -275,7 +275,12 @@ async function walk(tour, zh = false) {
         if (number === 7) assert.equal(await id('rp-day-5').getAttribute('aria-checked'), 'false');
         if (number === 10) assert.equal(await id('rp-shift-editor').count(), 0);
       }
-      if (tour.id === 'insight' && number === 10) {
+      if (tour.id === 'insight' && prompt.target === 'insight-weekly-view') {
+        assert.equal(await id('insight-card-distanceDriven').getAttribute('aria-pressed'),'true');
+        await id('driver-distance-chart').waitFor();
+        assert.equal(await id('insight-row-all').count(),0);
+      }
+      if (tour.id === 'insight' && prompt.target === 'insight-composition') {
         const parts = await target.locator('.sb-seg[data-part]').evaluateAll(nodes =>
           nodes.map(n => [n.dataset.part, Number(n.style.flexGrow), getComputedStyle(n).backgroundColor]));
         assert.deepEqual(parts.map(p => p[1]), [2,1,1,2,1]);
@@ -436,7 +441,8 @@ async function checkMapGuide() {
 // Insight (11 Dec 2026): the guide follows the demo's own language setting (Profile › Language). Mid-guide the
 // visitor goes to Profile, picks 繁體中文 and comes back: the same step shows in Chinese, and the metric and the
 // drivers search are kept. A control that goes away shows the engine's own "can't find" card, in Chinese too.
-async function checkInsightLanguage() {
+async function checkInsightLanguage(metric) {
+  const chartId = metric==='distanceDriven' ? 'driver-distance-chart' : 'driver-hours-chart';
   const tour = tours.find((entry) => entry.id === 'insight');
   const index = tour.steps.findIndex((step) => step.prompts[0].target === 'insight-driver-search');
   assert(index > 0, 'The Insight tour teaches the drivers search');
@@ -445,16 +451,16 @@ async function checkInsightLanguage() {
   page.setDefaultTimeout(20_000);
   try {
     const link = new URL('insight/', base);
-    link.searchParams.set('metric', 'hoursWorked');
+    link.searchParams.set('metric', metric);
     link.searchParams.set('tour', 'insight');
     link.searchParams.set('step', String(number));
     await page.goto(link.href, { waitUntil: 'domcontentloaded' });
     const root = page.locator(`${rootSelector}[data-tour="insight"]`);
     const at = (state) => page.locator(`${rootSelector}[data-tour="insight"][data-step="${number}"][data-state="${state}"]`);
     await at('step').waitFor();
-    await page.getByTestId('driver-hours-chart').waitFor();
-    assert.equal((await page.getByTestId('insight-card-value-hoursWorked').textContent()).trim(),'By driver');
-    assert.ok(await page.getByTestId('driver-hours-chart').locator('g[data-driver]').count() > 0);
+    await page.getByTestId(chartId).waitFor();
+    assert.equal((await page.getByTestId('insight-card-value-'+metric).textContent()).trim(),'By driver');
+    assert.ok(await page.getByTestId(chartId).locator('g[data-driver]').count() > 0);
     assert.equal(await page.getByTestId('insight-row-all').count(),0);
     assert.ok(await page.getByTestId('insight-driver-table').locator('[data-cell]').count() > 0);
     await page.getByTestId('insight-driver-search').fill('Dale');
@@ -470,10 +476,12 @@ async function checkInsightLanguage() {
     assert.equal((await root.locator('.sgt-tip--main [data-sgt="next"]').textContent()).trim(), '下一步 →');
     assert.equal((await root.locator('.sgt-tip--main [data-sgt="back"]').textContent()).trim(), '上一步');
     const params = new URL(page.url()).searchParams;
-    assert.equal(params.get('metric'), 'hoursWorked');
+    assert.equal(params.get('metric'), metric);
     assert.equal(params.get('dq'), 'Dale');
     assert.equal(await page.getByTestId('insight-driver-search').inputValue(), 'Dale');
-    assert.equal(await page.getByTestId('insight-card-hoursWorked').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.getByTestId('insight-card-'+metric).getAttribute('aria-pressed'), 'true');
+    assert.equal((await page.getByTestId('insight-card-value-'+metric).textContent()).trim(),'依司機');
+    await page.getByTestId(chartId).waitFor();
     console.log('insight: language change in Profile keeps the step, the metric and the drivers search, in Chinese');
     // GPS Route Coverage (Routing Plan's first card) has no drivers search: the step's control is gone.
     const routing = page.getByTestId('insight-tab-routing');
@@ -824,7 +832,7 @@ try {
   await checkOMHandover(false);
   await checkOMHandover(true);
   await checkPlacementDraft();
-  await checkInsightLanguage();
+  for (const metric of ['hoursWorked','distanceDriven']) await checkInsightLanguage(metric);
   await optionalActions();
   const priority = t => t.restartFresh || ['route-planning','run-sheets','insight','dispatcher-day'].includes(t.id);
   for (const tour of tours.filter(priority)) { await walk(tour); await walk(tour, true); }

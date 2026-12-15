@@ -4,7 +4,7 @@
 //   locales  ['en', 'zh-TW']: every text has a Chinese twin (textZh, labelZh, pageZh, titleZh), shown while the
 //            demo is in Traditional Chinese (Profile › Language). Changing the language keeps the step.
 //   back     true: a Back button beside Next.
-// This tour only explains: it opens Hours Worked, Operational Exceptions and two tabs, and never saves, exports or
+// This tour only explains: it opens Hours Worked, Distance Driven, Operational Exceptions and two tabs, and never saves, exports or
 // filters anything. It teaches the page's own controls: the three tabs and their metrics, the hover help, Find a card
 // (which searches visible metrics), Search driver name (which filters the Drivers table and records only), the existing
 // Export Table and Export Chart, and the Operational Exceptions breakdown (one amber tone per category, not a ranking).
@@ -124,8 +124,26 @@ export const insight = {
           kind: 'callout',
           // Left of the field, over the table head: above it the prompt would cover the chart's week labels.
           side: 'left',
-          text: '**Search driver name** narrows the daily hours table. Select a day’s hours to check the details.',
-          textZh: '用**搜尋司機姓名**篩選每日工時表，點選某天的時數即可查看明細。',
+          text: '**Search driver name** filters the daily table. Select a day’s figure to check the details.',
+          textZh: '用**搜尋司機姓名**篩選每日明細，點選某天的數值即可查看明細。',
+        },
+      ],
+    },
+    {
+      route: '/insight',
+      page: 'Insight',
+      pageZh: '洞察分析',
+      advanceOn: 'click',
+      skipWhen: 'css:[data-testid="insight-card-distanceDriven"][aria-pressed="true"]',
+      prompts: [
+        {
+          target: 'insight-card-distanceDriven',
+          label: 'Distance Driven',
+          labelZh: '行駛距離',
+          kind: 'hotspot',
+          side: 'right',
+          text: 'Select **Distance Driven** to compare each driver’s actual and planned kilometres. The table below shows daily distances.',
+          textZh: '選擇**行駛距離**，比較各司機實際與預定的公里數。下方表格會列出每天的行駛距離。',
         },
       ],
     },

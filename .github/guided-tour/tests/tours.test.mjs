@@ -360,6 +360,7 @@ const PAGE_TOUR_CLICKS = new Set([
   'exact:unsaved-discard',
   // Insight (11 Dec 2026): open Hours Worked, Operational Exceptions and two tabs; nothing is saved, exported or filtered.
   'exact:insight-card-hoursWorked',
+  'exact:insight-card-distanceDriven',
   'exact:insight-card-operationalExceptions',
   'exact:insight-tab-routing',
   'exact:insight-tab-cost',
@@ -671,7 +672,7 @@ test('the Insight guide teaches the exports and the Operational Exceptions break
   const main = insight.steps.map((step) => normalised(step.prompts[0].target));
   assert.deepEqual(main, [
     'exact:insight-tabs', 'exact:delivery-topics', 'exact:insight-card-hoursWorked', 'exact:insight-card-hoursWorked',
-    'exact:insight-card-search', 'exact:insight-driver-search', 'exact:insight-weekly-view',
+    'exact:insight-card-search', 'exact:insight-driver-search', 'exact:insight-card-distanceDriven', 'exact:insight-weekly-view',
     'exact:insight-exports', 'exact:insight-card-operationalExceptions', 'exact:insight-composition',
     'exact:insight-tab-routing', 'exact:insight-card-row', 'exact:insight-tab-cost', 'exact:insight-card-row', 'exact:insight-reading',
   ]);
