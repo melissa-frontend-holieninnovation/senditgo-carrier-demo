@@ -12,6 +12,12 @@ function carrierRunStart(){
   } catch {return start}
 }
 
+function carrierStopLabel(stop,label){
+  if(stop.kind!=='pickup'||!stop.id.startsWith('48213-collect-'))return label;
+  const lang=new URLSearchParams(location.search).get('lang')||document.documentElement.lang;
+  return (/^zh/i.test(lang)?'取貨':'Pickup')+' · '+label;
+}
+
 // Both the route preview and the native confirmation use this insertion.
 // A pickup records a plan, never a scan, a driver's acknowledgement or POD.
 export function includeCollection(stops,orders,gap,protectedId){
@@ -290,7 +296,9 @@ export function patchRun(source){
   once('const y=p[48213];y.planStartTime=',
     'const scannedOrder=i.S0170025;scannedOrder.history.push({at:On+"T07:55:00+11:00",statusId:scannedOrder.statusId,runSheetId:48214,actor:"Oakfield Depot",note:"Warehouse scan · S0170025",event:"warehouse-scan"});const y=p[48213];y.planStartTime=');
   const seed='const z8="sg-public-au-v1:operations:v1"';
-  once(seed,[carrierRunStart,includeCollection,reviewStamp,staleReview,reconcileDrafts,submitDrafts,clearAssigned,trackResume,useRunDrafts,operationStore].map(String).join(';')+
+  once('children:ne.kind==="warehouse"?"Warehouse":ne.address}', 'children:ne.kind==="warehouse"?"Warehouse":carrierStopLabel(ne,ne.address)}');
+  once('"data-testid":"om-stop-title",children:oe}', '"data-testid":"om-stop-title",children:carrierStopLabel(e,oe)}');
+  once(seed,[carrierRunStart,carrierStopLabel,includeCollection,reviewStamp,staleReview,reconcileDrafts,submitDrafts,clearAssigned,trackResume,useRunDrafts,operationStore].map(String).join(';')+
     ';const carrierActive=carrierRunStart();'+seed+'+(carrierActive?":approach-2":"")');
   once('function zG(e){return JSON.stringify','const carrierOperations=operationStore();function zG(e){return JSON.stringify');
   once('localStorage.setItem(z8,zG(e)),localStorage.setItem(eK,','carrierOperations.write(e),localStorage.setItem(eK,');

@@ -678,12 +678,27 @@ async function checkMapUnavailable() {
     const assign = page.locator('[data-testid^="pending-order-add-"]:visible').first();
     const order = (await assign.getAttribute('data-testid')).slice('pending-order-add-'.length);
     await assign.click();
-    const notice = page.getByTestId('om-assignment-blocked');
-    await notice.waitFor();
-    assert((await notice.innerText()).includes(order));
-    assert.match(await notice.innerText(), /尚未指派/);
-    await page.keyboard.press('Escape');
-    await notice.waitFor({state:'detached'});
+    if (await page.locator('[data-testid="om-board"][data-native-placement="address"]').count()) {
+      const bar=page.getByTestId('om-placement-bar');
+      await bar.waitFor();
+      assert((await bar.innerText()).includes(order));
+      const runs=bar.getByTestId('om-receiving-run');
+      await runs.selectOption('plan-48214');
+      const positions=bar.getByTestId('om-position-by-address');
+      await positions.waitFor();
+      assert(await positions.locator('option:enabled').count()>0);
+      assert.equal(await page.getByTestId('om-insertion-gap').count(),0);
+      assert.deepEqual(await operationalData(page),before);
+      await bar.locator('.om-placement-header button').click();
+      await bar.waitFor({state:'detached'});
+    } else {
+      const notice = page.getByTestId('om-assignment-blocked');
+      await notice.waitFor();
+      assert((await notice.innerText()).includes(order));
+      assert.match(await notice.innerText(), /尚未指派/);
+      await page.keyboard.press('Escape');
+      await notice.waitFor({state:'detached'});
+    }
     await tip.waitFor();
     assert.equal(await page.getByTestId('om-assignment-draft').count(), 0);
     assert.deepEqual(await operationalData(page), before);

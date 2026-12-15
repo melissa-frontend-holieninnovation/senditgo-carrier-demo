@@ -31,7 +31,8 @@ function auReceivingRun(u,e,t,say,ls,Sl) {
   const moving=sheet=>Sl(sheet)==='in_progress';
   const select=(label,id,placeholder,options,choose)=>u.jsxs('label',{
     className:'om-placement-field',children:[label,u.jsxs('select',{
-      'data-testid':id,value:'',disabled:e.busy,onChange:event=>choose(event.target.value),
+      'data-testid':id,value:id==='om-position-by-address'&&t.gap
+        ? JSON.stringify([t.gap.afterStopId,t.gap.beforeStopId]):'',disabled:e.busy,onChange:event=>choose(event.target.value),
       children:[u.jsx('option',{value:'',disabled:true,children:placeholder}),options]
     })]
   });

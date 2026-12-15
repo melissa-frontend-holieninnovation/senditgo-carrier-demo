@@ -136,3 +136,17 @@ cases('A dropped reply cannot combine an unseen assignment with an older synced 
  assert.match(view,/Check assignment status/);
  assert.doesNotMatch(view,/App synced/);
 });
+
+cases('List and Map distinguish a planned pickup from a duplicate delivery',()=>{
+ const start=source.indexOf('function carrierStopLabel(');
+ assert.ok(start>0);
+ const label=Function('location',source.slice(start,source.indexOf(';function includeCollection(',start))+';return carrierStopLabel');
+ const pickup={kind:'pickup',id:'48213-collect-c'};
+ for(const [lang,prefix] of [['en','Pickup'],['zh-TW','取貨']]){
+  const format=label({search:'?lang='+lang});
+  assert.equal(format(pickup,'Oakfield'),prefix+' · Oakfield');
+  assert.equal(format({kind:'delivery',id:'d'},'Oakfield'),'Oakfield');
+ }
+ assert.ok(source.includes('carrierStopLabel(ne,ne.address)'));
+ assert.ok(source.includes('carrierStopLabel(e,oe)'));
+});
