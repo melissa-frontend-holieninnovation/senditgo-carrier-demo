@@ -1,10 +1,29 @@
+// Wait for a cross-tab selection to mount, including the original loading state.
+function focusMetric(key){
+  const card=document.querySelector('[data-testid="insight-card-'+CSS.escape(key)+'"]');
+  if(!card||!card.getClientRects().length)return false;
+  if(card.tabIndex<0)card.tabIndex=0;
+  card.focus({preventScroll:true});
+  card.scrollIntoView({block:'nearest',inline:'center'});
+  card.dataset.searchHit='true';
+  const previous=card.style.outline;
+  card.style.outline='3px solid var(--color-text-primary, currentColor)';
+  const done=()=>{delete card.dataset.searchHit;card.style.outline=previous};
+  card.addEventListener('blur',done,{once:true});
+  return true;
+}
+
 // The AU prototype ships a pinned lazy Insight bundle. Keep its source of weekly
 // figures (Mc), chart primitive (Tc), export and driver-search handlers.
+export function weeklyFigure(value, measure) {
+  return String(Number(value.toFixed(measure === 'km' ? 1 : 2)));
+}
+
 export function driverBars(rows, measure, zh) {
   if (measure !== 'hours' && measure !== 'km') throw new Error('Unknown driver measure');
   const km = measure === 'km';
   const unit = km ? (zh ? ' 公里' : ' km') : (zh ? ' 小時' : ' hr');
-  const display = n => n == null ? (zh ? '尚無資料' : 'No data') : String(Number(n.toFixed(km ? 1 : 2)));
+  const display = n => n == null ? (zh ? '尚無資料' : 'No data') : weeklyFigure(n, measure);
   const withUnit = n => display(n) + (n == null ? '' : unit);
   const hours = n => n == null ? null : n / 60;
   return rows.filter(row => row.uid !== 'all').map(row => {
@@ -29,6 +48,9 @@ export function patchInsight(source) {
   }
   change('function Ns({card:e,value:t,week:n,children:a}){',
     String(isDriverMeasure)+';function Ns({card:e,value:t,week:n,children:a}){const zh=A.useContext(Do);');
+  change('function Tu(){const e=Wt(',String(focusMetric)+';function Tu(){const e=Wt(');
+  change('O=R=>{R!==r.metric&&r.set(Ra(R))},U=(R,_)=>r.set(rs(R,_));return',
+    'searchHit=A.useRef(null),O=R=>{searchHit.current=R;if(R!==r.metric)r.set(Ra(R));else requestAnimationFrame(()=>focusMetric(R))},U=(R,_)=>r.set(rs(R,_));A.useEffect(()=>{const key=searchHit.current;if($||!key||key!==r.metric)return;const timer=setTimeout(()=>{if(focusMetric(key))searchHit.current=null},150);return()=>clearTimeout(timer)},[$,r.metric,r.tab]);return');
   // Search, cards, deep links and detail selection share this registry.
   change('}],go=new Map(Zt.map', '}].filter(card=>card.id!=="routeEvidence"),go=new Map(Zt.map');
   change('function au({values:e,selected:t,onSelect:n,week:a}){',
@@ -42,11 +64,13 @@ export function patchInsight(source) {
   change('Total Time: travel plus dwell, from one stop to the next.', 'Total Time: elapsed time from one stop to the next. GPS gaps or time offline can leave some time unclassified.',2);
   change('總時間：從一站到下一站的行駛與停留時間。','總時間：從一站到下一站所花的時間。GPS 訊號中斷或裝置離線時，部分時間可能無法歸類。',2);
   change('rowKey:"uid",rows:w,columns:B', 'rowKey:"uid",rows:isDriverMeasure(s)?w.filter(row=>row.uid!=="all"):w,columns:B');
+  // Weekly actual and planned figures feed the table and its CSV.
+  change('n>=100?Math.round(n).toLocaleString("en-AU"):n.toFixed(1)', 'weeklyFigure(n,t)', 2);
   // The CSV should include the same driver records as the visible table.
   change('p=c.map(u=>[l(u.uid),...a.map(f=>Tl(', 'p=(n==="hours"||n==="km"?c.filter(row=>row.uid!=="all"):c).map(u=>[l(u.uid),...a.map(f=>Tl(');
   // Both driver measures share the weekly records, selection and export path.
   change('function zc({fleetId:e,week:t,days:n,drivers:a,params:s,today:r,titleId:i,ctx:c}){',
-    String(driverBars)+';function zc({fleetId:e,week:t,days:n,drivers:a,params:s,today:r,titleId:i,ctx:c}){const zh=A.useContext(Do),km=s.metric==="distanceDriven",title=km?(zh?"各司機行駛距離":"Distance driven by driver"):(zh?"各司機工作時數":"Hours worked by driver");');
+    String(weeklyFigure)+';'+String(driverBars)+';function zc({fleetId:e,week:t,days:n,drivers:a,params:s,today:r,titleId:i,ctx:c}){const zh=A.useContext(Do),km=s.metric==="distanceDriven",title=km?(zh?"各司機行駛距離":"Distance driven by driver"):(zh?"各司機工作時數":"Hours worked by driver");');
   change('at(w,ia(y,m.chart,Lt(t))','at(w,ia(y,title,Lt(t))');
   change('o.jsx(Tc,{bars:Hc(e,d,r),selected:t,onSelect:y=>s.set(ls(y)),unit:m.unit,title:m.chart,desc:"One bar a week from zero; the line across each bar is the plan. The picked week is the blue bar."})',
     'o.jsx("div",{"data-testid":km?"driver-distance-chart":"driver-hours-chart",style:{overflowX:"auto"},children:o.jsx("div",{style:{minWidth:72+a.length*164},children:o.jsx(Tc,{driverMode:!0,bars:driverBars(Mc(e,t,a,r),d,zh),selected:a.find(row=>row.name===g)?.uid,onSelect:uid=>{const name=a.find(row=>row.uid===uid)?.name;if(name)x(name===g?"":name)},unit:km?(zh?"公里":"km"):(zh?"小時":"hr"),title,desc:zh?"長條代表實際值，橫線代表預定值。":"Bars show actual figures for each driver. Lines show the plan."})})})');

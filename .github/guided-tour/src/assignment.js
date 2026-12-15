@@ -23,7 +23,7 @@ export function readAssignment(bar, zh) {
   const target = [existing || selected, sheet || (selected && say('New run sheet', '新增運送計劃'))].filter(Boolean).join(' · ');
   let next;
   if (busy) next = say('Waiting for confirmation…', '等待確認中…');
-  else if (problem || apply?.disabled) next = say('Check the issue on the map before continuing.', '請先查看地圖上的提示。');
+  else if (problem || apply?.disabled) next = say('Check the placement details before continuing.', '請先核對站點和指派資料。');
   else if (apply) next = selected
     ? say('Review the shift, then select Create run sheet.', '確認班次後，選擇 Create run sheet（建立運送計劃）。')
     : say('Review the stop, then select Assign.', '確認站點後，選擇 Assign（指派）。');
@@ -56,12 +56,12 @@ export function mapBlock(failed, zh) {
   };
 }
 
-// The showcase renders the placement dock inside the map. Its failure screen
-// has neither route selection nor a dock. Never synthesize an assignment.
+// A legacy map-only build has no usable placement dock after a map
+// failure. Only the native address picker can run independently of pins.
 function guardPlacement(doc, isChinese) {
   let requested;
   function warn() {
-    if (!requested) return false;
+    if (!requested || doc.querySelector('[data-testid="om-board"][data-native-placement="address"]')) return false;
     const zh = isChinese();
     const issue = mapBlock(doc.querySelector(failedMap), zh);
     if (!issue) return false;
@@ -125,7 +125,7 @@ export function placementOptions(buttons) {
 }
 
 function syncPositions(bar, zh, enabled) {
-  if (!bar) return;
+  if (!bar || bar.closest('[data-native-placement="address"]')) return;
   const doc = bar.ownerDocument;
   const map = bar.closest('[data-testid="om-map-col"]');
   const receiver = bar.querySelector('.om-placement-receiver');
@@ -155,7 +155,7 @@ function syncPositions(bar, zh, enabled) {
     for (const choice of choices) {
       const item = doc.createElement('option');
       item.value = choice.key;
-      item.textContent = zh ? choice.label.replace(/^Position (\d+)\./,'第 $1 站 ·') : choice.label;
+      item.textContent = zh ? choice.label.replace(/^Position (\d+)\. After (.*) · before (.*)$/, '位置 $1 · $2 之後、$3 之前') : choice.label;
       select.append(item);
     }
     select.addEventListener('change', () => {
@@ -243,3 +243,4 @@ export function showAssignments(doc, isChinese) {
   });
   sync();
 }
+

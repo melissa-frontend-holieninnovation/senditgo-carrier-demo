@@ -1,3 +1,26 @@
+// Re-read both the order and the grant when a confirmation finally runs.
+export function canCloseOrder(world,id,fleet,can,action,protection){
+  const order=world.orders[id];
+  return !!order && order.fleetId===fleet && !order.pod && !order.isGhost &&
+    !order.rescheduled && ![9,10,11,12,13,14,15,16].includes(order.statusId) &&
+    !blocksDispatch(world,order,protection) &&
+    (action==='finish'?can('ord_comp_man'):action==='cancel'&&can('ord_canc'));
+}
+
+// The same synthetic hold applies in the editor, row actions and dispatch.
+export function heldReason(id,zh){
+  if(id!=='S0170029')return '';
+  const tw=zh??((new URLSearchParams(location.search).get('lang')||document.documentElement.lang).startsWith('zh'));
+  return tw?'這筆訂單暫停處理，請保留原指派。':'On hold. Keep this order with its current driver.';
+}
+
+export function blocksDispatch(world,order,protection){
+  if(!order || order.id==='S0170029')return true;
+  const run=world.runSheets[order.runSheetId];
+  const next=run&&protection(run);
+  return Boolean(next&&run.stops.some(stop=>stop.id===next.stopId&&stop.orderIds.includes(order.id)));
+}
+
 // Carrier demo only. Both the inline editor and the native save operation call
 // the same decision. An active run does not reopen the driver's cargo for edits.
 export function activeOrderEdit(world,order,actor,pending,protection){
@@ -71,12 +94,27 @@ export function patchActiveEdit(source){
     return source;
   }
   source=attachActiveAck(source);
-  replace(entry,[activeOrderEdit,refreshActiveRoute].map(String).join(';')+';'+entry+
+  replace(entry,[heldReason,blocksDispatch,canCloseOrder,activeOrderEdit,refreshActiveRoute].map(String).join(';')+';'+entry+
+    'if(heldReason(t.id))return{visible:t.fleetId===n.fleetId&&["admin","dispatcher"].includes(n.role),reason:heldReason(t.id),addressReason:""};'+
     'if(t.statusId===8||e.runSheets[t.runSheetId??-1]?.planStartTime)'+decision);
+  replace('if(!l||!rX(l))return bl(', 'if(heldReason(t))return bl(heldReason(t));if(!l||!rX(l))return bl(');
+  replace('Wn=dt=>[...dt.pod?', 'Wn=dt=>heldReason(dt.id)?[]:blocksDispatch(v,dt,ss)?(hn(dt)?[{key:"report",label:"Report Exception",onClick:()=>i(dt.id)}]:[]):[...dt.pod?');
+  replace('Jn=(dt,bn=!1)=>{const Dn=[];', 'Jn=(dt,bn=!1)=>{if(blocksDispatch(v,dt,ss))return [];const Dn=[];');
+  replace('!Xa(dt)&&_("ord_comp_man")&&Dn.push','canCloseOrder(v,dt.id,y,_,"finish",ss)&&Dn.push');
+  replace('!Xa(dt)&&dt.statusId!==16&&_("ord_canc")&&Dn.push','canCloseOrder(v,dt.id,y,_,"cancel",ss)&&Dn.push');
+  replace('const{order:dt,kind:bn}=se,Dn=bn===',
+    'const{order:dt,kind:bn}=se;if(!canCloseOrder(tr.getWorld(),dt.id,kt.getState().fleetId,kt.getState().can,bn,ss))return we({what:"Order unchanged",why:"The order or your access has changed.",next:"Close and review the latest order."});const Dn=bn===');
+  replace('if(Xa(ho))Dn[bn[Kr]]=', 'if(!canCloseOrder(tr.getWorld(),bn[Kr],kt.getState().fleetId,kt.getState().can,dt,ss))Dn[bn[Kr]]={outcome:"skipped",reason:"Order protected or action unavailable"};else if(Xa(ho))Dn[bn[Kr]]=');
+  replace('Delivered or completed: read only. The proof of delivery is below and the Order can’t be edited. Report Exception follows its own rules: a reportable status with items left to report.',
+    'Closed order. Check Order Detail for any delivery proof. Completing an order manually does not create proof of delivery.');
+  replace('Fe(De)&&u.jsx(rn,', '!blocksDispatch(v,De,ss)&&Fe(De)&&u.jsx(rn,');
+  replace('"data-testid":"os-open-om",children:"Open In Order Management"', '"data-testid":"os-open-om",children:_("ord_mgt_replace_ord")?(o==="zh-TW"?"到訂單管理改派司機":"Change Driver in Order Management"):(o==="zh-TW"?"在訂單管理中查看":"View in Order Management")');
+  replace('selectedKeys:Z,onSelectChange:dt=>oe(dt.slice(0,d2))',
+    'selectedKeys:Z,onSelectChange:dt=>oe(dt.filter(id=>!blocksDispatch(v,v.orders[id],ss)).slice(0,d2))');
   replace('c={shown:a.visible&&!l,reason:a.reason',enabled+',reason:a.reason');
   // Do not let an independently granted quantity editor side-step a blocked
   // active stop. Keep all original item restrictions, including before pickup.
-  replace('v={shown:i,reason:rX(e)?','v={shown:i,reason:t.runSheets[e.runSheetId??-1]?.planStartTime&&a.reason?a.reason:rX(e)?');
+  replace('v={shown:i,reason:rX(e)?','v={shown:i,reason:heldReason(e.id)?heldReason(e.id):t.runSheets[e.runSheetId??-1]?.planStartTime&&a.reason?a.reason:rX(e)?');
   replace('let X=ee;B.stops.forEach((A,z)=>{z&&(X+=H.legMinutes[z-1]+(B.stops[z-1].kind==="warehouse"?0:n1)),A.plannedArrival=$a(X)}),B.geometry=H.geometry,B.distanceKm=H.distanceKm,B.transitMinutes=X-ee',
     'if(B.planStartTime)refreshActiveRoute(B,K,H,Fn,$a,n1);else{let X=ee;B.stops.forEach((A,z)=>{z&&(X+=H.legMinutes[z-1]+(B.stops[z-1].kind==="warehouse"?0:n1)),A.plannedArrival=$a(X)}),B.geometry=H.geometry,B.distanceKm=H.distanceKm,B.transitMinutes=X-ee}');
   replace('B.revision+=1,B.changedBy=qa,B.changedAt=Ro}j.changedBy=qa',
@@ -85,3 +123,4 @@ export function patchActiveEdit(source){
     'for this order.`})}),a.runSheets[l.runSheetId??-1]?.planStartTime&&e.scheduleAppAck([l.runSheetId]),{ok:!0}):{ok:!0}}const aY=');
   return source;
 }
+

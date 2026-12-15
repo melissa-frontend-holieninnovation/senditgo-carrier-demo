@@ -216,8 +216,8 @@ export const orderStatus = {
           labelZh: 'Select Report Type（選擇回報類型）',
           kind: 'callout',
           side: 'left',
-          text: "The report types are **Missing**, **Damaged** and **Wrong Delivery**. Select Next to leave the example unchanged.",
-          textZh: "回報類型有 **Missing**（缺件）、**Damaged**（損壞）和 **Wrong Delivery**（送錯包裹）。點選「下一步」繼續，不需變更範例。",
+          text: "The options are **Missing**, **Damaged** and **Wrong Delivery**. You can adjust the quantity and add a comment, or choose Next to skip.",
+          textZh: "可選擇 **Missing**（缺件）、**Damaged**（損壞）或 **Wrong Delivery**（送錯包裹）。核對數量並填寫備註，或按「下一步」略過。",
         },
         {
           target: 're-photos',
@@ -480,3 +480,4 @@ export const orderStatus = {
     textZh: '可尋找任何訂單、查看簽收證明，並依訂單階段編輯或回報異常。',
   },
 };
+

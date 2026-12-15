@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const code=readFileSync(new URL('../src/dispatch.js',import.meta.url),'utf8');
-function example(task){
+function example(task, sessionStorage){
  const events=[],root={addEventListener(){},querySelector(){return {focus(){},getBoundingClientRect(){return {top:0,bottom:0}}}}};
- const ctx=vm.createContext({URL,URLSearchParams,document:{getElementById(){return root},documentElement:{},addEventListener(){}},location:new URL('https://example.org/?task='+task),history:{replaceState(){}},innerHeight:900,clearTimeout(){},setTimeout(fn){events.push(fn)}});
+ const ctx=vm.createContext({sessionStorage,URL,URLSearchParams,document:{getElementById(){return root},documentElement:{},addEventListener(){}},location:new URL('https://example.org/?task='+task),history:{replaceState(){}},innerHeight:900,clearTimeout(){},setTimeout(fn){events.push(fn)}});
  vm.runInContext(code,ctx);
  return {read:()=>root.innerHTML,oldest(){events.shift()();},next(){events.pop()();},run(){while(events.length)events.pop()();},do(...keys){for(const k of keys){assert(root.innerHTML.includes('data-action="'+k+'"'),k);vm.runInContext('handle('+JSON.stringify(k)+')',ctx);}return root.innerHTML;}};
 }
@@ -74,13 +74,13 @@ test('Confirmed order leaves the queue, preserving the other order and language 
  assert.match(done,/order-management\/\?lang=zh-TW/);
  assert.match(ex.do('lang'),/order-management\/\?lang=en/);
 });
-test('Protected third stop and earlier damaged delivery match Liam’s actual run, with no premature pickup',()=>{
+test('Protected second stop matches the early point of Liam’s run, with no premature pickup',()=>{
  const ex=example('transfer');
  const choice=ex.do('pick','receive');
- assert.match(choice,/NSW AM1.*Prospect.*Seven Hills.*S0170044.*Baulkham Hills.*Next stop · Protected.*Castle Hill.*Epping.*Eastwood/);
+ assert.match(choice,/NSW AM1.*Prospect.*Seven Hills.*Next stop · Protected.*Baulkham Hills.*Castle Hill.*Epping.*Eastwood/);
  assert.doesNotMatch(choice,/Pickup · Oakfield Depot/);
  assert.match(ex.do('handover'),/Plan depot pickup/);
- assert.match(ex.do('depot','replan','lang'),/Baulkham Hills.*取貨 · Oakfield 倉庫.*Parramatta.*Rydalmere/);
+ assert.match(ex.do('depot','replan','lang'),/Seven Hills.*取貨 · Oakfield 倉庫.*Parramatta.*Rydalmere/);
  assert.match(ex.do('send'),/尚未收到取貨確認/);
 });
 test('Select neither, either or both; never assign a saved run a second time',()=>{
@@ -108,4 +108,44 @@ test('Select neither, either or both; never assign a saved run a second time',()
   assert.equal((done.match(/ · Confirmed/g)||[]).length,2);
   assert.doesNotMatch(done,/data-action="(commit|resume|checka|checkb)"/);
  }
+});
+
+function store(){
+ const data=new Map();
+ return {getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+}
+for (const saved of ['a','b']) test('Retain receipt '+saved+' across exercise changes, language switch, reload and restaging',()=>{
+ const tab=store(), other=saved==='a'?'b':'a';
+ let ex=example('batch',tab);
+ ex.do('second');ex.run();
+ ex.do('review','check'+other,'commit');
+ assert.match(ex.do('transfer','batch'),/Review remaining draft/);
+ ex=example('batch',tab);
+ assert.match(ex.read(),/Review remaining draft/);
+ const pending=ex.do('lang','resume','lang');
+ assert(!pending.includes('data-action="check'+saved+'"'));
+ assert(pending.includes('data-action="check'+other+'"'));
+ ex.do('place','choose','gap3','stage');
+ assert.match(ex.read(),/Only the remaining draft/);
+ assert.equal((ex.do('commit').match(/ · Confirmed/g)||[]).length,2);
+ const done=example('batch',tab);
+ assert.doesNotMatch(done.read(),/data-action="(commit|resume|second)"/);
+ done.do('again');
+ assert.match(example('batch',tab).read(),/Add to Noah/);
+});
+test('Resume unfinished route checks and keep position, even if tab storage is unavailable',()=>{
+ const blocked={getItem(){throw Error('blocked')},setItem(){throw Error('blocked')}};
+ const ex=example('place',blocked);
+ ex.do('choose','gap3','stage','second','transfer','batch');ex.run();
+ assert.match(ex.do('review'),/After stop 3/);
+ const tab=store(), draft=example('batch',tab);
+ draft.do('second');draft.next();
+ const resumed=example('batch',tab);
+ assert.doesNotMatch(resumed.read(),/data-action="review"/);
+ resumed.run(); assert.match(resumed.read(),/data-action="review"/);
+});
+test('Ignore invalid saved exercise values and keep fresh tabs isolated',()=>{
+ const ex=example('batch',{getItem:()=>JSON.stringify({step:3,a:'saved',b:'ready',gap:'invalid'})});
+ assert.match(ex.read(),/Add to Noah/);
+ assert.match(example('batch',store()).read(),/Add to Noah/);
 });

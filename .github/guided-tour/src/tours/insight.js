@@ -89,8 +89,8 @@ export const insight = {
           labelZh: '工作時數',
           kind: 'callout',
           side: 'right',
-          text: "Each bar shows one driver’s hours. The line marks the plan, and hovering over a metric shows its definition.",
-          textZh: "每根長條代表一位司機的實際工時，橫線標示預定工時。將游標移到指標上即可查看說明。",
+          text: "Each bar shows one driver’s hours. Compare the bar with the planned hours on the line.",
+          textZh: "每根長條代表一位司機的實際工時，橫線標示預定工時。可對照兩者的差距。",
         },
       ],
     },
@@ -305,3 +305,4 @@ export const insight = {
     textZh: "關閉導覽後，就可以試用搜尋功能。「尋找指標」可跨頁籤查詢指標，「搜尋司機姓名」則可篩選每日明細。",
   },
 };
+

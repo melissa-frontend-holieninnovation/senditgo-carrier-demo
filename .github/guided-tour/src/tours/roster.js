@@ -6,12 +6,8 @@
 // translated), so the Chinese prompts name each control by its English label on screen,
 // in bold, with the Chinese meaning beside it.
 //
-// This tour starts on the Roster page and never saves a Shift, working days or leave. It
-// names the two Roster views, then in the driver panel (By driver) has the visitor try
-// bulk shift selection in the editor's draft: Assign All, All Days for one shift, one
-// weekday unticked, the partial selection that leaves. It points at Save without asking
-// for it, and leaves through Cancel, which discards the draft, so the demo data stays as
-// it was (11 Dec 2026, Roster By driver: Assign All and guided selection).
+// Save closes the editor. Next instead teaches Cancel and discard.
+// The guide never submits leave or changes working days.
 // Controls that come and go (the search field folds into an icon while a driver is open in
 // a narrow window; leave buttons need the right role) are secondary notes, so the tour
 // never waits for them. A step whose control can be absent for a good reason (a role that
@@ -196,8 +192,8 @@ export const roster = {
           labelZh: 'shift days selected（已選班次日期）',
           kind: 'callout',
           side: 'left',
-          text: 'Only available days count. A day on leave or outside working hours can’t be selected.',
-          textZh: '只計算可配置的日期。請假或超出工作時段的日期無法選取。',
+          text: 'Only eligible days count. Check the reason shown for any unavailable day.',
+          textZh: '只計算可排班的日期。若有日期無法選取，請查看畫面上顯示的原因。',
         },
         // Only for a driver with a day that can't be selected (most drivers in the demo have one).
         {
@@ -316,6 +312,7 @@ export const roster = {
     {
       ...page,
       advanceOn: 'next',
+      skipWhen: 'roster-panel-assign-shifts',
       prompts: [
         {
           target: 'roster-shifts-save',
@@ -323,8 +320,8 @@ export const roster = {
           labelZh: 'Save（儲存）',
           kind: 'callout',
           side: 'top',
-          text: 'Save would update the roster. For this practice, select Next without saving.',
-          textZh: '儲存會更新班表。這次練習請直接選擇「下一步」，不要儲存。',
+          text: 'Save applies eligible days. To discard the draft instead, choose Next and Cancel.',
+          textZh: '按 Save 儲存可排班的日期。若要捨棄草稿，請按「下一步」，再按 Cancel。',
         },
       ],
     },
@@ -428,3 +425,4 @@ export const roster = {
     textZh: '你已看過個別司機的一週班表、班次和請假紀錄。要安排整個車隊的班表，請切換到 By shift（依班次），使用 Auto-Assign（自動排班）。',
   },
 };
+

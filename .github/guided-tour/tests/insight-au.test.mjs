@@ -47,3 +47,14 @@ test('both driver measures have their own bilingual, interactive cue',()=>{
     assert.ok(step.prompts[0].text.includes(en)&&step.prompts[0].textZh.includes(zh));
   }
 });
+test('weekly table and downloads use the chart precision for actual and planned measures',async()=>{
+  const {driverBars,weeklyFigure}=await import('../tools/lib/insight-au.mjs');
+  const rows=[{uid:'a',name:'A',actualMin:2127,expectedMin:2141,actualKm:292.1,expectedKm:102.3}];
+  for (const [unit,actual,planned] of [['hours','35.45','35.68'],['km','292.1','102.3']]){
+    const [bar]=driverBars(rows,unit,false);
+    assert.equal(weeklyFigure(bar.value,unit),actual);
+    assert.equal(bar.text,actual);
+    assert.equal(weeklyFigure(bar.planned,unit),planned);
+    assert.ok(bar.tip.includes(planned));
+  }
+});

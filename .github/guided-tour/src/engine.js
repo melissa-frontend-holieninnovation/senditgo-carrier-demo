@@ -10,6 +10,13 @@ import { installGuard } from './guard.js';
 import { toSelector } from './anchors.js';
 import { clipTo, computePlacement, showsEnough } from './placement.js';
 
+// A stop's item panel and a linked order hide the parent run overview.
+export function runOverview(steps, index) {
+  const target = steps[index]?.backToRun - 1;
+  return Number.isInteger(target) && target >= 0 && target < index &&
+    steps[target]?.prompts[0]?.target === 'rs-read-first' ? target : null;
+}
+
 const RING_PAD = 4;
 const MISSING_AFTER_MS = 4000;
 const WRONG_PAGE_AFTER_MS = 1200;
@@ -406,6 +413,8 @@ export function createTourRunner({
   }
 
   function instruction(step) {
+    if (state?.tour.id === 'on-road' && state.index === 2)
+      return locale() === 'zh-TW' ? '修改後才能儲存。' : 'Save Changes is enabled after an edit.';
     if (step.untick) return locale() === 'zh-TW' ? '取消勾選這筆訂單，繼續下一步。' : 'Clear the highlighted tick to continue.';
     const label = say(step.prompts[0], 'label');
     if (!label) return T().clickHint;
@@ -546,8 +555,11 @@ export function createTourRunner({
     state.ended = false;
     state.index = index;
     const step = state.tour.steps[index];
+    // Use Save Changes for an actual edit and Cancel for a read-only walk.
+    const save = state.tour.id === 'on-road' && index === 2 &&
+      doc.querySelector('[data-testid="os-edit-save"]:not(:disabled)');
     state.prompts = step.prompts.map((prompt, position) =>
-      buildPrompt(prompt, position, step, index + 1, total)
+      buildPrompt(save && !position ? {...prompt,target:'os-edit-save'} : prompt, position, step, index + 1, total)
     );
     state.phase = null;
     setPhase('waiting');
@@ -785,6 +797,17 @@ export function createTourRunner({
    */
   function back() {
     if (!state || state.ended || state.index === 0) return;
+    const summary = runOverview(state.tour.steps, state.index);
+    if (summary !== null) {
+      const close = onRoute(state.tour.steps[summary]) && find('[data-testid="rs-stop-back"]');
+      if (!close || close.disabled) {
+        win.location.assign(urlFor(state.tour, summary + 1));
+        return;
+      }
+      close.click();
+      show(summary, { stay: true });
+      return;
+    }
     let index = state.index - 1;
     while (index > 0 && alreadyDone(state.tour.steps[index])) index -= 1;
     show(index, { stay: true });
@@ -834,6 +857,14 @@ export function createTourRunner({
     state.root.removeAttribute('data-editing-assignment');
     const step = currentStep();
     if (!step) return;
+    // A failed save leaves the editor open. Only advance when it really closed.
+    if (state.tour.id === 'on-road' && state.index === 2 && state.savingOrder &&
+        !doc.querySelector('[data-testid="os-edit-save"]') &&
+        doc.querySelector('[data-testid="os-edit-order"]')) {
+      state.savingOrder = false;
+      next();
+      return;
+    }
     const view = viewport();
 
     // Below this width the pages are laid out differently and some of the controls are not there.
@@ -1039,6 +1070,11 @@ export function createTourRunner({
       win.setTimeout(relocalise, 0);
     }
     const step = currentStep();
+    if (state?.tour.id === 'on-road' && state.index === 2 &&
+        event.target.closest?.('[data-testid="os-edit-save"]')) {
+      state.savingOrder = true;
+      return;
+    }
     if (!step || step.advanceOn !== 'click' || step.waitForChoice) return;
     const element = find(state.prompts[0].selector);
     if (!element || !element.contains(event.target)) return;
@@ -1153,3 +1189,4 @@ export function createTourRunner({
         : null,
   };
 }
+

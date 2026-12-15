@@ -1,3 +1,4 @@
+import {patchRun} from './active-run.mjs';
 import {patchActiveEdit} from './active-edit.mjs';
 export function activeHandover(receiver,from,moving,say) {
   if(!receiver?.runSheet || !moving(receiver.runSheet)) return '';
@@ -39,9 +40,19 @@ function auReceivingRun(u,e,t,say,ls,Sl) {
       say('Choose a run or select a route on the map','選擇配送趟次，或點選地圖上的路線'),
       receivers.map(y=>u.jsx('option',{value:y.key,children:ls(y.driver.name)+' · '+y.runSheet.id+
         (moving(y.runSheet)?say(' · On route',' · 配送中'):'')},y.key)),e.choose),
+    !t.from&&e.active?.runSheet&&e.gaps.length>0&&select(say('Stop position','插入站點的位置'),'om-position-by-address',
+      t.gap?say(eM(t.gap,e.stops),s7(e.stops.find(v=>v.id===t.gap.afterStopId))+' 之後'):
+        say('Choose a position by address','依地址選擇位置'),
+      e.gaps.map((gap,i)=>u.jsx('option',{value:JSON.stringify([gap.afterStopId,gap.beforeStopId]),
+        children:say('Position '+(i+1)+'. '+eM(gap,e.stops),
+          '位置 '+(i+1)+' · '+s7(e.stops.find(v=>v.id===gap.afterStopId))+' 之後、'+s7(e.stops.find(v=>v.id===gap.beforeStopId))+' 之前')},i)),
+      key=>{const gap=e.gaps.find(g=>JSON.stringify([g.afterStopId,g.beforeStopId])===key);if(gap)e.chooseGap(gap)}),
     (t.from||t.ids.length>1)&&u.jsx('p',{'data-testid':'om-selected-orders',children:t.ids.join(', ')}),
     e.active?.runSheet&&moving(e.active.runSheet)&&u.jsx('p',{'data-testid':'om-handover-notice',
-      children:activeHandover(e.active,t.from,moving,say)}),
+      children:typeof carrierActive!=='undefined'&&carrierActive&&e.active.runSheet.id===48213
+        ? say('Stop 1 complete · Stop 2 protected. '+(t.gap?'Collect at Oakfield Depot '+eM(t.gap,e.stops).replace('After','after')+'. Deliver after pickup.':'Choose where to collect at Oakfield Depot before delivery.')+' Assignment does not confirm driver acknowledgement or collection.',
+          '第 1 站已完成，第 2 站不可變更。'+(t.gap?'在 '+s7(e.stops.find(stop=>stop.id===t.gap.afterStopId))+' 之後先到 Oakfield 倉庫取貨，再配送。':'請選擇到 Oakfield 倉庫取貨的位置。')+'指派不代表司機已回覆或取貨。')
+        : activeHandover(e.active,t.from,moving,say)}),
     t.from&&e.active&&t.ids.includes('S0170025')&&u.jsxs('fieldset',{
       className:'om-placement-policy','data-testid':'om-scan-review',disabled:e.busy,children:[
         u.jsx('legend',{children:say('S0170025 · Scanned at warehouse','S0170025 · 已在倉庫掃描')}),
@@ -65,12 +76,13 @@ export function patchOM(source) {
     if(source.split(a).length!==2)throw Error('OM source drift: '+a.slice(0,60));
     source=source.replace(a,()=>b)
   }
+  once('"data-testid":"om-board","data-view":k','"data-testid":"om-board","data-native-placement":"address","data-view":k');
   once('function $8e(e,t,n)', [needsScanReview,scanChoice,activeHandover,assignmentReceipt,auReceivingRun].map(String).join(';')+';function $8e(e,t,n)');
   // Annotate only the receipt returned by the native confirmation path.
   once('function OT(e,t){var a;', 'function OT(e,t){var a;const detail=()=>assignmentReceipt(e,t,(new URLSearchParams(location.search).get("lang")||document.documentElement.lang)==="zh-TW",!!fx(tr.getWorld(),e.toKey)?.planStartTime);');
   once('sentence:`${r} added to ${o[0]}.`','sentence:`${r} added to ${o[0]}.`+detail()');
   once('sentence:`${r} moved from ${o[0]} to ${o[1]}.`','sentence:`${r} moved from ${o[0]} to ${o[1]}.`+detail()');
-  once('const a=FS(e,o,n,t.from,r&&Zg(e,o));','const a=FS(e,o,n,t.from,r&&Zg(e,o))||(t.from&&o==="S0170029"?(document.documentElement.lang.startsWith("zh")?"這筆訂單暫停處理，無法改派。":"On hold. Keep this order with its current driver."):null);');
+  once('function FS(e,t,n,r,o=!1){const a=e.orders[t];','function FS(e,t,n,r,o=!1){if(heldReason(t))return heldReason(t);const a=e.orders[t];');
   once('return{draft:r,unavailable:k,removeUnavailable(q){','return{draft:r,chooseScan(move){if(!r||p.current||!r.from||!r.ids.includes("S0170025"))return;const next=scanChoice(r,move);if(!move)n?.("S0170025");l("");next?o(next):y()},unavailable:k,removeUnavailable(q){');
   once('!r||!T||!X||p.current)return;const q=Y=>a7(Y,r,t)','!r||!T||!X||p.current||needsScanReview(r))return;const q=Y=>a7(Y,r,t)');
   once('o({...r,to:q,targetRevision:', 'o({...r,to:q,scanOverride:false,targetRevision:');
@@ -78,10 +90,16 @@ export function patchOM(source) {
   once('function R8e({p:e}){var l,c,i,p,v;', 'function R8e({p:e}){var l,c,i,p,v;const language=N_(state=>state.profile.language),zh=(new URLSearchParams(cd().search).get("lang")??language)==="zh-TW",say=(en,tw)=>zh?tw:en;');
   once('className:"om-placement-dock","aria-label":"Order placement"', 'className:"om-placement-dock",style:{maxHeight:"min(74%, 72dvh)",overflowY:"auto",overscrollBehavior:"contain"},"aria-label":say("Order placement","安排配送")');
   once('!e.active&&e.targets.some(y=>y.runSheet)&&u.jsxs("p",{children:["Select a driver’s route label to place ",t.ids.length===1?"this order":"these orders","."]})','auReceivingRun(u,e,t,say,ls,Sl)');
-  once('!t.gap&&u.jsxs("p",{children:["Select a ",u.jsx("strong",{children:"+"})," on the route between the stops you want."]})','t.from&&!t.gap&&u.jsxs("label",{className:"om-placement-field",children:[say("Stop position","插入站點的位置"),u.jsxs("select",{"data-testid":"om-stop-position",value:"",onChange:y=>e.chooseGap(e.gaps[Number(y.target.value)]),disabled:e.busy,children:[u.jsx("option",{value:"",disabled:true,children:say("Choose a position or select + on the route","選擇位置，或點選路線上的 ＋")}),e.gaps.map((y,i)=>u.jsx("option",{value:String(i),children:eM(y,e.stops)},i))]})]})');
+  once('!t.gap&&u.jsxs("p",{children:["Select a ",u.jsx("strong",{children:"+"})," on the route between the stops you want."]})','t.from&&!t.gap&&u.jsxs("label",{className:"om-placement-field",children:[say("Stop position","插入站點的位置"),u.jsxs("select",{"data-testid":"om-stop-position",value:"",onChange:y=>e.chooseGap(e.gaps[Number(y.target.value)]),disabled:e.busy,children:[u.jsx("option",{value:"",disabled:true,children:say("Choose a position or select + on the route","選擇位置，或點選路線上的 ＋")}),e.gaps.map((y,i)=>u.jsx("option",{value:String(i),children:say(eM(y,e.stops),s7(e.stops.find(w=>w.id===y.afterStopId))+" 之後、"+s7(e.stops.find(w=>w.id===y.beforeStopId))+" 之前")},i))]})]})');
   once('disabled:!e.ready||e.busy,onClick:()=>void e.apply(),"data-testid":"om-placement-apply"','disabled:!e.ready||e.busy||needsScanReview(t),onClick:()=>void e.apply(),"data-testid":"om-placement-apply"');
   once('e.busy?"Applying…":(v=t.to)!=null&&v.startsWith("idle-")?"Create run sheet":"Apply changes"', 'e.busy?say("Assigning…","指派中…"):(v=t.to)!=null&&v.startsWith("idle-")?say("Create run sheet","建立運送計劃"):say("Assign","指派")');
   once('"Optimise affected routes"]})]}),e.previews.length', 'say("Replan remaining stops","重新規劃剩餘站點")] }),u.jsx("p",{"data-testid":"om-route-recommendation",children:say("Recommended: keep the current stop order to minimise disruption.","建議保留原本的站點順序，減少對現有配送的影響。")})]}),e.previews.length');
+  once('e.protection.reason," Choose a position after this stop."',
+    'say(e.protection.reason+" Choose a position after this stop.","下一站已鎖定，預計 "+e.protection.eta+" 抵達。請選擇這一站之後的位置。")');
+  once('" · ",eM(t.gap,e.stops)]','" · ",say(eM(t.gap,e.stops),s7(e.stops.find(w=>w.id===t.gap.afterStopId))+" 之後、"+s7(e.stops.find(w=>w.id===t.gap.beforeStopId))+" 之前")]');
+  once('y.stops," ",y.stops===1?"stop":"stops"', 'y.stops," ",say(y.stops===1?"stop":"stops","站")');
+  once('l7(y.distance)," km · ",l7(y.minutes)," min ",u.jsx("small",{children:"estimated"})',
+    'l7(y.distance),say(" km · "," 公里 · "),l7(y.minutes),say(" min "," 分鐘"),u.jsx("small",{children:say("estimated","（預估）")})');
   const start=source.indexOf('function R8e({p:e})'),end=source.indexOf('function kZ(e,t,n)',start);
   check(start>0&&end>start);
   let dock=source.slice(start,end);
@@ -97,7 +115,7 @@ export function patchOM(source) {
     check(dock.includes(label));
     dock=dock.replaceAll(label,()=>'say('+label+','+JSON.stringify(tw)+')');
   }
-  return patchActiveEdit(patchPreview(source.slice(0,start)+dock+source.slice(end)));
+  return patchRun(patchActiveEdit(patchPreview(source.slice(0,start)+dock+source.slice(end))));
 }
 // No renaming protocol fields, action handlers or test hooks. This text-only pass deliberately does not call Assign for non-committing previews.
 export function patchPreview(source){
@@ -131,3 +149,4 @@ const terms=[
 ];
 for(const [a,b] of terms)source=source.split(a).join(b);return source
 }
+
