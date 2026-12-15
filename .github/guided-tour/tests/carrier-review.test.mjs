@@ -27,7 +27,7 @@ test('interrupted request holds for readback, later draft stays separate and suc
  assert.deepEqual(calls,['a','b']);assert.deepEqual(state.map(x=>x.status),['confirmed','draft']);
 });
 test('review begins with run and route and includes no inactive reorder exercise',()=>{
- const guide=readFileSync('src/tours/run-sheets.js','utf8');
+ const guide=readFileSync(new URL('../src/tours/run-sheets.js',import.meta.url),'utf8');
  assert.doesNotMatch(guide,/Simulat|模擬|rs-reorder/i);
  assert.match(runSheets.steps[0].prompts[0].text,/48214.*route/i);
 });
@@ -60,7 +60,7 @@ test('a resumed draft is marked as sent only at submission and survives a known 
  assert.deepEqual(run.trackResume(rows,{...a,resumeKey:'z'},'check').map(r=>r.status),['confirmed','draft']);
 });
 test('address placement reads eligible route gaps without pins, old builds still fail closed',()=>{
- const om=readFileSync('tools/lib/om-au.mjs','utf8'),guard=readFileSync('src/assignment.js','utf8');
+ const om=readFileSync(new URL('../tools/lib/om-au.mjs',import.meta.url),'utf8'),guard=readFileSync(new URL('../src/assignment.js',import.meta.url),'utf8');
  assert.match(om,/om-position-by-address/);assert.match(om,/e.gaps.map/);
  assert.match(guard,/data-native-placement/);assert.match(guard,/mapBlock\(doc.querySelector\(failedMap\)/);
 });

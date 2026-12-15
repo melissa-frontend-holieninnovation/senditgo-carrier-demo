@@ -485,3 +485,7 @@
 .om-placement-dock :is([data-testid^="om-resume-"], [data-testid="om-keep-scanned"]) {
   margin-inline-end: 12px;
 }
+
+[data-testid="om-board"]:has([data-testid="om-bar-assign"]) [data-testid="om-staged"] {
+  bottom: var(--map-bottom-inset, 96px);
+}

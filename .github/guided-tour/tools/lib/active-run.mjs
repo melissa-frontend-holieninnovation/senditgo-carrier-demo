@@ -122,7 +122,7 @@ function useRunDrafts(world,fleet,open,clear,reset,selection){
     // Cancel, reload and navigation must not destroy the remaining work.
     clear('');warn('');open({...row.draft,resumeKey:row.draft.ids.join(',')});
   }
-  const zh=(new URLSearchParams(location.search).get('lang')||document.documentElement.lang)==='zh-TW';
+  const zh=/^zh/i.test(new URLSearchParams(location.search).get('lang')||document.documentElement.lang);
   const say=(a,b)=>zh?b:a;
   function showIssue(message){
     if(zh&&message==='No suitable schedule was found for this assignment.')warn('找不到適用於這次指派的班次。');
@@ -194,7 +194,7 @@ function useRunDrafts(world,fleet,open,clear,reset,selection){
 // merge a newer snapshot before applying an unrelated driver's change.
 function operationStore(){
   let ready=false,saved=null,last=null;
-  const message=()=> (new URLSearchParams(location.search).get('lang')||document.documentElement.lang)==='zh-TW'
+  const message=()=> /^zh/i.test(new URLSearchParams(location.search).get('lang')||document.documentElement.lang)
     ?'其他分頁已變更訂單或路線。請重新載入並核對變更。'
     :'Orders or routes changed in another tab. Reload and review the changes.';
   function restored(text){
@@ -303,7 +303,7 @@ export function patchRun(source){
     'G=Gv(v++,"sevenhills",1,carrierActive?8:12,{runSheetId:48213});if(carrierActive){q.liveEta="10:45";G.history.push({at:On+"T08:02:00+11:00",statusId:8,runSheetId:48213,actor:"Driver N 03 Liam Wilson"});i[G.id]=G;q.orderIds.push(G.id)}else{G.items=');
   once('y.hasException=!0;const Y=i[y.stops[1]', 'y.hasException=!0}const Y=i[y.stops[1]');
   once('plannedArrival:""})}return l}var NG=', 'plannedArrival:""})}return carrierActive?includeCollection(l,t,n,o):l}var NG=');
-  once('function a7(e,t,n){var c;', 'function a7(e,t,n){var c;const changed=staleReview(e,t,(new URLSearchParams(location.search).get("lang")||document.documentElement.lang)==="zh-TW");if(changed)return changed;');
+  once('function a7(e,t,n){var c;', 'function a7(e,t,n){var c;const changed=staleReview(e,t,/^zh/i.test(new URLSearchParams(location.search).get("lang")||document.documentElement.lang));if(changed)return changed;');
   once('o({...r,to:q,scanOverride:false,targetRevision:', 'o({...r,to:q,review:reviewStamp(e,{...r,to:q}),scanOverride:false,targetRevision:');
   once('o({...r,to:q,scanOverride:false,gap:G?', 'o({...r,to:q,review:reviewStamp(e,{...r,to:q}),scanOverride:false,gap:G?');
   once('o({...r,ids:G}):y()', 'o({...r,ids:G,review:undefined}):y()');

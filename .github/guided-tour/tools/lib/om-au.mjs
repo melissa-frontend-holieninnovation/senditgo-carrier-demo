@@ -79,7 +79,7 @@ export function patchOM(source) {
   once('"data-testid":"om-board","data-view":k','"data-testid":"om-board","data-native-placement":"address","data-view":k');
   once('function $8e(e,t,n)', [needsScanReview,scanChoice,activeHandover,assignmentReceipt,auReceivingRun].map(String).join(';')+';function $8e(e,t,n)');
   // Annotate only the receipt returned by the native confirmation path.
-  once('function OT(e,t){var a;', 'function OT(e,t){var a;const detail=()=>assignmentReceipt(e,t,(new URLSearchParams(location.search).get("lang")||document.documentElement.lang)==="zh-TW",!!fx(tr.getWorld(),e.toKey)?.planStartTime);');
+  once('function OT(e,t){var a;', 'function OT(e,t){var a;const detail=()=>assignmentReceipt(e,t,/^zh/i.test(new URLSearchParams(location.search).get("lang")||document.documentElement.lang),!!fx(tr.getWorld(),e.toKey)?.planStartTime);');
   once('sentence:`${r} added to ${o[0]}.`','sentence:`${r} added to ${o[0]}.`+detail()');
   once('sentence:`${r} moved from ${o[0]} to ${o[1]}.`','sentence:`${r} moved from ${o[0]} to ${o[1]}.`+detail()');
   once('function FS(e,t,n,r,o=!1){const a=e.orders[t];','function FS(e,t,n,r,o=!1){if(heldReason(t))return heldReason(t);const a=e.orders[t];');
@@ -106,7 +106,7 @@ export function patchOM(source) {
   check(start>0&&end>start);
   let dock=source.slice(start,end);
   for(const [en,tw] of Object.entries({
-    'Choose a route on the map':'選擇接手的路線','Choose a shift':'選擇班次','Review unavailable orders':'查看無法指派的訂單',
+    'Shift · ':'班次 · ','Choose a route on the map':'選擇接手的路線','Choose a shift':'選擇班次','Review unavailable orders':'查看無法指派的訂單',
     'Review the new run sheet':'確認新的運送計劃','Review the route change':'確認路線變更','Choose a stop position':'選擇插入站點的位置',
     'Choose a driver':'選擇司機','No eligible routes':'沒有可指派的路線','Cancel':'取消','Remove':'從選取清單移除',
     'Remove unavailable orders from this selection to continue.':'請先從選取清單移除無法指派的訂單。','Change route':'更換路線',

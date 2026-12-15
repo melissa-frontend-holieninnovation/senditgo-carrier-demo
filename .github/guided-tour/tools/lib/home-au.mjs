@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 // ActionPage is a lazy chunk. Keep the source count, link, permission gate,
 // nested-section preference and read-only/loading alternative in one place.
 const changes = [
+  ['to:"/run-management/order-management","data-testid":"stat-pending"',
+   'to:"/run-management/order-management"+(lang=>lang==="zh-TW"||lang==="en"?"?lang="+lang:"")(new URLSearchParams(location.search).get("lang")),"data-testid":"stat-pending"'],
   ['const p=Ze($=>$.can),x=r.useRef(null)', 'const p=Ze($=>$.can),showRail=Ze($=>$.setRail),x=r.useRef(null)'],
   ['"data-testid":"stat-pending",onClick:()=>{try{localStorage.setItem(ls,"1")}catch{}}',
    '"data-testid":"stat-pending",onClick:()=>{showRail("left",!0);try{localStorage.setItem(ls,"1")}catch{}}'],
@@ -20,5 +22,6 @@ export function patchHome(source) {
     assert.equal(count(before)+count(after), 1, 'Home: expected one ' + before);
     if (count(before)) source = source.replace(before, () => after);
   }
-  return source;
+  return source.replaceAll('className:"hs-label",children:"Unallocated Orders"',
+    'className:"hs-label",children:(new URLSearchParams(location.search).get("lang")||document.documentElement.lang).startsWith("zh")?"未分配訂單":"Unallocated Orders"');
 }

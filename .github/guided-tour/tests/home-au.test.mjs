@@ -37,3 +37,13 @@ test('Dispatcher’s Day teaches the actionable count, not its read-only fallbac
   assert.equal(landing.route,'/run-management/order-management');
   assert.equal(landing.prompts[0].target,'tab-route-planning');
 });
+
+test('Home preserves only a supported explicit language when opening the waiting list',()=>{
+  const source=patchHome(contract);
+  const expr=source.split('className:"hs-link",to:')[1].split(',"data-testid"')[0];
+  const dest=Function('location','return '+expr);
+  const root='/run-management/order-management';
+  for(const lang of ['en','zh-TW'])assert.equal(dest({search:'?tour=x&lang='+lang}),root+'?lang='+lang);
+  assert.equal(dest({search:'?lang=other&view=list'}),root);
+  assert.equal(dest({search:''}),root);
+});
