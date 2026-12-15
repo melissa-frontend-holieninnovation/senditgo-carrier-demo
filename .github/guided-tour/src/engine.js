@@ -819,7 +819,7 @@ export function createTourRunner({
     applyTheme(now);
     // An optional, real assignment takes priority over the teaching overlay.
     // Return to this exact step after Cancel or the demo's own response.
-    const editing = (state.tour.id === 'dispatcher-day' || state.tour.id === 'order-management') &&
+    const editing = (state.tour.id === 'dispatcher-day' || state.tour.id === 'on-road' || state.tour.id === 'order-management') &&
       !!doc.querySelector('[data-testid="om-placement-bar"], [data-testid="om-assignment-blocked"]');
     if (editing) {
       if (!state.root.hasAttribute('data-editing-assignment')) {

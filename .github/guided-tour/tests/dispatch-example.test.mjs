@@ -52,15 +52,60 @@ test('Changing the plan preserves protected stops, pickup, scan history and sele
  for(const move of [true,false]){
   const ex=example('transfer');
   const original=ex.do('pick','receive',...(move?['handover','depot']:['keep']));
-  assert.match(original,/Next stop · Protected.*Pickup · Oakfield Depot.*Meadowbank.*Westmead/);
+  assert.match(original,/Next stop · Protected.*Pickup · Oakfield Depot.*Parramatta.*Castle Hill.*Epping.*Eastwood/);
   assert.equal(original.match(/Recommendation:/g).length,1);
   const adjusted=ex.do('replan');
-  assert.match(adjusted,/Next stop · Protected.*Pickup · Oakfield Depot.*Westmead.*Parramatta.*Meadowbank/);
+  assert.match(adjusted,/Next stop · Protected.*Pickup · Oakfield Depot.*Parramatta.*Eastwood.*Epping.*Castle Hill/);
   assert.equal(adjusted.match(/Recommendation:/g).length,1);
   assert.equal(ex.do('preserve'),original);
-  assert.match(ex.do('replan','lang','lang','send'),/Westmead.*Parramatta.*Meadowbank/);
+  assert.match(ex.do('replan','lang','lang','send'),/Parramatta.*Eastwood.*Epping.*Castle Hill/);
   assert.match(ex.read(),move?/Original scan kept/:/S0170025 stays with Sophie/);
   assert.match(ex.read(),/No pickup receipt yet/);
   assert.doesNotMatch(ex.read(),/Recommendation:/);
+ }
+});
+test('Confirmed order leaves the queue, preserving the other order and language on exit',()=>{
+ const ex=example('place');
+ assert.match(ex.do('choose','gap2'),/33 Saltbush Rise Lane.*Proposed stop.*12 Gumflower Lane/);
+ const done=ex.do('now','lang');
+ const left=done.split('</section>')[0];
+ assert.doesNotMatch(left,/S0170061/);
+ assert.match(left,/S0170062/);
+ assert.match(done,/order-management\/\?lang=zh-TW/);
+ assert.match(ex.do('lang'),/order-management\/\?lang=en/);
+});
+test('Protected third stop and earlier damaged delivery match Liam’s actual run, with no premature pickup',()=>{
+ const ex=example('transfer');
+ const choice=ex.do('pick','receive');
+ assert.match(choice,/NSW AM1.*Prospect.*Seven Hills.*S0170044.*Baulkham Hills.*Next stop · Protected.*Castle Hill.*Epping.*Eastwood/);
+ assert.doesNotMatch(choice,/Pickup · Oakfield Depot/);
+ assert.match(ex.do('handover'),/Plan depot pickup/);
+ assert.match(ex.do('depot','replan','lang'),/Baulkham Hills.*取貨 · Oakfield 倉庫.*Parramatta.*Rydalmere/);
+ assert.match(ex.do('send'),/尚未收到取貨確認/);
+});
+test('Select neither, either or both; never assign a saved run a second time',()=>{
+ for (const selected of ['a','b']){
+  const other=selected==='a'?'b':'a';
+  const ex=example('batch');
+  ex.do('second','overlap'); ex.run();
+  const both=ex.do('review');
+  assert.doesNotMatch(both,/Neither draft changed/);
+  assert.match(both,/Both runs are already selected/);
+  assert.equal((both.match(/data-action="check[ab]" aria-pressed="true"/g)||[]).length,2);
+  const none=ex.do('checka','checkb');
+  assert.match(none,/Select at least one run/);
+  assert.doesNotMatch(none,/data-action="commit"/);
+  const partial=ex.do('check'+selected,'commit');
+  assert.match(partial,/Review remaining draft/);
+  assert.equal((partial.match(/ · Confirmed/g)||[]).length,1);
+  const resume=ex.do('lang','resume');
+  assert(!resume.includes('data-action="check'+selected+'"'));
+  assert(resume.includes('data-action="check'+other+'"'));
+  assert.match(resume,/指派已選項目（1）/);
+  assert.doesNotMatch(resume,/尚未指派。/);
+  assert.match(ex.do('back'),/核對剩下的草稿/);
+  const done=ex.do('resume','commit','lang');
+  assert.equal((done.match(/ · Confirmed/g)||[]).length,2);
+  assert.doesNotMatch(done,/data-action="(commit|resume|checka|checkb)"/);
  }
 });

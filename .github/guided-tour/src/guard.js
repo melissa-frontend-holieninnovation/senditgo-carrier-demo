@@ -1,6 +1,8 @@
 // A spotlight explains a control; only a click step authorises it. These
 // additional paths are the deliberately supported practice/recovery tasks.
 const practice = {
+  'on-road:2': '[data-testid="order-edit-delivery-fields"] input',
+  'on-road:6': '[data-testid^="pending-check-"],[data-testid^="pending-order-add-"],[data-testid="om-bar-assign"],[data-testid="pending-section-toggle"]',
   'dispatcher-day:7': '[data-testid^="pending-order-add-"]',
   'order-management:2': '[data-testid="pending-section-toggle"],[data-testid^="pending-order-add-"]',
   'order-management:9': '[data-testid="rail-left-open"], [data-testid="runsheet-section-toggle"], [data-testid="runsheet-filter"] [data-value="idle"], [data-testid^="runsheet-card-"][aria-label$=" free driver" i]',
@@ -25,7 +27,13 @@ export function installGuard(win, doc, getState, control, remind) {
     const el = event.target;
     if (!el || !el.closest) return;
     if (s.root.hasAttribute('data-editing-assignment') ||
-        doc.querySelector('[data-testid="om-placement-bar"],[data-testid="om-assignment-blocked"]')) return;
+        doc.querySelector('[data-testid="om-placement-bar"],[data-testid="om-assignment-blocked"]')) {
+      if (event.type === 'keydown' && ['Escape','Tab'].includes(event.key)) return;
+      if (el.closest('[data-testid="om-map-col"],[data-testid="om-placement-bar"],[data-testid="om-assignment-blocked"],.ant-select-dropdown,[data-testid="rail-right-open"]')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
     const key = event.type === 'keydown';
     if (key && (event.metaKey || event.ctrlKey || event.altKey || event.key === 'Escape')) return;
     const main = !s.card && !s.ended && s.tour.steps[s.index]?.advanceOn === 'click' ? control() : null;

@@ -1,3 +1,4 @@
+import { onRoad } from './on-road.js';
 import { expressDispatch, rosterAuto } from './dispatch-practice.js';
 // Every tour the demo offers. Add a tour by importing it here.
 
@@ -9,4 +10,4 @@ import { roster } from './roster.js';
 import { routePlanning } from './route-planning.js';
 import { runSheets } from './run-sheets.js';
 
-export const tours = [dispatcherDay, roster, orderManagement, orderStatus, runSheets, routePlanning, insight, expressDispatch, rosterAuto];
+export const tours = [dispatcherDay, roster, orderManagement, orderStatus, runSheets, routePlanning, insight, expressDispatch, rosterAuto, onRoad];

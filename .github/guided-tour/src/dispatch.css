@@ -51,3 +51,8 @@ footer{margin-top:22px;font-size:14px;color:var(--muted)}
 @media(prefers-reduced-motion:reduce){.focus:after{animation:none}}
 @media(max-width:950px){.grid{grid-template-columns:1fr 1fr}.results{grid-column:1/-1}}
 @media(max-width:660px){.grid{grid-template-columns:1fr}.coach{align-items:start;flex-direction:column;gap:10px}nav{gap:7px}nav button{border-radius:8px}header span{flex-basis:40%}header img{width:88px}.wrap{padding:14px}section{padding:16px}h1{font-size:25px}header{gap:7px}header button{padding:7px}}
+/* Keep long stop addresses legible on a narrow screen. */
+.row span{min-width:0;overflow-wrap:anywhere}
+.row small{display:inline-block;color:var(--muted);line-height:1.4}
+.buttons button[aria-pressed=false]{border-color:var(--muted);color:var(--ink)}
+.buttons button[aria-pressed=true]{outline-offset:3px}

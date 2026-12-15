@@ -1,3 +1,16 @@
+import {patchActiveEdit} from './active-edit.mjs';
+export function activeHandover(receiver,from,moving,say) {
+  if(!receiver?.runSheet || !moving(receiver.runSheet)) return '';
+  return from
+    ? say('On route. Arrange a handover before delivery. Assign does not confirm collection.', '司機已出車，配送前請先安排交接。指派不代表已取貨。')
+    : say('On route. Arrange pickup before delivery. Assign does not confirm collection.', '司機已出車，請先安排取貨再配送。指派不代表已取貨。');
+}
+export function assignmentReceipt(change,affected,zh,active) {
+  const run=affected.find(item=>item.key===change.toKey)||affected.at(-1);
+  const sheet=run?.runSheetId ? (zh?' · 運送計劃 ':' · Run Sheet ')+run.runSheetId:'';
+  const detail=active ? (zh?'。請另行確認司機是否已收到更新及取貨。':'. Check the driver’s acknowledgement and pickup separately.'):'';
+  return ' '+change.orderIds.join(', ')+sheet+detail;
+}
 // Pinned Carrier demo only. The two exception IDs match the Express scenario.
 // A decision applies to one draft/receiver only. No change to the transport,
 // original warehouse scan or receipt. The dispatcher cannot confirm physical pickup.
@@ -26,16 +39,17 @@ function auReceivingRun(u,e,t,say,ls,Sl) {
       say('Choose a run or select a route on the map','選擇配送趟次，或點選地圖上的路線'),
       receivers.map(y=>u.jsx('option',{value:y.key,children:ls(y.driver.name)+' · '+y.runSheet.id+
         (moving(y.runSheet)?say(' · On route',' · 配送中'):'')},y.key)),e.choose),
-    t.from&&e.active?.runSheet&&moving(e.active.runSheet)&&u.jsx('p',{'data-testid':'om-handover-notice',
-      children:say('This driver is on route. Arrange the handover before delivery.','這位司機已出車，請先安排貨物交接。')}),
+    (t.from||t.ids.length>1)&&u.jsx('p',{'data-testid':'om-selected-orders',children:t.ids.join(', ')}),
+    e.active?.runSheet&&moving(e.active.runSheet)&&u.jsx('p',{'data-testid':'om-handover-notice',
+      children:activeHandover(e.active,t.from,moving,say)}),
     t.from&&e.active&&t.ids.includes('S0170025')&&u.jsxs('fieldset',{
       className:'om-placement-policy','data-testid':'om-scan-review',disabled:e.busy,children:[
         u.jsx('legend',{children:say('S0170025 · Scanned at warehouse','S0170025 · 已在倉庫掃描')}),
         u.jsx('button',{type:'button','data-testid':'om-keep-scanned',className:'om-placement-link',
           onClick:()=>e.chooseScan(false),children:say('Keep with current driver','仍由原司機配送')}),
-        t.scanOverride?u.jsx('p',{role:'status',children:say('Reassign S0170025. Original scan retained. Handover not confirmed.','改派 S0170025，保留原始掃描紀錄。貨物交接尚未確認。')}):
+        t.scanOverride?u.jsx('p',{role:'status',children:say('Move S0170025. Original scan retained. Handover not confirmed.','改派 S0170025，保留原始掃描紀錄。貨物交接尚未確認。')}):
           u.jsx('button',{type:'button','data-testid':'om-override-scan',className:'om-placement-link',
-            onClick:()=>e.chooseScan(true),children:say('Override and reassign S0170025','例外改派 S0170025')})
+            onClick:()=>e.chooseScan(true),children:say('Override and move S0170025','例外改派 S0170025')})
       ]})
   ]});
 }
@@ -45,13 +59,17 @@ export function patchOM(source) {
   for(const guard of ['kt.getState().confirmLinkedChanges([c3(r,T.key)],q)','G.legsOnly:G.replan','function Sl(e)','function $8e(e,t,n)','tr.simulate(j)']) check(source.includes(guard));
   if(source.includes('om-receiving-run')){
     for(const marker of ['om-override-scan','om-stop-position','om-route-recommendation','needsScanReview(r)','needsScanReview(t)']) check(source.includes(marker));
-    return source;
+    return patchActiveEdit(source);
   }
   function once(a,b){
     if(source.split(a).length!==2)throw Error('OM source drift: '+a.slice(0,60));
     source=source.replace(a,()=>b)
   }
-  once('function $8e(e,t,n)', [needsScanReview,scanChoice,auReceivingRun].map(String).join(';')+';function $8e(e,t,n)');
+  once('function $8e(e,t,n)', [needsScanReview,scanChoice,activeHandover,assignmentReceipt,auReceivingRun].map(String).join(';')+';function $8e(e,t,n)');
+  // Annotate only the receipt returned by the native confirmation path.
+  once('function OT(e,t){var a;', 'function OT(e,t){var a;const detail=()=>assignmentReceipt(e,t,(new URLSearchParams(location.search).get("lang")||document.documentElement.lang)==="zh-TW",!!fx(tr.getWorld(),e.toKey)?.planStartTime);');
+  once('sentence:`${r} added to ${o[0]}.`','sentence:`${r} added to ${o[0]}.`+detail()');
+  once('sentence:`${r} moved from ${o[0]} to ${o[1]}.`','sentence:`${r} moved from ${o[0]} to ${o[1]}.`+detail()');
   once('const a=FS(e,o,n,t.from,r&&Zg(e,o));','const a=FS(e,o,n,t.from,r&&Zg(e,o))||(t.from&&o==="S0170029"?(document.documentElement.lang.startsWith("zh")?"這筆訂單暫停處理，無法改派。":"On hold. Keep this order with its current driver."):null);');
   once('return{draft:r,unavailable:k,removeUnavailable(q){','return{draft:r,chooseScan(move){if(!r||p.current||!r.from||!r.ids.includes("S0170025"))return;const next=scanChoice(r,move);if(!move)n?.("S0170025");l("");next?o(next):y()},unavailable:k,removeUnavailable(q){');
   once('!r||!T||!X||p.current)return;const q=Y=>a7(Y,r,t)','!r||!T||!X||p.current||needsScanReview(r))return;const q=Y=>a7(Y,r,t)');
@@ -79,7 +97,7 @@ export function patchOM(source) {
     check(dock.includes(label));
     dock=dock.replaceAll(label,()=>'say('+label+','+JSON.stringify(tw)+')');
   }
-  return patchPreview(source.slice(0,start)+dock+source.slice(end));
+  return patchActiveEdit(patchPreview(source.slice(0,start)+dock+source.slice(end)));
 }
 // No renaming protocol fields, action handlers or test hooks. This text-only pass deliberately does not call Assign for non-committing previews.
 export function patchPreview(source){

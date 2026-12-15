@@ -29,8 +29,11 @@ const runner = createTourRunner({
   theme: 'light',
 });
 window.SenditGoTour = runner;
-showAssignments(document, () => localeFrom(document.documentElement.lang, location.search,
-  document.querySelector('[data-senditgo-tour-root]')?.lang) === 'zh-TW');
+// The language button changes the guide in place, not the URL it opened from.
+showAssignments(document, () => {
+  const active = document.querySelector('[data-senditgo-tour-root]')?.lang;
+  return (active || localeFrom(document.documentElement.lang, location.search)) === 'zh-TW';
+});
 
 const params = new URLSearchParams(window.location.search);
 const requested = params.get('tour');

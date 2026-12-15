@@ -9,7 +9,7 @@ export function readAssignment(bar, zh) {
   const say = (en, tw) => zh ? tw : en;
   const context = text(bar, '.om-placement-context');
   if (!context.endsWith(' · Unallocated Orders')) return null;
-  const order = context.split(' · ')[0];
+  const order = text(bar, '[data-testid="om-selected-orders"]') || context.split(' · ')[0];
   const driver = bar.querySelector('.om-placement-fields select');
   const selected = driver?.value ? driver.selectedOptions[0]?.textContent.trim() : '';
   const existing = text(bar, '.om-placement-receiver strong');
@@ -33,7 +33,7 @@ export function readAssignment(bar, zh) {
   else if (heading === 'Choose a driver') next = say('Choose a driver for a new run sheet.', '選擇司機以建立運送計劃。');
   else next = say('Choose a receiving run or select a route on the map.', '選擇接手的配送趟次，或點選地圖上的路線。');
   return {
-    order, target, detail: selected ? shift : position, next,
+    order, target, detail: selected ? shift : position, next: next + (bar.querySelector('[data-testid="om-handover-notice"]') ? say(' Pickup is separate.', ' 另須確認取貨。') : ''),
     status: busy ? say('Assigning…', '指派中…') : say('Draft', '草稿'),
     label: say('Assign order', '指派訂單'),
   };
@@ -91,9 +91,9 @@ function guardPlacement(doc, isChinese) {
     return true;
   }
   doc.addEventListener('click', event => {
-    const button = event.target.closest?.('button.om-quick-assign[data-testid^="pending-order-add-"]:not(:disabled)');
+    const button = event.target.closest?.('button.om-quick-assign[data-testid^="pending-order-add-"]:not(:disabled),[data-testid="om-bar-assign"]:not(:disabled)');
     if (!button) return;
-    requested = button.dataset.testid.slice('pending-order-add-'.length);
+    requested = button.dataset.testid === 'om-bar-assign' ? (isChinese() ? '已選訂單' : 'Selected orders') : button.dataset.testid.slice('pending-order-add-'.length);
     if (warn()) {
       event.preventDefault();
       event.stopPropagation();

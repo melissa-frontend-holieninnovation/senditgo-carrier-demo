@@ -1,3 +1,4 @@
+import {checkActive} from './active-check.mjs';
 import { readOnlyRunSheets } from '../src/tours/run-sheets.js';
 import { practice } from './practice.mjs';
 import assert from 'node:assert/strict';
@@ -832,6 +833,7 @@ try {
   await checkOMHandover(false);
   await checkOMHandover(true);
   await checkPlacementDraft();
+  await checkActive(browser,base,options);
   for (const metric of ['hoursWorked','distanceDriven']) await checkInsightLanguage(metric);
   await optionalActions();
   const priority = t => t.restartFresh || ['route-planning','run-sheets','insight','dispatcher-day'].includes(t.id);
