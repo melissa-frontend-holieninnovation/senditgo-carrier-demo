@@ -51,13 +51,16 @@ export function staleReview(world,draft,zh){
     'The order, driver or route changed. Refresh the preview and check the changes before assigning.';
 }
 
-export function reconcileDrafts(entries,world){
+export function reconcileDrafts(entries,world,sending=false){
   // Never use the position of a card, an acknowledgement or a timeout as
   // proof of success. Reconcile the saved order against the receiving run.
   return entries.map(entry=>{
     // An unsent draft has no submission receipt, even when another
     // dispatcher chose exactly the same destination.
     if(entry.status==='draft')return entry;
+    // Reload during calculation has no native receipt. Restore unchecked so
+    // even an identical assignment from another tab still needs review.
+    if(entry.status==='sending')return sending?entry:{...entry,status:'draft',checked:false};
     const {ids,to}=entry.draft;
     const run=world.runSheets[to.slice(5)];
     const arrived=ids.filter(id=>world.orders[id]?.runSheetId===run?.id&&
@@ -76,16 +79,17 @@ export async function submitDrafts(list,{validate,send,readWorld,write,warn,offl
     if(row.status!=='draft'||!row.checked)continue;
     const reason=validate(row.draft);
     if(reason){warn(reason);break}
-    row.status='check';
+    row.status='sending';
     if(!write(list))return;
     let response;
     try{response=await send(row.draft)}
-    catch{warn(offline);return}
+    catch{row.status='check';write(list);warn(offline);return}
     if(response.status==='failed'){
       row.status='draft';warn(response.sentence);write(list);return;
     }
-    if(response.status==='unknown'){warn(response.sentence);return}
-    if(reconcileDrafts([row],readWorld())[0].status!=='confirmed')return;
+    row.status='check';
+    if(response.status==='unknown'){write(list);warn(response.sentence);return}
+    if(reconcileDrafts([row],readWorld())[0].status!=='confirmed'){write(list);return}
     row.status='confirmed';row.checked=false;
     if(!write(list))return;
   }
@@ -109,7 +113,7 @@ function useRunDrafts(world,fleet,open,clear,reset,selection){
   const read=()=>{
     try{
       const list=JSON.parse(sessionStorage.getItem(key)||'[]');
-      return reconcileDrafts(list,world);
+      return reconcileDrafts(list,world,lock.current||list.some(row=>row.status==='sending')&&kt.getState().assigning);
     }catch{return []}
   };
   const write=list=>{
@@ -182,7 +186,7 @@ function useRunDrafts(world,fleet,open,clear,reset,selection){
   function track(d,status){
     if(!d.resumeKey)return true;
     const rows=read();
-    if(status==='check'&&!rows.some(row=>row.status==='draft'&&row.draft.ids.join(',')===d.resumeKey))return false;
+    if(status==='sending'&&!rows.some(row=>row.status==='draft'&&row.draft.ids.join(',')===d.resumeKey))return false;
     return write(trackResume(rows,d,status));
   }
   return {review,stage,warning,busy,track,clearWarning:()=>warn('')};
@@ -317,7 +321,7 @@ export function patchRun(source){
   once('Pje,{"data-testid":"om-map-col","data-scene-view":Ho.effective,"data-map-pitch":ft,style:Gr?{"--map-bottom-inset":"96px"}:void 0,children:[',
        'Pje,{"data-testid":"om-map-col","data-scene-view":Ho.effective,"data-map-pitch":ft,style:Gr?{"--map-bottom-inset":"96px"}:void 0,children:[we?u.jsx(R8e,{p:ge}):C==="direct"&&ge.queue.review,');
   once('p.current=!0,i(!0);try{const Y=await kt.getState().confirmLinkedChanges([c3(r,T.key)],q);',
-       'if(!reviewQueue.track(r,"check"))return;p.current=!0,i(!0);try{const Y=await kt.getState().confirmLinkedChanges([c3(r,T.key)],q);if(Y.status==="failed")reviewQueue.track(r,"draft");');
+       'if(!reviewQueue.track(r,"sending"))return;p.current=!0,i(!0);try{const Y=await kt.getState().confirmLinkedChanges([c3(r,T.key)],q);reviewQueue.track(r,Y.status==="failed"?"draft":"check");');
   once('next?o(next):y()},unavailable:k', 'next?o({...next,review:move?r.review:reviewStamp(e,next)}):y()},unavailable:k');
   once('className:"om-placement-footer",children:u.jsx("button",',
     'className:"om-placement-footer",children:[e.queue.warning&&u.jsx("span",{role:"alert",children:e.queue.warning}),e.active?.runSheet&&u.jsx("button",{type:"button",className:"om-placement-link","data-testid":"om-stage",disabled:!e.ready||e.busy||needsScanReview(t),onClick:()=>e.queue.stage(t,e.active,e.previews),children:say("Add to draft","加入草稿")}),u.jsx("button",');

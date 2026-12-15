@@ -69,3 +69,20 @@ test('neither order at the protected delivery can be removed or completed from t
    assert.equal(blocksDispatch(world,order,()=>null),id==='S0170029');
  }
 });
+
+test('A reload during calculation cannot claim another dispatcher’s later receipt',async()=>{
+ const {submitDrafts,trackResume}=await import('../tools/lib/active-run.mjs');
+ const draft={ids:['c'],to:'plan-48213',resumeKey:'c'};
+ const rows=[{draft,status:'draft',checked:true}];
+ const world={orders:{c:{runSheetId:48213}},runSheets:{48213:{id:48213,stops}}};
+ let persisted;
+ const resumed=trackResume(rows,draft,'sending');
+ await submitDrafts(rows,{validate:()=>null,send:async()=>({status:'unknown',sentence:'Check'}),
+   write:list=>{persisted??=structuredClone(list);return true},warn:()=>{}});
+ for(const pending of [persisted,resumed]){
+   const [restored]=reconcileDrafts(pending,world);
+   assert.equal(restored.status,'draft');
+   assert.equal(restored.checked,false);
+ }
+ assert.equal(rows[0].status,'check');
+});
