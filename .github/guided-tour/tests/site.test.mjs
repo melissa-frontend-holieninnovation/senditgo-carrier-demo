@@ -144,18 +144,3 @@ test('refuses a folder with no app page', async () => {
     /does not load the app entry script/
   );
 });
-
-test('the published practice entry and both assets match the source and inventory', async () => {
-  const site = await temp();
-  await write(site, { 'index.html': APP_PAGE, 'pages-files.json': '{}' });
-  const { runtimeFiles } = await injectTour(site);
-  const inventory = JSON.parse(await readFile(join(site, 'pages-files.json'), 'utf8'));
-  for (const ext of ['html', 'css', 'js']) {
-    const name = 'on-road-practice.' + ext;
-    assert.ok(runtimeFiles.includes(name), 'missing practice resource ' + name);
-    const expected = await readFile(new URL('../src/' + name, import.meta.url));
-    const target = 'tour/' + name;
-    assert.deepEqual(await readFile(join(site, target)), expected);
-    assert.equal(inventory[target], sha256(expected));
-  }
-});

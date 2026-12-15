@@ -472,13 +472,3 @@
 .sgt-language:hover { text-decoration: underline; }
 .sgt-language:focus-visible, .sgt-related:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .sgt-related { display: block; margin-top: 8px; padding-block: 5px; text-decoration: underline; }
-
-.sgt-card--end .sgt-guide-link {
-  display: inline-block;
-  color: var(--sgt-text);
-  font-size: 15px;
-  font-weight: 650;
-  text-underline-offset: 3px;
-  padding-block: 8px;
-}
-.sgt-card--end .sgt-guide-link:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
