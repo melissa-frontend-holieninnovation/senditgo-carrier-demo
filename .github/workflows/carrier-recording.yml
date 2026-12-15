@@ -148,11 +148,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-          ref: 958ed2d565d267185ada0aa26e33496d636ed063
+          ref: c7a8b87d62b660e6ef153a7401cb428aa6c576c0
       - name: Capture driver hours with the candidate's unmodified Practice 11
         run: |
           set -eu
-          test "$(git rev-parse HEAD)" = "958ed2d565d267185ada0aa26e33496d636ed063"
+          test "$(git rev-parse HEAD)" = "c7a8b87d62b660e6ef153a7401cb428aa6c576c0"
           directory=$(node prepare-deployment.mjs)
           node --test .github/guided-tour/tests/*.test.mjs
           node .github/guided-tour/tools/check-anchors.mjs "$directory"
