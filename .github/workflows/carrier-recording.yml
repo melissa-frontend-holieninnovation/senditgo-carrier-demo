@@ -229,11 +229,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-          ref: 0b0380fa85c11c0bbdd2d423545f550035e7e2dc
+          ref: 2258f525cd31aa2b5bc30e978c24de80ccccb3c6
       - name: Record active dispatch and presentation screens
         run: |
           set -eu
-          test "$(git rev-parse HEAD)" = "0b0380fa85c11c0bbdd2d423545f550035e7e2dc"
+          test "$(git rev-parse HEAD)" = "2258f525cd31aa2b5bc30e978c24de80ccccb3c6"
           directory=$(node prepare-deployment.mjs)
           node --test .github/guided-tour/tests/*.test.mjs
           node .github/guided-tour/tools/check-anchors.mjs "$directory"
