@@ -282,11 +282,17 @@ async function metric({page,go,repeat}) {
   const uid = await first.getAttribute('data-driver');
   assert.match(await first.getAttribute('aria-label'),distance?/ km/:/ hr/);
   await first.press('Enter');
-  await page.waitForFunction(() => !!new URLSearchParams(location.search).get('dq'));
+  // URL changes before the controlled search field and the daily rows render.
+  // Wait for all three to agree on the driver, not just a navigation event.
+  await page.waitForFunction(uid => {
+    const q = new URLSearchParams(location.search).get('dq');
+    const rows = document.querySelectorAll('[data-testid="insight-driver-table"] [data-testid^="insight-row-"]');
+    return !!q && document.querySelector('[data-testid="insight-driver-search"]')?.value === q &&
+      rows.length === 1 && rows[0].dataset.testid === 'insight-row-'+uid;
+  },uid);
   await visible(id(page, 'insight-row-' + uid));
   const picked = await id(page,'insight-driver-search').inputValue();
-  assert(picked);
-  await days.nth(1).waitFor({state:'detached'});
+  assert(picked && (await first.getAttribute('aria-label')).includes(picked));
   assert.equal(await days.count(),1);
   const download = async key => {
     const [file] = await Promise.all([page.waitForEvent('download'),id(page,'insight-export-'+key).click()]);
@@ -304,7 +310,10 @@ async function metric({page,go,repeat}) {
   assert(svg.includes(distance?'Distance driven by driver':'Hours worked by driver'));
   assert(svg.includes('data-driver="'+uid+'"') && !svg.includes('data-week='));
   await first.press('Enter');
-  await page.waitForFunction(() => !new URLSearchParams(location.search).get('dq'));
+  await page.waitForFunction(count => !new URLSearchParams(location.search).get('dq') &&
+    document.querySelector('[data-testid="insight-driver-search"]')?.value === '' &&
+    document.querySelectorAll('[data-testid="insight-driver-table"] [data-testid^="insight-row-"]').length === count,
+    await bars.count());
   assert.equal(await id(page,'insight-row-all').count(),0);
   await days.nth(1).waitFor({state:'attached'});
   assert.equal(await days.count(),await bars.count());
