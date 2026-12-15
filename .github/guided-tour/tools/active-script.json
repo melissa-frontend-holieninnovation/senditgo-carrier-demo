@@ -1,0 +1,101 @@
+{
+ "active": [
+  [
+   "os-edit-order",
+   "Liam is already on the road. To change a delivery still ahead of him, open Edit Order.",
+   "連恩已經出車了。要修改還沒送達的訂單，先點選編輯訂單。"
+  ],
+  [
+   "next",
+   "You can change the recipient or phone number here. Items already collected stay as they are. Choose Next.",
+   "這裡可以修改收件人和電話。已經取貨的品項不能更動。點選下一步。"
+  ],
+  [
+   "os-edit-cancel",
+   "For this example, choose Cancel to keep the original details.",
+   "這次先按取消，保留原本的配送資料。"
+  ],
+  [
+   "tab-order-management",
+   "What if two more orders come in? Open Order Management.",
+   "如果臨時又來了兩筆訂單呢？開啟訂單管理。"
+  ],
+  [
+   "rail-left-open",
+   "Open Orders and Run Sheets to see which orders still need a driver.",
+   "展開訂單和運送計劃，查看哪些訂單還沒指派。"
+  ],
+  [
+   "pending-section-toggle",
+   "For one order, use Assign beside it. For two, tick both orders and use Assign below the list.",
+   "只加派一筆，就按訂單旁邊的指派。要一次加派兩筆，就先勾選兩筆，再按下方的指派。"
+  ],
+  [
+   "om-bar-assign",
+   "Here we’ve selected the orders ending in sixty-one and sixty-two. Choose Assign to start a draft.",
+   "這裡勾選了尾號六一和六二的訂單。按指派，先建立草稿。"
+  ],
+  [
+   "om-receiving-run",
+   "Choose Liam’s current run. He can take more orders even though he has left the depot.",
+   "選擇連恩正在配送的路線。即使已經離開倉庫，他還是可以接新訂單。"
+  ],
+  [
+   "om-position-by-address",
+   "Choose a position after stop three. Check both order numbers in Changes. Nothing has been assigned yet.",
+   "選擇第三站之後的位置，再到變更清單核對兩筆訂單編號。現在還沒正式指派。"
+  ],
+  [
+   "cancel",
+   "Assign would update the run, not confirm collection. Cancel this draft to return to the guide.",
+   "確認指派會更新路線，但不代表司機已經取貨。這次先取消草稿，回到導覽。"
+  ],
+  [
+   "next",
+   "The draft has closed. Choose Next to see how to move orders between drivers.",
+   "草稿已經關閉。按下一步，看看怎麼把訂單改派給另一位司機。"
+  ],
+  [
+   "final",
+   "If another driver already has the order, use the Change Driver example.",
+   "如果訂單已經指派給別人，可以練習更換司機。"
+  ]
+ ],
+ "transfer": [
+  [
+   "pick",
+   "Sophie cannot finish her run. Select only the order ending in twenty-four. The order on hold stays put.",
+   "蘇菲沒辦法跑完這趟。先選尾號二四的訂單。暫停處理的訂單不會一起移動。"
+  ],
+  [
+   "receive",
+   "Choose Liam. He has already reached the first two stops, so stop three stays next.",
+   "選擇連恩。他已經到過前兩站，下一站仍然是第三站。"
+  ],
+  [
+   "handover",
+   "The warehouse scanned a second order. Keep it with Sophie to move only one, or arrange a handover to move both.",
+   "另一筆訂單已經在倉庫掃描過。保留給蘇菲，就只會改派一筆。要兩筆一起改派，就選擇安排交接。"
+  ],
+  [
+   "depot",
+   "The original scan stays on record. In this example, the goods are at the depot. Plan pickup after stop three.",
+   "系統會保留原本的掃描紀錄。這次貨物還在倉庫，所以安排在第三站之後回倉取貨。"
+  ],
+  [
+   "replan",
+   "The recommendation is to keep the stop order. Choose Replan remaining stops to compare the alternative.",
+   "系統建議保留原有站點順序。點選重新安排後續站點，比較另一種排法。"
+  ],
+  [
+   "send",
+   "Stop three and the pickup stay in place. Check both order numbers, then assign the two orders.",
+   "第三站和取貨點都不變。核對兩筆訂單編號後，再確認指派。"
+  ],
+  [
+   "end",
+   "Both orders are assigned. Liam still needs to confirm pickup. That is a separate step.",
+   "兩筆訂單都已經改派。連恩實際取貨後，還要另外確認取貨。"
+  ]
+ ]
+}
