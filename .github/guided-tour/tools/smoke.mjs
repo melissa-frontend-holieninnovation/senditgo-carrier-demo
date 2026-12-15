@@ -571,7 +571,7 @@ async function checkPlacementDraft() {
     assert.equal(await guide.locator('.sgt-live').textContent(), '', 'previous guidance silent while choosing a route');
     assert.equal(await guide.locator('.sgt-ring[data-placed]').count(), 0);
     const history = await page.getByTestId('recent-actions').allTextContents();
-    const driver = dock.locator('select');
+    const driver = dock.locator('.om-placement-fields select');
     if (await driver.count() && await driver.locator('option').count() > 1) {
       await driver.selectOption({ index: 1 });
       await dock.getByTestId('target-shift').waitFor();
@@ -823,16 +823,16 @@ try {
   await checkDispatchExample(true);
   await checkOMHandover(false);
   await checkOMHandover(true);
+  await checkPlacementDraft();
+  await checkInsightLanguage();
+  await optionalActions();
   const priority = t => t.restartFresh || ['route-planning','run-sheets','insight','dispatcher-day'].includes(t.id);
   for (const tour of tours.filter(priority)) { await walk(tour); await walk(tour, true); }
   await checkDelayDelivery();
   const failures = await practice(browser, base, options, false);
   await checkMapUnavailable();
-  await checkPlacementDraft();
   for (const tour of tours.filter(t=>!priority(t))) await walk(tour);
   for (const tour of tours.filter(t=>!priority(t))) await walk(tour, true);
-  await optionalActions();
-  await checkInsightLanguage();
   await checkRosterEditorOpenedEarly();
   await checkReviewBranches();
   await checkMapGuide();

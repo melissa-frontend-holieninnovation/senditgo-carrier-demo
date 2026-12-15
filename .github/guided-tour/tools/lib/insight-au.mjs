@@ -24,7 +24,7 @@ export function patchInsight(source) {
   change('children:nl(l,c)', 'children:i==="hoursWorked"&&c.state==="value"?(zh?"依司機":"By driver"):nl(l,c)');
   change('children:al(l,c)', 'children:i==="hoursWorked"&&c.state==="value"?(zh?"每日明細與每週比較":"Daily hours and weekly comparison"):al(l,c)');
   change('function Ns({card:e,value:t,week:n,children:a}){','function Ns({card:e,value:t,week:n,children:a}){const zh=A.useContext(Do);');
-  change('content:o.jsx(Xd,{card:e,value:t,week:n})','content:e.id==="hoursWorked"&&t.state==="value"?o.jsx("span",{children:zh?"依司機查看每日工作時數，並比較本週的實際時數與預定時數。":"View daily hours for each driver and compare their week with the plan."}):o.jsx(Xd,{card:e,value:t,week:n})');
+  change('content:o.jsx(Xd,{card:e,value:t,week:n})','content:e.id==="hoursWorked"&&t.state==="value"?o.jsx("span",{className:"ch-def",children:zh?"查看各司機每天的工作時數，並比較本週的實際時數與預定時數。":"Check daily hours by driver and compare actual hours with planned hours for the week."}):o.jsx(Xd,{card:e,value:t,week:n})');
   change('const s=ks(e,t,n,a);', 'const zh=A.useContext(Do),s=ks(e,t,n,a);');
   change('children:s.meaning}),o.jsxs("p"', 'children:e==="hoursWorked"&&t?.state==="value"?(zh?"每根長條代表一位司機本週的工作時數，橫線標示預定時數。":"Each bar shows one driver’s hours this week. The line marks their planned hours."):s.meaning}),e==="routeTravelDwell"&&o.jsx("p",{children:zh?"行駛時間加上停留時間不一定等於總時間。GPS 訊號中斷或裝置離線時，部分時間可能無法歸類。":"Travel and dwell time may not add up to total time. GPS gaps or time offline can leave part of a trip unclassified."}),o.jsxs("p"');
   change('Total Time: travel plus dwell, from one stop to the next.', 'Total Time: elapsed time from one stop to the next. GPS gaps or time offline can leave some time unclassified.',2);
