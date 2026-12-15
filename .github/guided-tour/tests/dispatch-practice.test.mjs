@@ -11,6 +11,7 @@ test('Show the five-order risk before selecting Sophie, isolate one order and ne
   assert.deepEqual(actions(g.id),['ed-from-check-drv-04', ...[26,27,28,30].map(n=>'ed-order-check-S01700'+n),'ed-to-check-drv-05','ed-map-drv-05',g.steps[10].prompts[0].target,'ed-review']);
   assert.match(g.steps[10].prompts[0].target,/target-shift-select/);
   assert.ok(g.steps[10].waitForChoice);
+  assert.equal(g.steps[10].prompts[0].side,"left");
   assert.match(g.steps[10].skipWhen,/ed-review.*:not\(:disabled\)/);
   assert.equal(g.steps.at(-1).prompts[0].target,'ed-line-drv-05');
 });

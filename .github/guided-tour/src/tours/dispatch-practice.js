@@ -5,6 +5,7 @@ const roster = {route:'/roster', page:'Roster', pageZh:'班表'};
 const ed = {route:'/run-management/express-dispatch', page:'Express Dispatch', pageZh:'訂單轉派'};
 function cue(page, action, target, label, labelZh, text, textZh, extra = {}) {
   return {...page, advanceOn:action, ...extra, prompts:[{
+    ...(extra.waitForChoice ? {side:'left'} : {}),
     kind:action === 'click' ? 'hotspot' : 'callout', target, label, labelZh, text, textZh
   }]};
 }

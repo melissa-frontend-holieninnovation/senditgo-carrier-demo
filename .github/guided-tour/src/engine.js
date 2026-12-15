@@ -347,6 +347,7 @@ export function createTourRunner({
     for (const item of state.prompts) {
       item.ring.remove();
       item.tip.remove();
+      item.choiceHole?.remove();
       item.hole.remove();
     }
     state.root.removeAttribute('data-reminded');
@@ -865,7 +866,24 @@ export function createTourRunner({
         height: item.tip.offsetHeight,
       };
       // What the prompt must keep clear of: the other controls of this step and the prompts placed before it.
+      // A shift menu opens in a portal above or below the field. Keep it clear
+      // and reveal only the available afternoon option through the dim layer.
+      let menu;
+      if (step.waitForChoice && position === 0) {
+        const option = [...doc.querySelectorAll('.ant-select-dropdown .ant-select-item-option:not(.ant-select-item-option-disabled)')]
+          .find(el => el.getClientRects().length && el.textContent.includes('NSW PM'));
+        if (option && hit.element.querySelector('[aria-expanded="true"]')) {
+          menu = option.closest('.ant-select-dropdown').getBoundingClientRect();
+          const rect = option.getBoundingClientRect();
+          if (!item.choiceHole) {
+            item.choiceHole = item.hole.cloneNode(false);
+            state.mask.appendChild(item.choiceHole);
+          }
+          for (const attr of ['x','y','width','height']) item.choiceHole.setAttribute(attr, String(rect[attr]));
+        } else if (item.choiceHole) item.choiceHole.setAttribute('width','0');
+      }
       const avoid = [
+        ...(menu ? [padded(menu, 6)] : []),
         ...found
           .filter((other, index) => other && other.rect && index !== position)
           .map((other) => padded(other.rect, 8)),
