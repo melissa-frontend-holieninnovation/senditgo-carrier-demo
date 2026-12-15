@@ -148,11 +148,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-          ref: 4ba8635386ce8e16888533d229a99e6bc5ffcad7
+          ref: 958ed2d565d267185ada0aa26e33496d636ed063
       - name: Capture driver hours with the candidate's unmodified Practice 11
         run: |
           set -eu
-          test "$(git rev-parse HEAD)" = "4ba8635386ce8e16888533d229a99e6bc5ffcad7"
+          test "$(git rev-parse HEAD)" = "958ed2d565d267185ada0aa26e33496d636ed063"
           directory=$(node prepare-deployment.mjs)
           node --test .github/guided-tour/tests/*.test.mjs
           node .github/guided-tour/tools/check-anchors.mjs "$directory"
@@ -192,18 +192,20 @@ jobs:
             assert.equal(await page.locator('[data-senditgo-tour-root]').count(),0);
             assert.deepEqual(writes,[]);
             console.log("Practice 11",repeat?'repeat':'first','PASS',result);
-            if(!repeat) {
+            {
+             const id=repeat?'distanceDriven':'hoursWorked';
              await page.getByTestId('insight-weekly-search').fill('');
              await page.getByTestId('insight-weekly-view-chart').click();
-             const card=page.getByTestId('insight-card-hoursWorked');
+             const card=page.getByTestId('insight-card-'+id);
              await card.hover();
-             await page.getByTestId('insight-help-hoursWorked').locator('.ch-def').waitFor();
-             await page.screenshot({path:'images/hours-help.png'});
+             await page.getByTestId('insight-help-'+id).locator('.ch-def').waitFor();
+             await page.screenshot({path:'images/'+id+'-help.png'});
              await page.mouse.move(0,0);
-             const bars=page.getByTestId('driver-hours-chart');
+             await page.getByTestId('insight-help-'+id).waitFor({state:'hidden'});
+             const bars=page.getByTestId(repeat?'driver-distance-chart':'driver-hours-chart');
              await bars.scrollIntoViewIfNeeded();
              assert.ok((await bars.locator('g[data-driver]').count())>1);
-             await page.screenshot({path:'images/hours.png'});
+             await page.screenshot({path:'images/'+id+'.png'});
             }
             await context.close();
            }
@@ -212,7 +214,7 @@ jobs:
           node .github/guided-tour/tools/capture.mjs
       - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
         with:
-          name: driver-hours
+          name: driver-comparison
           path: images
           if-no-files-found: error
           retention-days: 7
