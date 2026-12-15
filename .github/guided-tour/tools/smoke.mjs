@@ -1,3 +1,6 @@
+import {checkCoverage} from './coverage-check.mjs';
+import {checkOnRoad} from './on-road-check.mjs';
+import {checkEdits} from './edit-check.mjs';
 import {checkActive} from './active-check.mjs';
 import { readOnlyRunSheets } from '../src/tours/run-sheets.js';
 import { practice } from './practice.mjs';
@@ -325,6 +328,11 @@ async function walk(tour, zh = false) {
     }
     await root.locator('.sgt-card--end').waitFor();
     assert.equal(await root.getByRole('heading').innerText(), zh ? tour.end.titleZh : tour.end.title);
+    if(tour.id==='on-road'){
+      const practice=new URL(await root.locator('.sgt-card--end a').getAttribute('href'));
+      assert(practice.pathname.endsWith('/tour/on-road-practice.html'));
+      assert.equal(practice.searchParams.get('lang'),language);
+    }
     assert.deepEqual(await operationalData(page), before, tour.id + ' changed operational data');
     assert.deepEqual(writes, [], tour.id + ' sent a write request');
     if (tour.id === 'order-management') assert(factsSeen, 'OM must demonstrate inspection without selecting an order for dispatch');
@@ -803,6 +811,14 @@ async function checkDispatchExample(zh) {
     await matches('Neither draft changed','兩份草稿都沒有變更');
     await click('review','commit');
     assert.equal(await page.locator('.results .ok').count(),2);
+    await click('again','second','review','checkb','commit','transfer','batch');
+    await matches('Review remaining draft','核對剩下的草稿');
+    await page.reload();
+    await click('resume');
+    assert.equal(await button('checka').count(),0);
+    assert.equal(await button('checkb').count(),1);
+    await click('commit');
+    assert.equal(await page.locator('.results .ok').count(),2);
     await click('transfer','pick','receive','keep','send');
     await matches('S0170025 stays with Sophie','S0170025 仍由 Sophie 配送');
     await click('again','pick','receive','handover','depot');
@@ -821,6 +837,15 @@ async function checkDispatchExample(zh) {
     await matches('Removed from this draft only','只從這份草稿移除');
     await click('again','unknown','status');
     await matches('No retry needed','不必重送');
+    for (const actions of [['conflict','syncOrder','remain'],['route','recalculate','redo'],['unavailable','replace','redo'],['offline','reconnect','readback','remain']]) {
+      await click('again',...actions,'final');
+      assert.equal(await button('final').count(),0);
+    }
+    await click('batch','again','second','review','dropa','cancelDrop','dropb','confirmDrop');
+    await page.reload();
+    assert.equal(await button('checkb').count(),0);
+    await click('commit');
+    assert.equal(await page.locator('.results .ok').count(),1);
     assert.deepEqual(requests,[]);
     assert.deepEqual(await operationalData(page),{});
     console.log('OM practice: position, automatic parallel checks, remaining-stop choices, overlap, both scan choices, stock, address and receipts passed',zh?'zh-TW':'en');
@@ -828,6 +853,13 @@ async function checkDispatchExample(zh) {
 }
 
 try {
+  const additional = await Promise.allSettled([
+    (async()=>{await checkOnRoad(browser,base,options)})(),
+    (async()=>{await checkEdits(browser,base,options)})(),
+    checkCoverage(browser,base,options),
+  ]);
+  const errors=additional.filter(r=>r.status==='rejected').map(r=>r.reason);
+  if(errors.length)throw new AggregateError(errors,'Carrier practice checks failed');
   await checkDispatchExample(false);
   await checkDispatchExample(true);
   await checkOMHandover(false);

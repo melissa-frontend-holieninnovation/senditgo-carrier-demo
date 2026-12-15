@@ -1,0 +1,100 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {patchRosterConfirm, rosterWeek} from '../tools/lib/roster-confirm.mjs';
+
+function fixture() {
+  const state = new Map();
+  const storage = {getItem:key=>state.get(key) ?? null, setItem:(key,v)=>state.set(key,v), removeItem:key=>state.delete(key)};
+  const key='101@2026-11-09', seed={[key]:['drv-01']}, plan={[key]:['drv-02']};
+  const make=(config={})=>rosterWeek({scope:'dispatcher:1:2026-11-09:all',seed,canEdit:true,
+    capacity:()=>1,eligible:(id)=>['drv-01','drv-02'].includes(id),storage,...config});
+  return {state,storage,key,seed,plan,make};
+}
+test('By shift saves only confirmed date and driver IDs in this practice tab',()=>{
+  const {make,seed,plan}=fixture();
+  assert.deepEqual(make().read(),seed);
+  assert(make().confirm(plan));
+  assert.deepEqual(make().read(),plan);
+  for(const scope of ['planner:1:2026-11-09:all','dispatcher:2:2026-11-09:all','dispatcher:1:2026-11-16:all','dispatcher:1:2026-11-09:west'])
+    assert.deepEqual(make({scope}).read(),seed);
+  assert.deepEqual(seed,{'101@2026-11-09':['drv-01']});
+  assert.deepEqual(make({canEdit:false}).read(),seed);
+  assert.equal(make({canEdit:false}).confirm(plan),false);
+  const updated={'101@2026-11-09':[]};
+  assert.deepEqual(make({seed:updated}).read(),updated);
+  assert.deepEqual(make({eligible:()=>false}).read(),seed);
+});
+test('Incomplete, ineligible, duplicate, over-capacity or unreadable saves cannot claim success',()=>{
+  const {make,key,seed,plan,state}=fixture();
+  for(const bad of [null,{}, {...plan,other:[]},{[key]:['drv-03']},{[key]:['drv-02','drv-02']},{[key]:['drv-01','drv-02']}])
+    assert.equal(make().confirm(bad),false);
+  assert.equal(state.size,0);
+  assert.equal(make({storage:{setItem(){throw Error('quota')}}}).confirm(plan),false);
+  assert.equal(make({storage:{setItem(){},getItem(){return null}}}).confirm(plan),false);
+  assert(make().confirm(plan));
+  const k=[...state.keys()][0];state.set(k,'broken');
+  assert.deepEqual(make().read(),seed);
+});
+test('Unknown native sources must be reviewed',()=>assert.throws(()=>patchRosterConfirm('not the demo'),/roster/i));
+
+// Optional offline upstream fixture. Evaluate only the pinned roster controller
+// and eligibility functions, with React rendering replaced by an action probe.
+const bundle=process.env.CARRIER_BUNDLE;
+test('Native By shift Confirm survives a remount without touching By driver or creating a run',{skip:!bundle},()=>{
+  const native=readFileSync(bundle,'utf8');
+  assert.equal(createHash('sha256').update(native).digest('hex'),'df1dbc5241f244d2eec06f1ee09e23770789eef3305fc734f58079110eceacef');
+  const patched=patchRosterConfirm(native);
+  assert.equal(patchRosterConfirm(patched),patched);
+  assert.throws(()=>patchRosterConfirm(native.replace('U({base:G})','U({base:q})')),/roster/i);
+  const {storage,state:saved}=fixture(),week='2026-11-09';
+  const world={regions:[{id:'west',fleetId:1,shiftIds:[101],operatingDays:[1]}],
+    shifts:[{id:101,name:'West AM',fleetId:1,weekdays:[1],pool:{1:['drv-01']},status:'enabled',startTime:'07:00',endTime:'13:00',driverCap:1}],
+    drivers:['drv-01','drv-02'].map(uid=>({uid,name:uid,fleetId:1,active:true})),leaves:[],runSheets:{48213:{id:48213}}};
+  const frozen=structuredClone(world);
+  const actor={role:'dispatcher',fleetId:1,world};
+  const kt=Object.assign(fn=>fn(actor),{getState:()=>actor});
+  const r_=Object.assign(()=>({weekStart:week,showWeekends:true}),{getState:()=>r_()});
+  const key='101@'+week;
+  function mount(source){
+    const section=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i+1);assert(i>=0&&j>i);return source.slice(i,j)};
+    const controller=section('function RAe(){','return u.jsxs(oj,{"data-testid":"page-roster-shift"');
+    const logic=(source===native?'':section('function rosterWeek(','function RAe(){'))+'const '+section('bPe=(e,t)=>','const TY=(e,t,n)=>');
+    const state=[];let pointer=0;
+    const m={useMemo:fn=>fn(),useRef:()=>({current:null}),useLayoutEffect:fn=>fn(),useState(initial){
+      const i=pointer++;if(!(i in state))state[i]=initial;
+      return [state[i],v=>{state[i]=typeof v==='function'?v(state[i]):v}];
+    }};
+    const env={kt,r_,m,sessionStorage:storage,window:{setTimeout:fn=>fn()},cs:()=>{},Vs:()=>({done(){},danger:assert.fail}),
+      Em:()=>[new URLSearchParams()],Dg:()=>({assignShifts:true}),r1:()=>[{date:week,day:1}],On:week,x2:x=>x,Sw:x=>x};
+    const render=Function(...Object.keys(env),logic+controller+'return {draft:G,open:Ne,pick:ne,replace:fe,confirm:ot,status:Ce}}return RAe')(...Object.values(env));
+    return ()=>{pointer=0;return render()};
+  }
+  for (const source of [native,patched]) {
+    const render=mount(source);
+    render().open(key,'drv-01');render().pick('drv-02');render().replace();
+    assert.deepEqual(render().draft[key],['drv-02']);
+    assert.deepEqual(mount(source)().draft[key],['drv-01'],'draft leaked before confirmation');
+    render().confirm();assert.equal(render().status.kind,'confirmed');
+    const restored=mount(source)().draft[key];
+    assert.deepEqual(restored,[source===native?'drv-01':'drv-02']);
+    assert.deepEqual(world,frozen);
+    console.log(source===native?'Native confirmed change lost on reload':'Patched confirmed change restored',key,restored);
+  }
+
+  // A switch after opening Review must not overwrite the saved result.
+  const pending=mount(patched);
+  pending().open(key,'drv-02');pending().pick('drv-01');pending().replace();
+  const confirm=pending().confirm;
+  actor.role='viewer';
+  assert.throws(confirm,/not confirmed/i);
+  actor.role='dispatcher';
+  assert.deepEqual(mount(patched)().draft[key],['drv-02']);
+  // Exercise the injected reset branch, retaining unrelated sample data.
+  const reset=patched.split('setScenario(n){')[1].split('tr.reset(n),')[0];
+  const tab=Object.fromEntries(saved);tab.other='untouched';
+  Object.defineProperty(tab,'removeItem',{value:k=>delete tab[k]});
+  Function('sessionStorage',reset)(tab);
+  assert.deepEqual(tab,{other:'untouched'});
+});

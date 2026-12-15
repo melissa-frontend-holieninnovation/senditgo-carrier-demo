@@ -13,26 +13,34 @@ export const onRoad={
   step(order,'os-edit-order','Edit Order','編輯訂單',
     'Liam is on the road with run 48213. Open **Edit Order** for S0170022, a delivery still ahead.',
     'Liam 已出車，正在執行運送計劃 48213。點選 **Edit Order**（編輯訂單），查看尚未送達的 S0170022。',true),
-  step(order,'order-edit-delivery-fields','Delivery details','配送資料',
-    'Try changing the recipient or phone number. A new address needs a mapped stop, and items already collected stay unchanged.',
-    '試著修改收件人或電話。新地址必須能在地圖上定位，已取貨的品項不能變更。'),
+  step(order,'order-edit-name','Recipient name','收件人姓名',
+    'Press Tab from **Next** to try a different recipient name. This walkthrough discards the edit.',
+    '從「**下一步**」按 Tab 鍵可試著修改收件人姓名。這次導覽會捨棄修改。'),
   step(order,'os-edit-cancel','Cancel','取消',
     'Select **Cancel** to leave the original details in place for this exercise.',
     '點選 **Cancel**（取消），保留原本的配送資料。',true),
   step(order,'tab-order-management','Order Management','訂單管理',
-    'Two more orders are waiting for a driver. Open **Order Management** to add them to an active run.',
-    '還有兩筆訂單尚未指派。開啟 **Order Management**（訂單管理），看看如何將訂單加入配送中的路線。',true),
+    'Open **Order Management** to find two orders that could join Liam’s run.',
+    '開啟 **Order Management**（訂單管理），查看可加入 Liam 路線的兩筆訂單。',true),
   step(om,'rail-left-open','Orders & Run Sheets','訂單與運送計劃',
     'Open **Orders & Run Sheets** to find the waiting orders.',
     '開啟 **Orders & Run Sheets**（訂單與運送計劃），查看待指派的訂單。',true,{skipWhen:'om-left-rail'}),
   step(om,'pending-section-toggle','Unallocated Orders','未分配訂單',
-    'Try **Assign** beside one order, or tick two and use **Assign** below. Choose Liam 48213 and a position after stop 3, then cancel to return.',
-    '可在一筆訂單旁點 **Assign**，或勾選兩筆後按下方的 **Assign**。選擇 Liam 48213 和第 3 站後的位置，再按 Cancel 返回。'),
-  step(om,'pending-section-toggle','Check the assignment','核對指派結果',
-    'An assignment is not proof of pickup. For orders already on another run, try **Change Driver** in the handover example.',
-    '指派成功不代表已取貨。如果訂單已在其他路線上，請用交接範例練習 **Change Driver**（更換司機）。',false,{practiceTask:'transfer'})
+    'Liam is heading to stop 3 on run 48213, so new deliveries go after that stop. **Next** continues without assigning.',
+    'Liam 正前往運送計劃 48213 的第 3 站，新增的配送站點會排在這一站之後。按「**下一步**」繼續導覽，不會送出指派。'),
+  step(om,'pending-section-toggle','Adding or transferring?','新增還是改派？',
+    'Use **Assign** for an unallocated order and **Change Driver** for an order on another run. The handover example shows what happens to the original scan.',
+    '未分配訂單使用 **Assign**（指派），其他趟次的訂單則使用 **Change Driver**（更換司機）。交接練習會說明原本的掃描紀錄如何保留。',false,{practiceTask:'transfer'})
  ],
- end:{title:'Check the updated run',titleZh:'核對更新後的運送計劃',
-   text:'After assigning, check the same order and stop in List and Map. Check separately whether the driver received the update and collected the goods.',
-   textZh:'指派後，在清單和地圖核對同一筆訂單的站點。再分別確認司機是否收到更新，以及是否已經取貨。'}
+ end:{title:'How to verify a change',titleZh:'如何核對變更',
+   text:'After assignment, the order and stop must match in List and Map. Driver acknowledgement and collection each need separate confirmation.',
+   textZh:'指派後，清單和地圖上的訂單與站點應一致。司機是否收到更新、是否已取貨，都要分別確認。'}
 };
+
+// Retain the section anchor if the list is collapsed or no orders remain.
+onRoad.steps[5].prompts.push({
+ target:{testid:'pending-order-add-',match:'prefix'}, kind:'callout', side:'right',
+ label:'Assign',labelZh:'Assign（指派）',
+ text:'**Assign** opens a draft for this order. **Cancel** returns here without saving.',
+ textZh:'**Assign**（指派）會開啟草稿，這筆訂單尚未指派。按 **Cancel**（取消）即可返回，不會儲存。'
+});

@@ -744,10 +744,15 @@ export function createTourRunner({
     state.ended = true;
     const TEXT = T();
     const end = { title: say(state.tour.end, 'title'), text: say(state.tour.end, 'text') };
+    const practiceURL = new URL('on-road-practice.html', import.meta.url);
+    practiceURL.searchParams.set('lang',state.locale);
+    const tryAssignment = state.tour.id === 'on-road'
+      ? '<p><a class="sgt-guide-link" href="'+escapeHtml(practiceURL.href)+'" target="_blank" rel="noopener">'+
+        (state.locale==='zh-TW'?'回到第 2 站前，練習儲存與指派 ↗':'Practise Save and Assign before stop 2 ↗')+'</a></p>' : '';
     showCard(
       'end',
       `<h2 class="sgt-card__heading" id="sgt-end-title">${richText(end.title)}</h2>` +
-        `<p class="sgt-card__text">${richText(end.text)}</p>` +
+        `<p class="sgt-card__text">${richText(end.text)}</p>` + tryAssignment +
         '<div class="sgt-card__actions">' +
         `<button type="button" class="sgt-btn sgt-btn--ghost" data-sgt="restart">${TEXT.startAgain}</button>` +
         `<button type="button" class="sgt-btn sgt-btn--solid" data-sgt="close">${TEXT.close}</button></div>`,
@@ -1153,3 +1158,4 @@ export function createTourRunner({
         : null,
   };
 }
+

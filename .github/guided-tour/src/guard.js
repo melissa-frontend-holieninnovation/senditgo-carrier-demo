@@ -12,8 +12,11 @@ const practice = {
 };
 const preference = '[data-testid="theme-toggle"],[data-testid="account-button"],[data-testid="account-profile"],[data-testid="pref-language"]';
 const shift = '[data-testid="rp-rules-edit"],[data-testid="rp-rules-form"] label,[data-testid="rp-rules-form"] input[type="checkbox"],[data-testid="rp-shift-cancel"]';
+function practiceSelector(id, number) {
+  return id === 'route-planning' && [8,9].includes(number) ? shift : practice[id + ':' + number];
+}
 export function optionalControl(id, number, target) {
-  const selector = id === 'route-planning' && [8,9].includes(number) ? shift : practice[id + ':' + number];
+  const selector = practiceSelector(id, number);
   return target.closest?.(preference) || (selector && target.closest?.(selector));
 }
 
@@ -41,16 +44,29 @@ export function installGuard(win, doc, getState, control, remind) {
     const optional = optionalControl(s.tour.id, s.index + 1, el);
     if (key && event.key === 'Tab') {
       // Keep the built-in keyboard pair for the stale-selection exercise.
-      if (optional || s.root.querySelector('.sgt-practice') ||
+      if (el.closest(preference) || s.root.querySelector('.sgt-practice') ||
           s.tour.steps[s.index]?.practice === 'stale-selection') return;
       const buttons = [...s.root.querySelectorAll('button:not(:disabled),a[href]')].filter(node =>
         node.getClientRects().length && win.getComputedStyle(node).visibility === 'visible');
       const real = main && (main.matches('button,input,a,[tabindex]') ? main : main.querySelector('button,input,a,[tabindex]'));
       if (real) buttons.unshift(real);
+      // Include only this step's authorised practice controls. A checkbox can
+      // be nested in the labelled target. Re-read enabled state after each edit.
+      const selector = !s.card && !s.ended && practiceSelector(s.tour.id, s.index + 1);
+      if (selector) {
+        const scope = ':is(' + selector + ')';
+        for (const node of doc.querySelectorAll(scope + ', ' + scope + ' :is(button,input,select,textarea,a[href],[tabindex])')) {
+          if (node.tabIndex < 0 || node.closest(':disabled,[aria-disabled="true"],[inert],[hidden],[aria-hidden="true"]') ||
+              !node.getClientRects().length || win.getComputedStyle(node).visibility !== 'visible' || buttons.includes(node)) continue;
+          buttons.push(node);
+        }
+      }
       if (!buttons.length) return;
       const i = buttons.indexOf(doc.activeElement);
       event.preventDefault();
-      buttons[(i + buttons.length + (event.shiftKey ? -1 : 1)) % buttons.length].focus({preventScroll:true});
+      const next = i < 0 ? (event.shiftKey ? buttons.length - 1 : 0)
+        : (i + buttons.length + (event.shiftKey ? -1 : 1)) % buttons.length;
+      buttons[next].focus({preventScroll:s.root.contains(buttons[next])});
       return;
     }
     // The shift menu is a portal, not a child of the highlighted combobox.
@@ -69,3 +85,4 @@ export function installGuard(win, doc, getState, control, remind) {
   for (const name of events) win.addEventListener(name, guard, {capture:true, passive:false});
   return () => { for (const name of events) win.removeEventListener(name, guard, true); };
 }
+
