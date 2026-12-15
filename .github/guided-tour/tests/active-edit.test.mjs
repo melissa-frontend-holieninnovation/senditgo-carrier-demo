@@ -56,3 +56,14 @@ test('Address change preserves plan, history and protected approach before the e
 test('Active edit adapter rejects unknown bundles rather than disabling checks',()=>{
   assert.throws(()=>patchActiveEdit('not the demo'),/active edit/i);
 });
+test('active edits forward acknowledgements to the native demo owner without manufacturing a pickup',()=>{
+ const src='get kernel(){return{world:()=>this.worldState,mutate:t=>this.mutate(t),cfg:this.cfg}}';
+ const patched=attachActiveAck(src);
+ const owner=Function('return ({'+patched+'})')();
+ const sent=[];
+ owner.scheduleAppAck=ids=>sent.push(ids);
+ owner.kernel.scheduleAppAck([48213]);
+ assert.deepEqual(sent,[[48213]]);
+ assert.throws(()=>attachActiveAck(src+src),/source drift/);
+});
+import {attachActiveAck} from '../tools/lib/active-edit.mjs';

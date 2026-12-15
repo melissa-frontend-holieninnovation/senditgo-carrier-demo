@@ -48,6 +48,12 @@ export function refreshActiveRoute(run,edited,route,minutes,time,dwell){
   if(run.transitMinutes<0)run.transitMinutes+=1440;
 }
 
+// The order editor receives a narrower facade, not the owning demo store.
+export function attachActiveAck(source) {
+  const getter='get kernel(){return{world:()=>this.worldState,mutate:t=>this.mutate(t),';
+  if(source.split(getter).length!==2)throw Error('Carrier active edit: kernel source drift');
+  return source.replace(getter,()=>getter+'scheduleAppAck:ids=>this.scheduleAppAck(ids),');
+}
 export function patchActiveEdit(source){
   const requireOnce=part=>{
     if(source.split(part).length!==2)throw Error('Carrier active edit: source drift at '+part.slice(0,48));
@@ -61,9 +67,10 @@ export function patchActiveEdit(source){
     'i=o("drv_sched_item_edt")&&e.fleetId===r&&!l','rX=e=>[1,2,3].includes(e.statusId)&&!e.pod&&!e.rescheduled&&!e.isGhost',
     'scheduleAppAck(t){this.cfg.appAckMode','function GIe(e,t,n,r,o)']) requireOnce(marker);
   if(source.includes('function activeOrderEdit(')){
-    for(const marker of [String(activeOrderEdit),String(refreshActiveRoute),decision,enabled,'refreshActiveRoute(B,K,H,Fn,$a,n1)','e.scheduleAppAck([l.runSheetId])'])requireOnce(marker);
+    for(const marker of ['scheduleAppAck:ids=>this.scheduleAppAck(ids),',String(activeOrderEdit),String(refreshActiveRoute),decision,enabled,'refreshActiveRoute(B,K,H,Fn,$a,n1)','e.scheduleAppAck([l.runSheetId])'])requireOnce(marker);
     return source;
   }
+  source=attachActiveAck(source);
   replace(entry,[activeOrderEdit,refreshActiveRoute].map(String).join(';')+';'+entry+
     'if(t.statusId===8||e.runSheets[t.runSheetId??-1]?.planStartTime)'+decision);
   replace('c={shown:a.visible&&!l,reason:a.reason',enabled+',reason:a.reason');
