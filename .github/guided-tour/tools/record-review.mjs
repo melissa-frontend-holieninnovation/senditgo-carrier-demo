@@ -300,6 +300,7 @@ async function assignment({page, go, sample, repeat}) {
   await visible(id(page,'recent-actions').getByText(/1 Order added to Sophie Taylor/i).first());
   assert.equal(await size(), initial - 1);
   assert.equal(await assign.count(), 0);
+  await observe(page,'receipt');
   await page.reload({waitUntil:'domcontentloaded'});
   await openQueue(page);
   await listSheet(page);
