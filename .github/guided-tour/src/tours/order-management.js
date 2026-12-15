@@ -99,8 +99,8 @@ export const orderManagement = {
           labelZh: 'Assign（指派）',
           kind: 'callout',
           side: 'right',
-          text: "**Assign** opens a draft in **Changes**. Only available stop positions can be selected.",
-          textZh: "**Assign**（指派）會在 **Changes**（變更）顯示草稿。只能選擇允許插入的站點位置。",
+          text: "**Assign** opens a draft in **Changes**. The order is not assigned until you confirm.",
+          textZh: "點選 **Assign**（指派）後，草稿會顯示在 **Changes**（變更）中。確認前，訂單尚未指派。",
         },
         {
           target: 'runsheet-section-toggle',

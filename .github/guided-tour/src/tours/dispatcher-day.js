@@ -187,8 +187,8 @@ export const dispatcherDay = {
           labelZh: '指派',
           kind: 'callout',
           side: 'right',
-          text: "**Assign** opens a draft in **Changes**. The order stays unallocated until you confirm the assignment.",
-          textZh: "點選 **Assign**（指派）會在 **Changes**（變更）顯示草稿。確認指派前，這筆訂單仍未分配。",
+          text: "**Assign** opens a draft in **Changes**. The order is not assigned until you confirm.",
+          textZh: "點選 **Assign**（指派）後，草稿會顯示在 **Changes**（變更）中。確認前，訂單尚未指派。",
         },
         {
           target: 'rail-right-open',
