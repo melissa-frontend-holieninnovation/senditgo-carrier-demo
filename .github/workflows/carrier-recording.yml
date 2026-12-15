@@ -5,43 +5,17 @@ on:
 permissions:
   contents: read
 jobs:
-  recording:
-    name: Capture ${{ matrix.part }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 18
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [practice, recovery, en]
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: 22
-      - name: Record sample browser only
-        working-directory: .github/guided-tour
-        run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          ./node_modules/.bin/playwright-core install ffmpeg || export STILLS_ONLY=1
-          node tools/record-review.mjs ${{ matrix.part }}
-      - if: always()
-        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
-        with:
-          name: walkthrough-${{ matrix.part }}
-          path: .github/guided-tour/captures/
-          retention-days: 3
-          compression-level: 0
-          if-no-files-found: error
   reference:
     name: Reference and stock narration
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
       - name: Check public film
         run: |
           sudo apt-get update -qq
