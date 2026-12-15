@@ -109,3 +109,17 @@ test('Insight registers only supported cards and parts, restoring them when the 
   assert.ok(ready.go.get('failedIncomplete').parts.some(p=>p.id==='failed'));
   for(const tab of ['routing','delivery','cost'])assert.ok(live.Sn(tab).length);
 });
+
+test('unsupported Insight part links are normalised on both canonical and alias routes',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const src=patchInsight(await readFile(new URL('../../../assets/InsightPage-DkPcgQ7y.js',import.meta.url),'utf8'));
+  const normalise=Function('xo','$o','Jt','_r',src.slice(src.indexOf('function Ma(e)'),src.indexOf('const Ra=e=>({tab:Jt(e)'))+';return Ma')(
+    id=>id==='failedIncomplete',()=>({metric:'failedIncomplete',part:'failed'}),()=>'delivery',(_,part)=>part==='incomplete');
+  for(const q of ['metric=failedDeliveries','metric=failedIncomplete&part=failed']){
+    const params=normalise(new URLSearchParams(q+'&lang=zh-TW'));
+    assert.equal(params.get('metric'),'failedIncomplete');
+    assert.equal(params.get('lang'),'zh-TW');
+    assert.equal(params.has('part'),false);
+  }
+  assert.equal(normalise(new URLSearchParams('metric=failedIncomplete&part=incomplete')),null);
+});

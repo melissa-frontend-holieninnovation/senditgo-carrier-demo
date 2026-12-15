@@ -54,7 +54,7 @@ export function patchInsight(source) {
   change('O=R=>{R!==r.metric&&r.set(Ra(R))},U=(R,_)=>r.set(rs(R,_));return',
     'searchHit=A.useRef(null),O=R=>{searchHit.current=null;if(R!==r.metric)r.set(Ra(R))},'+
     'highlight=R=>{if(searchHit.current===R&&focusMetric(R))searchHit.current=null},'+
-    'searchMetric=R=>{searchHit.current=R;if(R!==r.metric)r.set(Ra(R));else requestAnimationFrame(()=>highlight(R))},'+
+    'searchMetric=R=>{searchHit.current=R;if(R!==r.metric)r.set(Ra(R));else setTimeout(()=>highlight(R),150)},'+
     'U=(R,_)=>r.set(rs(R,_));A.useEffect(()=>{const key=searchHit.current;if($||!key||key!==r.metric)return;const timer=setTimeout(()=>highlight(key),150);return()=>clearTimeout(timer)},[$,r.metric,r.tab]);return');
   change('onChange:O,notFoundContent:"No matching metrics"', 'onChange:searchMetric,notFoundContent:"No matching metrics"');
   // Search, cards, deep links and detail selection share this registry.
@@ -63,6 +63,8 @@ export function patchInsight(source) {
     '{...card,parts:card.parts.filter(part=>!part.unavailable),searchWords:[]}:card),go=new Map(Zt.map');
   change(' Failed Attempts are not available yet: this figure counts Incomplete Deliveries only.', '');
   change('目前尚無失敗嘗試資料：此數值僅計算未完成配送。', '');
+  change('s.part?r.set("part",s.part):r.delete("part")','_r(s.metric,s.part)?r.set("part",s.part):r.delete("part")');
+  change('if(n&&!xo(n)){const s=$o(n)', 'if(n&&xo(n)&&e.has("part")&&!_r(n,e.get("part"))){const clean=new URLSearchParams(e);clean.delete("part");return clean}if(n&&!xo(n)){const s=$o(n)');
   change('function au({values:e,selected:t,onSelect:n,week:a}){',
     'function au({values:e,selected:t,onSelect:n,week:a}){const zh=A.useContext(Do);');
   change('children:nl(l,c)', 'children:isDriverMeasure(i)&&c.state==="value"?(zh?"依司機":"By driver"):nl(l,c)');
