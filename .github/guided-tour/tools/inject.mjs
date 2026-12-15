@@ -10,6 +10,7 @@
 
 import { resolve } from 'node:path';
 
+import { applyCarrierDelay } from './lib/delay-delivery.mjs';
 import { injectTour } from './lib/site.mjs';
 
 const argv = process.argv.slice(2);
@@ -28,6 +29,7 @@ if (basePath && !(basePath.startsWith('/') && basePath.endsWith('/')))
   throw new Error('--base must start and end with "/".');
 
 const result = await injectTour(resolve(siteDir), { basePath });
+if (result.inventoryUpdated) await applyCarrierDelay(resolve(siteDir));
 console.log(`base:     ${result.basePath}`);
 console.log(
   `pages:    ${result.injected.length} injected, ${result.alreadyInjected.length} already had the tag, ${result.skipped.length} without the app`

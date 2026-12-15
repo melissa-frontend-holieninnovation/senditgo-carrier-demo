@@ -547,7 +547,59 @@ async function checkMapUnavailable() {
   }
 }
 
+// Exercise both choices in an isolated sample session. Never commit the change.
+async function checkDelayDelivery() {
+  const page = await browser.newPage(options);
+  page.setDefaultTimeout(12000);
+  try {
+    const id = key => page.getByTestId(key);
+    await page.goto(new URL('run-management/order-status/', base).href, {waitUntil:'domcontentloaded'});
+    await id('os-stage-pickup').click();
+    await id('os-row-S0170024').click();
+    await id('os-quick-delay').waitFor();
+    const before = await operationalData(page);
+    for (const dated of [false, true]) {
+      await id('os-quick-delay').click();
+      const field = id('om-requested-date');
+      await field.waitFor();
+      assert.match(await field.innerText(), /optional/i);
+      if (dated) {
+        await field.locator('[aria-pressed]').last().click();
+        assert((await field.locator('input').inputValue()).length > 0);
+      } else {
+        const input = field.locator('input');
+        await input.fill('invalid');
+        await input.press('Tab');
+        await field.getByRole('alert').waitFor();
+        assert(await id('om-reschedule-date-next').isDisabled());
+        await input.fill('');
+        await input.press('Tab');
+      }
+      await id('om-reschedule-date-next').click();
+      await id('change-review-confirm').waitFor();
+      assert.match(await id('change-review-confirm').innerText(), /delay delivery/i);
+      const copy = await id('change-review').innerText();
+      assert.match(copy, /Unallocated Orders/i);
+      assert.match(copy, dated ? /requested date|requested delivery date/i : /no delivery date/i);
+      await id('change-review-back').click();
+      await id('change-review-confirm').waitFor({state:'hidden'});
+    }
+    assert.deepEqual(await operationalData(page), before);
+    await page.goto(new URL('run-management/order-management/', base).href, {waitUntil:'domcontentloaded'});
+    await id('om-view-toggle').locator('button[data-value="list"]').click();
+    await id('om-overview-plan-48214').click();
+    const row = id('stop-list-plan-48214').locator('[data-testid^="stop-row-"]').filter({hasText:'S0170024'}).first();
+    await row.waitFor();
+    assert.equal(await row.getByRole('button',{name:/^Delay Delivery$/i}).count(), 1);
+    assert.doesNotMatch(await row.innerText(), /Return to Unallocated/i);
+    console.log('Carrier: single Delay Delivery, invalid date blocked, both reviews and safe cancellation passed');
+  } finally {
+    await page.close();
+  }
+}
+
 try {
+  await checkDelayDelivery();
   const failures = await practice(browser, base, options, false);
   await checkMapUnavailable();
   await checkPlacementDraft();

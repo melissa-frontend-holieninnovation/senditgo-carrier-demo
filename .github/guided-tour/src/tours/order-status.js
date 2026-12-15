@@ -82,8 +82,8 @@ export const orderStatus = {
           labelZh: '訂單操作',
           kind: 'callout',
           side: 'left',
-          text: '**Delay Delivery** returns the order to Unallocated Orders for a later day. **Report Exception** records missing, damaged or incorrect items.',
-          textZh: '**Delay Delivery**（延後配送）會將訂單退回未分配清單，等待日後排程。**Report Exception**（回報異常）回報這筆訂單的品項損壞、遺失或錯誤。',
+          text: '**Delay Delivery** sends the order back to Unallocated Orders. Choose a date or leave it blank. **Report Exception** records missing, damaged or incorrect items.',
+          textZh: '**Delay Delivery**（延後配送）會將訂單退回未分配清單，可以選擇日期或留空。**Report Exception**（回報異常）回報這筆訂單的品項損壞、遺失或錯誤。',
         },
         {
           target: 'os-open-runsheet',

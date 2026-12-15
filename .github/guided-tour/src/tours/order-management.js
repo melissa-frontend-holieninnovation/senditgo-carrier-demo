@@ -11,7 +11,7 @@
 // visitor does on that step (a section heading, not the list under it), and a control that only
 // exists in one view or build is a secondary note.
 //
-// 11 Dec 2026: the order-action words (Change Driver, Delay Delivery, Return to Unallocated,
+// 11 Dec 2026: the order-action words (Change Driver, Delay Delivery,
 // Remove Order, Set Delivery Date, Assign Unallocated Orders, Reorder Stops). Evening: Reorder Stops
 // map-first. The tour opens Run Sheet 48214 (Scheduled, so its stops can move), switches to the
 // Map, starts Reorder Stops, selects Stop 5, selects Stop 2, moves it before, explains why the
@@ -528,7 +528,7 @@ export const orderManagement = {
   end: {
     title: "That's Order Management",
     titleZh: '訂單管理導覽結束',
-    text: 'You can return to unallocated orders, review a draft assignment or inspect a run sheet in the demo.',
+    text: 'You can review unallocated orders, check a draft assignment or inspect a run sheet in the demo.',
     textZh: '可以回到未分配訂單、檢視指派草稿，或在展示站查看運送計劃。',
   },
 };
