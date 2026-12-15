@@ -148,11 +148,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-          ref: c7a8b87d62b660e6ef153a7401cb428aa6c576c0
+          ref: b6b18fc2cb47096964f2edbcd9dec5ed8be24f6e
       - name: Capture driver hours with the candidate's unmodified Practice 11
         run: |
           set -eu
-          test "$(git rev-parse HEAD)" = "c7a8b87d62b660e6ef153a7401cb428aa6c576c0"
+          test "$(git rev-parse HEAD)" = "b6b18fc2cb47096964f2edbcd9dec5ed8be24f6e"
           directory=$(node prepare-deployment.mjs)
           node --test .github/guided-tour/tests/*.test.mjs
           node .github/guided-tour/tools/check-anchors.mjs "$directory"
@@ -172,7 +172,7 @@ jobs:
           const browser=await chromium.launch({channel:'chrome'});
           const base=new URL("http://127.0.0.1:4175/senditgo-carrier-demo/");
           try {
-           for(const repeat of [false,true]) {
+           for(const repeat of [false,true,false,true]) {
             const context=await browser.newContext({viewport:{width:1680,height:900},locale:'en-AU',timezoneId:'Australia/Sydney',colorScheme:'light',serviceWorkers:'block'});
             const page=await context.newPage();
             const writes=[];
