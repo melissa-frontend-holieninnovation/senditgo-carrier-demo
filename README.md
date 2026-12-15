@@ -38,3 +38,11 @@ Open a tour in a browser window at least 1024 pixels wide.
 The workflow adds the guided tours from `.github/guided-tour/src` after preparing the upstream demo. The published inventory includes the final HTML and tour runtime hashes. Chrome follows each tour to its end screen before upload and again on the live site. Scheduled checks with no upstream changes compare the live tour assets with the version in this repository.
 
 The [Map controls guide](https://melissacc213.github.io/senditgo-carrier-demo/tour/map-guide.html) opens separately from the Order Management and Route Planning tours. Reviewers can exercise the existing role wizard in an isolated browser context with `node .github/guided-tour/tools/roles-smoke.mjs <demo-base-url/> chromium` (also supports firefox and webkit).
+
+## Share a review with ChatGPT
+
+Open a demo page with `?feedback=1` or add `&feedback=1` to a link that already has a query. Select **Flag issue**, write what happened and what you expected, and optionally **Mark a spot**. Select **Save flag**. The arrow beside the button moves it to the opposite corner.
+
+Notes are saved only in the current browser on this site. **Copy this flag** copies a single observation. **Copy for ChatGPT** copies all saved observations. Paste into the intended chat or attach the Markdown file from **Download notes**. Review the text first and leave out personal information and credentials. No screenshots are taken. Sharing the demo URL alone does not share your notes.
+
+Choose **Exit review** to hide the tools, or open a page with `?feedback=0`. Delete any unwanted notes before sharing. The review tools are added to the published site with the guide files, so updating the upstream demo does not overwrite them.
