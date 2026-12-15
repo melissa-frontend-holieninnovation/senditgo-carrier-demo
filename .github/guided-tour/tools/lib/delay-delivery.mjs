@@ -5,11 +5,15 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
+import { readOnlyRunSheets } from '../../src/tours/run-sheets.js';
 
 const digest = text => createHash('sha256').update(text).digest('hex');
 const expected = 'df1dbc5241f244d2eec06f1ee09e23770789eef3305fc734f58079110eceacef';
 export function consolidate(source) {
-  if (!source.includes('Return to Unallocated')) return source;
+  if (!source.includes('Return to Unallocated')) {
+    if (readOnlyRunSheets) assert(source.includes('View stops and proof of delivery. Open an order in Order Status to make changes.'), 'Recheck Run Sheets for the new upstream release');
+    return source;
+  }
   assert.equal(digest(source), expected, 'Recheck the upstream delay actions before publishing a different build');
   function once(from, to) {
     assert.equal(source.split(from).length, 2, 'Expected one match for ' + from.slice(0, 45));
@@ -46,6 +50,22 @@ export function consolidate(source) {
   once('Delay Delivery, Return to Unallocated, Remove Order', 'Delay Delivery, Remove Order');
   once('Return to Unallocated ${r.join(", ")}', 'Delay Delivery (no date) ${r.join(", ")}');
   once('className:"sect",children:"Return to Unallocated"', 'className:"sect",children:"Delay Delivery (no date)"');
+  if (readOnlyRunSheets) {
+    // Remove the React render paths, not just their paint. The app still
+    // owns Order Status eligibility, inspection, proof and route history.
+    once('description:"See who drives what today, and change it.",action:i("drv_sched_chg")?',
+         'description:"View stops and proof of delivery. Open an order in Order Status to make changes.",action:false?');
+    once('!ee&&C("drv_sched_reorder")&&Ge&&', 'false&&C("drv_sched_reorder")&&Ge&&');
+    once('In=Ze?T.planFor(Ze,', 'In=false?T.planFor(Ze,');
+    once('footer:a&&c?c.footer:v.actions.length>0?u.jsx(YY,{narrow:t,plan:v}):null', 'footer:null');
+    once('Give them one that hasn’t started, or give them Unallocated Orders in Order Management.', 'Use Order Management for assignments.');
+    once('return fe.status==="free"&&i("ord_mgt_ls")?', 'return false?');
+    once('Mt=U&&C.includes(fe);return u.jsxs(Jze', 'Mt=false;return u.jsxs(Jze');
+    once('!V&&C.length>0&&u.jsx(V5e,{actions:ce,testId:"rs-stop-actions"}),ze&&',
+         'false&&u.jsx(V5e,{actions:ce,testId:"rs-stop-actions"}),false&&');
+    once('Edit Order and Report Exception are there.', 'Available actions depend on the order status.');
+    once('next:u.jsx(rn,{size:"small",onClick:()=>tr.retryAppSync(n.id)', 'next:false&&u.jsx(rn,{size:"small",onClick:()=>tr.retryAppSync(n.id)');
+  }
   assert(!source.includes('Return to Unallocated'));
   assert(!source.includes('key:"return",label:Bh'));
   return source;

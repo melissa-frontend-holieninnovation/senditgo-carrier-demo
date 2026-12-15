@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import { describeAnchor, toSelector } from '../src/anchors.js';
 import { localeFrom, localeOf, pick, richText, routeOf, TEXT, TEXT_ZH } from '../src/engine.js';
+import { readOnlyRunSheets } from '../src/tours/run-sheets.js';
 import { tours } from '../src/tours/index.js';
 import {
   blockingResults,
@@ -648,7 +649,7 @@ test('the OM, Order Status and Run Sheets guides are bilingual and keep Delay De
   assert.equal(omTour.steps[om.indexOf('exact:route-change-apply')].advanceOn, 'next', 'the final review is only pointed at');
   // It leaves through Back and Cancel, so a restart finds the board as it was.
   assert.deepEqual(om.slice(-2), ['exact:route-change-back', 'exact:reorder-discard']);
-  assert.ok(byId['run-sheets'].steps.some((step) => step.prompts[0].target === 'rs-reorder'));
+  assert.equal(byId['run-sheets'].steps.some((step) => step.prompts[0].target === 'rs-reorder'), !readOnlyRunSheets);
   // Order Status uses one fixture per lifecycle: awaiting pickup, delivered, unallocated.
   const routes = byId['order-status'].steps.map((step) => step.route);
   for (const id of ['S0170024', 'S0170005', 'S0170101']) assert.ok(routes.includes(`/run-management/order-status/${id}`), id);
@@ -700,7 +701,12 @@ test('Run Sheets only views and links to Order Status; Order Status teaches Repo
   // The original Reorder Stops workflow: Reorder Stops, drag in the draft, Simulate (explained), then Cancel to leave.
   // calibration: deleting the rs-reorder-simulate step turned this red; restored byte-identical (cmp).
   const reorder = rs.steps.map((step) => normalised(step.prompts[0].target)).filter((t) => /rs-reorder|^exact:rs-stops$/.test(t));
-  assert.deepEqual(reorder, ['exact:rs-reorder', 'exact:rs-stops', 'exact:rs-reorder-simulate', 'exact:rs-reorder-cancel']);
+  if (readOnlyRunSheets) {
+    assert.deepEqual(reorder, []);
+    assert.equal(rs.steps[3].prompts.length, 1);
+    assert.ok(!JSON.stringify(rs).includes('rs-reorder'));
+    assert.ok(rs.steps.some(step => step.prompts[0].target === 'rs-open-order-S0170044'));
+  } else assert.deepEqual(reorder, ['exact:rs-reorder', 'exact:rs-stops', 'exact:rs-reorder-simulate', 'exact:rs-reorder-cancel']);
   const os = byId['order-status'];
   const clicks = clickTargets(os).map(normalised);
   for (const target of ['exact:os-quick-report', 'prefix:re-sku-', 'exact:re-close']) assert.ok(clicks.includes(target), target);

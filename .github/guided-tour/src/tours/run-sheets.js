@@ -1,21 +1,14 @@
-// Tour: Run Sheets, view first: a run's progress, its stops, an Order's details and proof, the way to the Order, and
-// Reorder Stops (11 Dec 2026, current direction).
-//
-// The format is described at the top of dispatcher-day.js; `locales` and the Chinese twins at the top of insight.js.
-// Run Sheets stays in English when the demo is in Traditional Chinese, so the Chinese prompts name each control by
-// its English label on screen, in bold, with the Chinese meaning beside it.
-//
-// It opens Run Sheet 48214 (Scheduled), expands stop 1 and its order (details and items as they are, read only; Edit
-// Order and Report Exception are in Order Status, Change Driver in Order Management), then walks the original Reorder
-// Stops workflow (Reorder Stops → drag → Simulate) and leaves through Cancel before simulating. It then opens Run Sheet 48213 (on the road), stop 2: the proof of delivery and
-// a recorded exception, read only, and follows the order's link to Order Status. It never saves or reports anything.
+// Carrier-only build switch. Rebuilding with false restores both the
+// original Run Sheets controls and their non-saving practice steps.
+// Read-only is a demonstration choice, not a change to account grants.
+export const readOnlyRunSheets = true;
 
 const SHEET = '/run-management/run-sheets/48214';
 const sheet = { route: SHEET, page: 'Run Sheet 48214', pageZh: '運送計劃 48214' };
 const ROAD = '/run-management/run-sheets/48213';
 const road = { route: ROAD, page: 'Run Sheet 48213', pageZh: '運送計劃 48213' };
 
-export const runSheets = {
+const original = {
   id: 'run-sheets',
   title: 'Run Sheets: progress, stops, proof and stop order',
   titleZh: '運送計劃：進度、站點、簽收證明與站點順序',
@@ -33,8 +26,8 @@ export const runSheets = {
           labelZh: '運送計劃狀態',
           kind: 'callout',
           side: 'left',
-          text: 'Where this run stands: its status and what comes next.',
-          textZh: '這個運送計劃目前的狀況：狀態與下一步。',
+          text: 'Run Sheets is for viewing progress. Open an order in **Order Status** to make changes.',
+          textZh: '在運送計劃查看配送進度。要變更訂單，請前往**訂單狀態**。',
         },
         {
           target: 'rs-stops',
@@ -312,5 +305,19 @@ export const runSheets = {
     titleZh: '運送計劃導覽結束',
     text: 'Follow a run, open its stops, proof and exceptions, go to an order in Order Status, or reorder the stops with a draft you simulate and confirm before saving.',
     textZh: '可追蹤運送進度、查看站點、簽收證明與異常，前往訂單狀態處理訂單，或用草稿調整站點順序，並在儲存前模擬與確認。',
+  },
+};
+
+const draftOnly = new Set(['rs-reorder', 'rs-stops', 'rs-reorder-simulate', 'rs-reorder-cancel']);
+export const runSheets = !readOnlyRunSheets ? original : {
+  ...original,
+  title: 'Run Sheets: stops, proof and order details',
+  titleZh: '運送計劃：站點、簽收證明與訂單明細',
+  steps: original.steps.filter(step => !draftOnly.has(step.prompts[0].target))
+    .map(step => step.skipWhen === 'rs-reorder' ? {...step, skipWhen: 'rs-stops'} : step),
+  end: {
+    ...original.end,
+    text: 'Check stops and proof in Run Sheets. Open an order in Order Status to see which actions are available.',
+    textZh: '在運送計劃查看站點與簽收證明。需要處理訂單時，請到訂單狀態查看可用操作。',
   },
 };

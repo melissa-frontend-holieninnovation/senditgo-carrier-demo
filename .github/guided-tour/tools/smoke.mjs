@@ -1,3 +1,4 @@
+import { readOnlyRunSheets } from '../src/tours/run-sheets.js';
 import { practice } from './practice.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox, webkit } from 'playwright-core';
@@ -182,9 +183,15 @@ async function walk(tour, zh = false) {
         if (number === 23) assert(await id('os-edit-order').isVisible(), 'unallocated order can be edited');
       }
       if (tour.id === 'run-sheets') {
-        if (number === 7) assert.equal(await target.getAttribute('data-reorder'), 'true');
-        if (number === 8) assert(await target.isDisabled(), 'simulate needs an actual move');
-        if (number === 17) assert.match(route, /order-status\/S0170044$/);
+        if (readOnlyRunSheets && route.startsWith('run-management/run-sheets')) {
+          const hidden = ['rs-stop-actions','rs-stop-open-om','rs-reorder','rs-optimise','rs-footer','rs-retry-sync','rs-express-dispatch'];
+          for (const name of hidden) assert.equal(await id(name).count(), 0, name + ' must not render');
+          assert.equal(await page.locator('[data-testid^="rs-action-"], [data-testid^="rs-assign-"]').count(), 0);
+          if (number === 4) assert(await id('rs-open-order-S0170024').isVisible());
+        }
+        if (prompt.target === 'rs-stops') assert.equal(await target.getAttribute('data-reorder'), 'true');
+        if (prompt.target === 'rs-reorder-simulate') assert(await target.isDisabled(), 'simulate needs an actual move');
+        if (number === tour.steps.length) assert.match(route, /order-status\/S0170044$/);
       }
       if (tour.id === 'route-planning') {
         if (number === 3) assert.equal(await id('rp-shift-editor').count(), 1);
