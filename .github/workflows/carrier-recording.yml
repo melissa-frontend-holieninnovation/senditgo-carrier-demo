@@ -7,6 +7,7 @@ permissions:
   actions: read
 jobs:
   edit:
+    if: "!contains(github.event.head_commit.message, '[om-images]')"
     name: Voice ${{ matrix.part }}
     runs-on: ubuntu-24.04
     timeout-minutes: 16
@@ -52,3 +53,33 @@ jobs:
           archive: false
           retention-days: 30
           if-no-files-found: error
+
+  practice-images:
+    if: "contains(github.event.head_commit.message, '[om-images]')"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: demo
+          ref: d5434ab197bbf9c26d3bc2eb746fbfcf1483ecd7
+          persist-credentials: false
+      - name: Capture both languages from the candidate
+        run: |
+          mkdir -p site/tour images
+          cp -r demo/.github/guided-tour/src/* site/tour/
+          cp -r demo/brand demo/assets site/
+          npm install --no-save --ignore-scripts playwright-core@1.55.0
+          python3 -m http.server 4173 -d site --bind 127.0.0.1 &
+          node .github/guided-tour/tools/om-shots.mjs
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: om-practice-examples
+          path: images
+          if-no-files-found: error
+          retention-days: 14
