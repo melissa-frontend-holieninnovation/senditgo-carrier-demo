@@ -10,8 +10,8 @@ const road = { route: ROAD, page: 'Run Sheet 48213', pageZh: '運送計劃 48213
 
 const original = {
   id: 'run-sheets',
-  title: 'Run Sheets: progress, stops, proof and stop order',
-  titleZh: '運送計劃：進度、站點、簽收證明與站點順序',
+  title: 'Run Sheets: progress, stops and stop order',
+  titleZh: '運送計劃：進度、站點與站點順序',
   locales: ['en', 'zh-TW'],
   back: true,
   minWidth: 1024,
@@ -26,8 +26,8 @@ const original = {
           labelZh: '運送計劃狀態',
           kind: 'callout',
           side: 'left',
-          text: 'Run Sheets is for viewing progress. Open an order in **Order Status** to make changes.',
-          textZh: '在運送計劃查看配送進度。要變更訂單，請前往**訂單狀態**。',
+          text: 'Check delivery progress here. Open an order in **Order Status** to view proof of delivery or make changes.',
+          textZh: '在這裡查看配送進度。要查看簽收證明或修改訂單，請前往**訂單狀態**。',
         },
         {
           target: 'rs-stops',
@@ -223,37 +223,6 @@ const original = {
     {
       ...road,
       advanceOn: 'click',
-      skipWhen: 'css:[data-testid^="rs-proof-S"]',
-      prompts: [
-        {
-          target: 'rs-proof-toggle',
-          label: 'Proof of delivery',
-          labelZh: 'Proof of delivery（簽收證明）',
-          kind: 'hotspot',
-          side: 'left',
-          text: 'Open **Proof of delivery**.',
-          textZh: '展開**Proof of delivery**（簽收證明）。',
-        },
-      ],
-    },
-    {
-      ...road,
-      advanceOn: 'next',
-      prompts: [
-        {
-          target: 'rs-proof',
-          label: 'Proof of delivery',
-          labelZh: '簽收證明',
-          kind: 'callout',
-          side: 'left',
-          text: 'The proof as recorded for each order at this stop: who signed, when and how.',
-          textZh: '依紀錄顯示這一站每筆訂單的簽收證明：簽收人、時間與方式。',
-        },
-      ],
-    },
-    {
-      ...road,
-      advanceOn: 'click',
       skipWhen: 'css:[data-testid="rs-order-items-panel-S0170044"]',
       prompts: [
         {
@@ -277,8 +246,8 @@ const original = {
           labelZh: 'Open in Order Status（在訂單狀態開啟）',
           kind: 'hotspot',
           side: 'left',
-          text: 'The recorded exception stays here, read only. Click **Open in Order Status** to go to the order.',
-          textZh: '已記錄的異常會留在這裡，唯讀。點選**Open in Order Status**（在訂單狀態開啟）前往這筆訂單。',
+          text: 'Select **Open in Order Status** to check the exception on this order.',
+          textZh: '點選 **Open in Order Status**（在訂單狀態開啟），查看這筆訂單的異常紀錄。',
         },
       ],
     },
@@ -303,21 +272,21 @@ const original = {
   end: {
     title: "That's Run Sheets",
     titleZh: '運送計劃導覽結束',
-    text: 'Follow a run, open its stops, proof and exceptions, go to an order in Order Status, or reorder the stops with a draft you simulate and confirm before saving.',
-    textZh: '可追蹤運送進度、查看站點、簽收證明與異常，前往訂單狀態處理訂單，或用草稿調整站點順序，並在儲存前模擬與確認。',
+    text: 'Follow a run, open its stops and exceptions, go to an order in Order Status, or reorder the stops with a draft you simulate and confirm before saving.',
+    textZh: '可追蹤運送進度、查看站點與異常，前往訂單狀態處理訂單，或用草稿調整站點順序，並在儲存前模擬與確認。',
   },
 };
 
 const draftOnly = new Set(['rs-reorder', 'rs-stops', 'rs-reorder-simulate', 'rs-reorder-cancel']);
 export const runSheets = !readOnlyRunSheets ? original : {
   ...original,
-  title: 'Run Sheets: stops, proof and order details',
-  titleZh: '運送計劃：站點、簽收證明與訂單明細',
+  title: 'Run Sheets: stops and order details',
+  titleZh: '運送計劃：站點與訂單明細',
   steps: original.steps.filter(step => !draftOnly.has(step.prompts[0].target))
     .map(step => step.skipWhen === 'rs-reorder' ? {...step, skipWhen: 'rs-stops'} : step),
   end: {
     ...original.end,
-    text: 'Check stops and proof in Run Sheets. Open an order in Order Status to see which actions are available.',
-    textZh: '在運送計劃查看站點與簽收證明。需要處理訂單時，請到訂單狀態查看可用操作。',
+    text: 'Check stops in Run Sheets. For proof of delivery or changes, open the order in Order Status.',
+    textZh: '在運送計劃查看站點。要查看簽收證明或處理訂單，請到「訂單狀態」開啟該筆訂單。',
   },
 };

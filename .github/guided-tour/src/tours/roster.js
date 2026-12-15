@@ -47,8 +47,8 @@ export const roster = {
           labelZh: '本週',
           kind: 'callout',
           side: 'top',
-          text: 'Each column is one day: who is **available**, **on duty**, **free** or **on leave**.',
-          textZh: '每一欄是一天：哪些司機**可排班**、**執勤中**、**空檔**或**請假**。',
+          text: 'Today, **Free** means no run sheet and **On duty** means there is one. On other days, **Available** can include drivers who already have a run.',
+          textZh: '今天的 **Free** 表示尚無運送計劃，**On duty** 表示已有運送計劃。其他日期列在 **Available** 的司機，也可能已有運送計劃。',
         },
         {
           target: 'roster-week-nav',
@@ -424,7 +424,7 @@ export const roster = {
   end: {
     title: "That's the Roster",
     titleZh: '排班表介紹完畢',
-    text: "You have seen both Roster views, a driver's week and shift assignments, and where leave is booked. Explore freely: this demo changes no real data.",
-    textZh: '已介紹兩種排班檢視、司機的一週與班次配置，以及請假紀錄的位置。可以自由操作，展示不會變更任何實際資料。',
+    text: "You’ve reviewed a driver’s week, shift assignments and leave. To plan the whole team’s week, use Auto-Assign in By shift.",
+    textZh: '你已看過個別司機的一週班表、班次和請假紀錄。要安排整個車隊的班表，請切換到 By shift（依班次），使用 Auto-Assign（自動排班）。',
   },
 };

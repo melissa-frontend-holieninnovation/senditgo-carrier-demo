@@ -11,7 +11,7 @@ const practice = {
 const preference = '[data-testid="theme-toggle"],[data-testid="account-button"],[data-testid="account-profile"],[data-testid="pref-language"]';
 const shift = '[data-testid="rp-rules-edit"],[data-testid="rp-rules-form"] label,[data-testid="rp-rules-form"] input[type="checkbox"],[data-testid="rp-shift-cancel"]';
 export function optionalControl(id, number, target) {
-  const selector = id === 'route-planning' && [4,5].includes(number) ? shift : practice[id + ':' + number];
+  const selector = id === 'route-planning' && [8,9].includes(number) ? shift : practice[id + ':' + number];
   return target.closest?.(preference) || (selector && target.closest?.(selector));
 }
 

@@ -1,5 +1,5 @@
 // Interactive design exercise, separate from the demo store and all network clients.
-// All events are examples. Receipt checks and stop positions are simulated.
+// All events are examples. Receipt checks and stop positions use sample data.
 const root=document.getElementById('app');
 const params=new URLSearchParams(location.search);
 const modes=['place','transfer','batch','recover'];
@@ -14,7 +14,7 @@ const panel=(title,desc,content,cls='')=>'<section class="'+cls+'"><h2>'+title+'
 const item=(title,body='',cls='item')=>'<div class="'+cls+'"><strong>'+title+'</strong>'+(body?'<p>'+body+'</p>':'')+'</div>';
 const stop=(num,place,note='')=>'<div class="item row"><b class="pin">'+num+'</b><span>'+place+(note?'<br><small>'+note+'</small>':'')+'</span></div>';
 const back=()=>ch('back',t('Back','上一步'));
-const reset=()=>{s={step:0,gap:0,scanned:null,a:'draft',b:'draft',checkedA:true,checkedB:true};};
+const reset=()=>{s={step:0,gap:0,scanned:null,replan:false,a:'draft',b:'draft',checkedA:true,checkedB:true};};
 const go=(n)=>{s.step=n;};
 const sophie='Sophie Taylor · 48214', liam='Liam Wilson · 48213';
 const newAddress='5 Ironbark Glen Crescent';
@@ -49,43 +49,55 @@ function transfer(){
  [t('Can a driver already on the road help?','已出車的司機可以接手嗎？'),t('Choose Liam. He is on his way to stop 2. That stop stays next.','選擇已出車的 Liam。他正前往第 2 站，這一站不會變動。')],
  [t('What about the scanned order?','已掃描的訂單怎麼處理？'),t('S0170025 was scanned at the warehouse. Keep it with Sophie, or arrange a handover to Liam. The original scan stays on record either way.','S0170025 已在倉庫掃描。可交由 Sophie 繼續配送，也可安排交接給 Liam。兩種做法都會保留原始掃描紀錄。')],
  [t('Confirm where the goods are','確認貨物在哪裡'),t('In this exercise the goods are at Oakfield Depot. Liam must collect them after stop 2 and before delivery.','本次練習的貨物仍在 Oakfield 倉庫。Liam 完成第 2 站後，必須先到倉庫取貨才能配送。')],
- [t('Check who will take each order','核對每筆訂單由誰配送'),t('Check the pickup and deliveries. An assignment does not prove Liam has the goods.','確認取貨和配送順序。指派完成不代表 Liam 已經收到貨物。')],
+ [t('Check who will take each order','核對每筆訂單由誰配送'),t('Compare the stops after pickup. Stop 2 and the pickup stay in place. Assigning does not confirm collection.','比較取貨後的配送順序。第 2 站和取貨地點不變，指派也不等於已取貨。')],
  [t('Assigned. Pickup still pending.','已指派，尚待取貨'),t('Which orders stayed with Sophie? What evidence would tell you Liam has collected the goods?','哪些訂單仍由 Sophie 配送？你會看什麼紀錄，確認 Liam 已取貨？')]
  ];
  const first=n>0,ids=move?'S0170024 · S0170025':'S0170024';
  const left=panel(sophie,t('Orders on this run · excerpt','部分配送訂單'),item('S0170024',first?(done?t('Assigned to Liam','已改派給 Liam'):t('Selected','已勾選')):t('Ready at Oakfield Depot','貨物在 Oakfield 倉庫，待取貨'),first?'selected':'item')+(!n?actions(ch('pick',t('Select S0170024','勾選 S0170024'),true)):'')+
- item('S0170025',move?t('Warehouse scan retained · Handover requested','保留倉庫掃描紀錄 · 已安排交接'):t('Scanned at warehouse · Stays with Sophie','倉庫已掃描 · 仍由 Sophie 配送'),n===2?'warning':'item')+item('S0170029',t('On hold · Cannot move','暫停處理 · 無法改派'))+item('S0170026, 27, 28, 30',t('Not selected · Stay with Sophie','未勾選 · 仍由 Sophie 配送')));
- const middle=panel(liam,t('On route · NSW AM','配送中 · NSW AM'),stop('1','Parramatta',t('Completed','已完成'))+stop('2','Rydalmere',t('Next stop · Protected','即將抵達 · 不可變更'))+(n===1?actions(ch('receive',t('Choose Liam · On route','選擇 Liam · 配送中'),true)):'')+
- (n>2?item(t('Pickup · Oakfield Depot','取貨 · Oakfield 倉庫'),ids,done?'ok':'selected')+item(t('Deliver after pickup','取貨後配送'),move?'Parramatta · Rydalmere':'Parramatta','selected'):'')+stop(done?(move?'6':'5'):'3','Meadowbank',t('Existing delivery','原有配送站點')));
+ item('S0170025',move?(done?t('Warehouse scan retained · Handover requested','保留倉庫掃描紀錄 · 已安排交接'):t('Warehouse scan retained · Handover proposed','保留倉庫掃描紀錄 · 待確認交接')):t('Scanned at warehouse · Stays with Sophie','倉庫已掃描 · 仍由 Sophie 配送'),n===2?'warning':'item')+item('S0170029',t('On hold · Cannot move','暫停處理 · 無法改派'))+item('S0170026, 27, 28, 30',t('Not selected · Stay with Sophie','未勾選 · 仍由 Sophie 配送')));
+ const existing=t('Existing delivery','原有配送站點');
+ const east=['Meadowbank',existing],west=['Westmead',existing];
+ const deliveries=[['Parramatta','S0170024']];
+ if(move)deliveries.push(['Rydalmere','S0170025']);
+ const later=n<4?[east,west]:s.replan?[west,...deliveries,east]:[...deliveries,east,west];
+ const middle=panel(liam,t('On route · NSW AM','配送中 · NSW AM'),
+  stop(1,'Parramatta',t('Completed','已完成'))+stop(2,'Rydalmere',t('Next stop · Protected','即將抵達 · 不可變更'))+
+  (n===1?actions(ch('receive',t('Choose Liam · On route','選擇 Liam · 配送中'),true)):'')+
+  (n>=4?stop(3,t('Pickup · Oakfield Depot','取貨 · Oakfield 倉庫'),ids):'')+
+  later.map(([place,note],i)=>stop((n>=4?4:3)+i,place,note)).join(''));
+ const keep=t('Keep existing stop order','保留原有站點順序');
+ const replan=t('Replan remaining stops','重新安排後續站點');
+ const choice=(key,name,active)=>'<button type="button" data-action="'+key+'" aria-pressed="'+active+'">'+(active?'✓ ':'')+name+'</button>';
+ const plan=done?item(s.replan?replan:keep):actions(choice('preserve',keep,!s.replan),choice('replan',replan,s.replan))+
+  item(t('Recommendation: keep existing stop order','建議保留原有站點順序'),t('Liam is already on the road. This keeps Meadowbank before Westmead.','Liam 已出車。保留原順序，就會先到 Meadowbank，再到 Westmead。'),'note');
  let work='';
  if(n<2) work=item(t('Selected orders','已選訂單'),first?'S0170024':t('None','尚未勾選'),'note');
  if(n===2) work=item('S0170025',t('If you keep this order with Sophie, only S0170024 moves.','如果這筆訂單仍由 Sophie 配送，就只會改派 S0170024。'),'warning')+actions(ch('keep',t('Keep with Sophie','仍由 Sophie 配送')),ch('handover',t('Arrange handover','安排交接')));
  if(n===3) work=item(t('Override scan restriction','例外改派已掃描的訂單'),t('Reason: Sophie cannot finish. The original warehouse scan stays in the history. Liam must confirm collection.','原因：Sophie 無法完成配送。保留原本的倉庫掃描紀錄，Liam 取貨時仍須確認。'),'warning')+actions(ch('depot',t('Confirm depot pickup','確認到倉庫取貨'),true));
  if(n>=4) work=item('Sophie → Liam',ids,done?'ok':'selected')+item(move?t('2 orders · Original scan kept','2 筆訂單 · 已保留原始掃描紀錄'):t('1 order · S0170025 stays with Sophie','1 筆訂單 · S0170025 仍由 Sophie 配送'),t('S0170029 remains on hold.','S0170029 仍暫停處理。'))+
- (done?item(t('Waiting for Liam','等待 Liam 取貨'),t('No pickup receipt yet.','尚未收到取貨確認。'),'warning'):actions(ch('send',move?t('Assign 2 orders','指派 2 筆訂單'):t('Assign 1 order','指派 1 筆訂單'),true)));
+ plan+(done?item(t('Waiting for Liam','等待 Liam 取貨'),t('No pickup receipt yet.','尚未收到取貨確認。'),'warning'):actions(ch('send',move?t('Assign 2 orders','指派 2 筆訂單'):t('Assign 1 order','指派 1 筆訂單'),true)));
  const right=panel(done?t('Practice receipt','練習結果'):t('Change Driver','更換司機'),done?t('Liam · Run sheet 48213','Liam · 運送計劃 48213'):queued(),work+(n&&!done?actions(back()):''),'results');
  return [...prompts[n],left+middle+right];
 }
 function batch(){
  const g=s.gap||2,added=s.step>=1,ready=s.a==='ready'&&s.b==='ready',review=s.step===2,done=s.step===3;
- const status=k=>({draft:t('Draft','草稿'),working:t('Simulating…','模擬中…'),ready:t('Ready to review','可供檢查'),saved:t('Assigned','已指派')})[s[k]];
+ const status=k=>({draft:t('Draft','草稿'),working:t('Checking route…','正在檢查路線…'),ready:t('Ready to review','可供檢查'),saved:t('Assigned','已指派')})[s[k]];
  const names={a:'Sophie · 48214',b:'Noah · 48400'};
  const desc={a:'S0170061 · '+t('After stop ','排在第 ')+g+t('',' 站之後'),b:'S0170062 · '+t('After stop 1','排在第 1 站之後')};
  const qty=Number(s.checkedA)+Number(s.checkedB);
- const card=k=>item(names[k]+' · '+status(k),desc[k],s[k]==='saved'?'ok':'selected')+
- (s[k]==='draft'?actions(ch('sim'+k,t('Simulate ','模擬 ')+(k==='a'?'Sophie':'Noah'),k==='a'||s.a!=='draft')):'');
+ const card=k=>item(names[k]+' · '+status(k),desc[k],s[k]==='saved'?'ok':'selected');
  const left=panel(t('Planned changes','規劃中的變更'),t('NSW PM · Two separate runs','NSW PM · 兩趟獨立的運送計劃'),item('S0170061',desc.a.split(' · ')[1]+' · Sophie')+item('S0170062','100 Bluewattle Crescent · Noah')+
  (!added?actions(ch('second',t('Add to Noah’s draft','加入 Noah 的草稿'),true)):''));
- const mid=panel(t('Simulation results','模擬結果'),t('Each run has its own result.','每趟運送計劃都有各自的結果。'),card('a')+(added?card('b'):'')+
+ const mid=panel(t('Route checks','路線檢查'),t('Each run has its own result.','每趟運送計劃都有各自的結果。'),card('a')+(added?card('b'):'')+
  (!review&&!done&&added?actions(ch('overlap',t('Try adding S0170061 to Noah','試著把 S0170061 也加給 Noah'))):'')+
  (s.clash?item(t('Already in Sophie’s draft','已在 Sophie 的草稿中'),t('S0170061 cannot be in two runs. Neither draft changed.','同一筆訂單不能重複指派，兩份草稿都沒有變更。'),'warning'):''));
  const choose=(k,flag)=>actions(ch('check'+k,(flag?'☑ ':'☐ ')+names[k]));
  const right=panel(done?t('Assignment results','指派結果'):t('Review and assign','檢查並指派'),done?t('One receipt per run','逐一確認每趟指派結果'):queued(),
- done?['a','b'].map(k=>item(names[k],desc[k]+' · '+(s[k]==='saved'?t('Confirmed','已確認'):t('Not submitted · Preview kept','未送出 · 已保留模擬結果')),s[k]==='saved'?'ok':'note')).join('')+'':
+ done?['a','b'].map(k=>item(names[k],desc[k]+' · '+(s[k]==='saved'?t('Confirmed','已確認'):t('Not submitted · Preview kept','未送出 · 已保留路線預覽')),s[k]==='saved'?'ok':'note')).join('')+'':
  review?item(t('Select what to assign','選擇要指派的項目'),t('Each run is checked separately. If a result is unclear, stop and check its status.','系統會逐趟確認。若結果不明，請先查詢狀態，再繼續指派。'),'note')+choose('a',s.checkedA)+choose('b',s.checkedB)+actions(qty?ch('commit',t('Assign selected (','指派已選項目（')+qty+t(')','）'),true):'',back()):
- ready?actions(ch('review',t('Review 2 changes','檢查 2 項變更'),true)):item(t('No changes sent','尚未送出變更'),t('Preview both routes to compare them.','先模擬兩趟路線，再一起核對。'),'note'),'results');
+ ready?actions(ch('review',t('Review 2 changes','檢查 2 項變更'),true)):item(t('No changes sent','尚未送出變更'),added?t('Review is available when both routes are ready.','兩趟路線都檢查完畢後，即可核對變更。'):t('Add the second order to check both routes.','加入第二筆訂單後，系統會自動檢查兩趟路線。'),'note'),'results');
  return [done?t('Check each result','逐一核對指派結果'):review?t('One confirmation, separate results','一次確認，分別查看結果'):t('Plan two changes together','一起規劃兩筆變更'),
- done?t('Only selected changes were assigned. Which driver received each order?','只有勾選的項目已指派。兩筆訂單分別由誰配送？'):review?t('Select both for this exercise. No other run is included.','這次練習請勾選兩趟運送計劃。其他計劃不會一起送出。'):ready?t('Compare both previews. Review does not send them.','核對兩份模擬結果。檢查時還不會送出。'):!added?t('Sophie’s change is staged. Add a second order to Noah’s run.','已暫存 Sophie 的變更。再將另一筆訂單加入 Noah 的運送計劃。'):t('Start both simulations. You can start the second while the first is running. An order cannot appear in both.','兩趟路線可以分別開始模擬，不必等第一趟完成。同一筆訂單不能排入兩趟路線。'),left+mid+right];
+ done?t('Only selected changes were assigned. Which driver received each order?','只有勾選的項目已指派。兩筆訂單分別由誰配送？'):review?t('Select both for this exercise. No other run is included.','這次練習請勾選兩趟運送計劃。其他計劃不會一起送出。'):ready?t('Compare both previews. Review does not send them.','核對兩趟路線。這一步還不會送出變更。'):!added?t('Sophie’s change is staged. Add a second order to Noah’s run.','已暫存 Sophie 的變更。再將另一筆訂單加入 Noah 的運送計劃。'):t('Both routes are being checked. An order can only go on one run.','系統正在檢查兩趟路線，同一筆訂單只能排入其中一趟。'),left+mid+right];
 }
 function recover(){
  const n=s.step,kind=s.kind,stock=kind==='stock',unknown=kind==='unknown',drop=stock||s.dropped;
@@ -93,15 +105,15 @@ function recover(){
  const middle=panel(t('Order check','核對訂單'),t('Practice scenarios','練習情境'),
  !n?actions(ch('stock',t('Out of stock','庫存不足'),true),ch('changed',t('Address changed','地址已變更')),ch('unknown',t('Confirmation delayed','尚未收到指派結果'))):
  unknown?item(t('S0170061 · Assigned to Sophie','S0170061 · 已指派給 Sophie'),t('Confirmed. Do not send again.','已確認，不必重送。'),'ok')+item('S0170062 → Noah',n===1?t('No receipt yet. Check before trying again.','尚未收到確認，請先查詢指派結果。'):t('Confirmed on readback. No retry needed.','查詢後確認已指派，不必重送。'),n===1?'warning':'ok'):
- item('S0170061',stock?t('Out of stock. Excluded from this assignment only. The order was not deleted.','已缺貨，這次不會指派。訂單仍保留在系統中。'):s.dropped?t('Removed from this draft only.','只從這份草稿移除，訂單仍保留。'):n===1?t('Address changed. The old preview is no longer valid.','地址已變更，原本的模擬結果已失效。'):t('Updated address: 9 Ironbark Glen Crescent.','新地址：9 Ironbark Glen Crescent。'),'warning')+
- item('S0170062 → Noah',t('Unaffected · Preview kept.','未受影響 · 已保留模擬結果。'),'note'));
+ item('S0170061',stock?t('Out of stock. Excluded from this assignment only. The order was not deleted.','已缺貨，這次不會指派。訂單仍保留在系統中。'):s.dropped?t('Removed from this draft only.','只從這份草稿移除，訂單仍保留。'):n===1?t('Address changed. The old preview is no longer valid.','地址已變更，請重新核對路線。'):t('Updated address: 9 Ironbark Glen Crescent.','新地址：9 Ironbark Glen Crescent。'),'warning')+
+ item('S0170062 → Noah',t('Unaffected · Preview kept.','未受影響 · 已保留路線預覽。'),'note'));
  const right=panel(t('Results','結果'),unknown?t('Check before retrying','先確認結果，避免重複指派'):n===4?t('Practice receipt','練習結果'):queued(),
  !n?item(t('Choose an example','選擇練習情境'),t('See how a late change affects the draft.','看看臨時異動會如何影響草稿。'),'note'):
  unknown?(n===1?actions(ch('status',t('Check status','查詢指派結果'),true)):item(t('Both assignments confirmed','兩筆指派皆已確認'),t('No duplicate assignment.','沒有重複指派。'),'ok')):n===1&&!stock?actions(ch('refresh',t('Refresh order','更新訂單資料'),true),ch('exclude',t('Remove from draft','從草稿移除'))):
- n<3?actions(drop?ch('remain',t('Review remaining order','檢查剩下的訂單'),true):ch('redo',t('Simulate updated route','重新模擬路線'),true)):
+ n<3?actions(drop?ch('remain',t('Review remaining order','檢查剩下的訂單'),true):ch('redo',t('Review updated route','核對更新後的路線'),true)):
  item(drop?'S0170062 → Noah':'S0170061 → Sophie · S0170062 → Noah',n===4?t('Confirmed','已確認'):t('Ready to assign','可以指派'),n===4?'ok':'selected')+
  (n===3?actions(ch('final',drop?t('Assign 1 order','指派 1 筆訂單'):t('Assign 2 orders','指派 2 筆訂單'),true)):'') ,'results');
- return [t('What changed before confirmation?','確認前發生了什麼變化？'),!n?t('Try each situation. Notice which part of the plan stays intact.','逐一試試這些情境，看看哪些變更會保留。'):unknown?t('No receipt is not a rejection. Check the result before sending anything again.','未收到確認不代表指派失敗。先查詢結果，避免重複送出。'):n===4?t('Check the receipt against the orders you chose.','對照原本要指派的訂單，核對指派結果。'):drop?t('S0170061 is out of this draft. Review the remaining order before assigning.','S0170061 已排除在這次指派之外。請先核對剩下的訂單。'):n===1?t('Refresh the changed order, or remove it from this draft without deleting it.','更新異動的訂單，或只從這份草稿移除，保留原始訂單。'):n===2?t('Only Sophie’s route needs a new preview.','只要重新模擬 Sophie 的路線。'):t('Check both orders before you assign.','指派前，先核對兩筆訂單。'),left+middle+right];
+ return [t('What changed before confirmation?','確認前發生了什麼變化？'),!n?t('Try each situation. Notice which part of the plan stays intact.','逐一試試這些情境，看看哪些變更會保留。'):unknown?t('No receipt is not a rejection. Check the result before sending anything again.','未收到確認不代表指派失敗。先查詢結果，避免重複送出。'):n===4?t('Check the receipt against the orders you chose.','對照原本要指派的訂單，核對指派結果。'):drop?t('S0170061 is out of this draft. Review the remaining order before assigning.','S0170061 已排除在這次指派之外。請先核對剩下的訂單。'):n===1?t('Refresh the changed order, or remove it from this draft without deleting it.','更新異動的訂單，或只從這份草稿移除，保留原始訂單。'):n===2?t('Only Sophie’s route needs a new preview.','只需重新核對 Sophie 的路線。'):t('Check both orders before you assign.','指派前，先核對兩筆訂單。'),left+middle+right];
 }
 function render(focus=true){
  document.documentElement.lang=zh?'zh-TW':'en';
@@ -114,7 +126,7 @@ function handle(k){
  if(modes.includes(k)){task=k;reset();}
  else if(k==='lang')zh=!zh;
  else if(k==='again')reset();
- else if(k==='back'){if(task==='transfer'&&s.step===4){s.scanned=null;go(2);}else {if(task==='transfer')s.scanned=null;go(s.step-1);}}
+ else if(k==='back'){if(task==='transfer'&&s.step===4){s.replan=false;s.scanned=null;go(2);}else {if(task==='transfer')s.scanned=null;go(s.step-1);}}
  else if(task==='place'){
   if(k==='choose')go(1);
   if(k.startsWith('gap')){s.gap=Number(k.slice(-1));go(2);}
@@ -126,14 +138,22 @@ function handle(k){
   if(k==='keep'){s.scanned=false;go(4);}
   if(k==='handover'){s.scanned=true;go(3);}
   if(k==='depot')go(4);
-  if(k==='send')go(5);
+  if((k==='preserve'||k==='replan')&&s.step===4)s.replan=k==='replan';
+  if(k==='send'&&s.step===4)go(5);
  }else if(task==='batch'){
-  if(k==='second')go(1);
-  if(k==='overlap')s.clash=true;
-  if(k==='sima'||k==='simb'){
-   const key=k.slice(-1),owner=s;s[key]='working';
-   setTimeout(()=>{if(s===owner&&s[key]==='working'){s[key]='ready';render();}},key==='a'?2700:1300);
+  if(k==='second'&&s.step===0){
+   go(1);
+   const owner=s;
+   for(const key of ['a','b']){
+    s[key]='working';
+    setTimeout(()=>{
+     if(s!==owner||s[key]!=='working')return;
+     s[key]='ready';
+     render(s.a==='ready'&&s.b==='ready');
+    },key==='a'?2700:1300);
+   }
   }
+  if(k==='overlap')s.clash=true;
   if(k==='review'&&s.a==='ready'&&s.b==='ready')go(2);
   if(k==='checka')s.checkedA=!s.checkedA;
   if(k==='checkb')s.checkedB=!s.checkedB;

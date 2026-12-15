@@ -16,7 +16,15 @@ test('Show the five-order risk before selecting Sophie, isolate one order and ne
   assert.equal(g.steps.at(-1).prompts[0].target,'ed-line-drv-05');
 });
 test('Weekly practice reviews and discards; the existing driver tour offers a direct switch',()=>{
-  assert.deepEqual(actions('roster-auto-assign'),['roster-view-shift','alloc-auto','alloc-review','alloc-confirm-back','alloc-discard']);
+  const g=guide('roster-auto-assign');
+  const driver=g.steps[4].prompts[0].target;
+  assert.match(driver,/button.*alloc-name-.*:not\(\.bad\)/);
+  assert.deepEqual(actions(g.id),['roster-view-shift','alloc-auto',driver,'alloc-release','alloc-review','alloc-confirm-back','alloc-discard','roster-view-driver']);
+  assert.equal(g.steps[6].prompts[0].target,'alloc-summary');
+  assert.equal(g.steps.at(-1).prompts[0].target,'roster-week-board');
+  for(const step of [g.steps.at(-1),guide('roster').steps[0]]){
+    for (const key of ['text','textZh']) for (const word of ['Free','On duty','Available']) assert.ok(step.prompts[0][key].includes(word));
+  }
   assert.equal(guide('roster').steps[1].relatedTour,'roster-auto-assign');
   assert.ok(guide('roster-auto-assign').restartFresh);
 });

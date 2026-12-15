@@ -402,7 +402,12 @@ const PAGE_TOUR_CLICKS = new Set([
   'exact:rs-reorder-cancel',
   'exact:rs-tr-drv-03',
   'exact:rs-stop-2',
-  'exact:rs-proof-toggle',
+  'css:a[data-testid="stat-pending"]',
+  'exact:rp-regions-toggle',
+  'exact:rp-region-reg-west',
+  'exact:rp-shift-new',
+  'css:[data-testid="rp-shift-editor"][data-shift="new"] [data-testid="rp-day-5"]',
+  'exact:rp-shift-cancel',
   'exact:rs-order-items-S0170044',
   'exact:rs-open-order-S0170044',
 ]);
@@ -610,12 +615,12 @@ test('Route Planning teaches Delivery shifts, the timeline, Shift rules, map col
   const tour = tours.find((item) => item.id === 'route-planning');
   assert.deepEqual(tour.locales, ['en', 'zh-TW']);
   const targets = tour.steps.flatMap((step) => step.prompts.map((prompt) => prompt.target));
-  for (const target of ['rp-shifts', 'rp-shift-actions', 'rp-shift-add', 'rp-times', 'rp-days', 'rp-shift-rules', 'rp-shift-apply', 'rp-map-colour', 'rp-tool-draw', 'rp-footer', 'rp-undo', 'rp-allocate'])
+  for (const target of ['rp-region-reg-west','rp-area-box','rp-map-colour','rp-shift-new','rp-shift-name','css:[data-testid="rp-shift-editor"][data-shift="new"] [data-testid="rp-day-5"]','rp-times','rp-shift-rules','rp-shift-cancel','rp-footer'])
     assert.ok(targets.includes(target), target);
   // The retired anchors of Days and times and Create Shift are gone.
   assert.ok(!targets.includes('create-shift-save'));
   assert.deepEqual(validateTours([tour]), []);
-  assert.ok(tour.steps.every((step) => step.advanceOn === 'next'), 'the tour only explains');
+  assert.deepEqual(tour.steps.filter(step => step.advanceOn === 'click').map(step => step.prompts[0].target), ['rp-region-reg-west','rp-shift-new','css:[data-testid="rp-shift-editor"][data-shift="new"] [data-testid="rp-day-5"]','rp-shift-cancel']);
 });
 
 // OM, Order Status and Run Sheets (11 Dec 2026): bilingual, the order-action words of the Demo, and never a retired one.
@@ -696,7 +701,7 @@ test('Run Sheets only views and links to Order Status; Order Status teaches Repo
   const rs = byId['run-sheets'];
   assert.ok(!all(rs).some((target) => /rs-edit|os-delivery-edit|rs-report-|order-edit-/.test(target)), 'no edit or report control on a Run Sheet');
   assert.ok(clickTargets(rs).map(normalised).includes('exact:rs-open-order-S0170044'), 'the order link to Order Status');
-  assert.ok(rs.steps.some((step) => step.route === '/run-management/run-sheets/48213' && normalised(step.prompts[0].target) === 'exact:rs-proof'), 'proof of delivery on a run on the road');
+  assert.ok(!all(rs).some(target => /rs-proof/.test(target)), 'proof only in Order Status');
   assert.equal(rs.steps.at(-1).route, '/run-management/order-status/S0170044');
   // The original Reorder Stops workflow: Reorder Stops, drag in the draft, Simulate (explained), then Cancel to leave.
   // calibration: deleting the rs-reorder-simulate step turned this red; restored byte-identical (cmp).

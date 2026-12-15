@@ -85,12 +85,12 @@
   inset: -4px;
   border-radius: 12px;
   pointer-events: none;
-  animation: sgt-pulse 1.2s ease-out 2 both;
+  animation: sgt-pulse 3s ease-out infinite;
 }
 @keyframes sgt-pulse {
   0% { box-shadow: 0 0 0 1px #fff, 0 0 0 4px #003df2; opacity: 1; }
-  45% { box-shadow: 0 0 0 6px #fff, 0 0 0 10px #003df2; opacity: .9; }
-  100% { box-shadow: 0 0 0 12px #fff, 0 0 0 16px #003df2; opacity: 0; }
+  20% { box-shadow: 0 0 0 6px #fff, 0 0 0 10px #003df2; opacity: .9; }
+  46%, 100% { box-shadow: 0 0 0 12px #fff, 0 0 0 16px #003df2; opacity: 0; }
 }
 .sgt-tip [data-sgt="next"] {
   position: relative;
@@ -102,11 +102,11 @@
 }
 .sgt-tip[data-placed] [data-sgt="next"] span {
   display: inline-block;
-  animation: sgt-point 1.2s ease-in-out 2 both;
+  animation: sgt-point 3s ease-in-out infinite;
 }
 @keyframes sgt-point {
-  0%, 100% { transform: translateX(0); }
-  45% { transform: translateX(5px); }
+  0%, 46%, 100% { transform: translateX(0); }
+  20% { transform: translateX(5px); }
 }
 .sgt-root[data-reminded] .sgt-tip__hint,
 .sgt-root[data-reminded] .sgt-tip [data-sgt="next"] {

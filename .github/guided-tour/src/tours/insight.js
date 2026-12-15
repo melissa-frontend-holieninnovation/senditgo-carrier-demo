@@ -6,7 +6,7 @@
 //   back     true: a Back button beside Next.
 // This tour only explains: it opens Hours Worked, Operational Exceptions and two tabs, and never saves, exports or
 // filters anything. It teaches the page's own controls: the three tabs and their metrics, the hover help, Find a card
-// (which searches all 20 metrics), Search driver name (which filters the Drivers table and records only), the existing
+// (which searches visible metrics), Search driver name (which filters the Drivers table and records only), the existing
 // Export Table and Export Chart, and the Operational Exceptions breakdown (one amber tone per category, not a ranking).
 
 export const insight = {
@@ -72,8 +72,8 @@ export const insight = {
           labelZh: '工作時數',
           kind: 'hotspot',
           side: 'right',
-          text: 'Select **Hours Worked** to open its chart, its drivers and Driver Weekly Records.',
-          textZh: '選擇**工作時數**，開啟其圖表、司機明細與司機每週紀錄。',
+          text: 'Select **Hours Worked** to compare drivers, then see their daily hours below the chart.',
+          textZh: '選擇**工作時數**，比較各司機的時數，再到圖表下方查看每日明細。',
         },
       ],
     },
@@ -89,8 +89,8 @@ export const insight = {
           labelZh: '工作時數',
           kind: 'callout',
           side: 'right',
-          text: 'Hover over a metric, or move to it with the Tab key, to read what it measures and how the week compares.',
-          textZh: '將游標移到指標上，或用 Tab 鍵移到指標，即可查看計算方式及本週的比較結果。',
+          text: 'Hover over a metric or use Tab to read its definition. Each bar here compares one driver’s hours with the plan.',
+          textZh: '將游標移到指標上，或按 Tab 鍵查看說明。每根長條都能用來比較一位司機的實際時數與預定時數。',
         },
       ],
     },
@@ -106,8 +106,8 @@ export const insight = {
           labelZh: '尋找指標',
           kind: 'callout',
           side: 'left',
-          text: '**Find a card** searches all 20 metrics by name, meaning or question, in English or Chinese. Choose one to open its tab.',
-          textZh: '**尋找指標**可依名稱、意義或問題搜尋全部 20 項指標，中英文皆可。選擇結果即可開啟對應頁籤。',
+          text: 'In **Find a card**, a search for “fuel” finds **Fuel Estimate**. Selecting it opens Operational Cost and highlights the card.',
+          textZh: '在**尋找指標**輸入「fuel」或「燃料」，即可找到**燃料費用估算**。選取後會切換到「營運成本」並標示該卡片。',
         },
       ],
     },
@@ -124,8 +124,8 @@ export const insight = {
           kind: 'callout',
           // Left of the field, over the table head: above it the prompt would cover the chart's week labels.
           side: 'left',
-          text: "**Search driver name** filters the Drivers table, not the fleet total. Clear the search to bring all drivers back.",
-          textZh: "**搜尋司機姓名**只篩選司機表格，不會改變車隊合計。清除搜尋即可再次查看所有司機。",
+          text: '**Search driver name** narrows the daily hours table. Select a day’s hours to check the details.',
+          textZh: '用**搜尋司機姓名**篩選每日工時表，點選某天的時數即可查看明細。',
         },
       ],
     },
@@ -225,8 +225,8 @@ export const insight = {
           label: 'Routing Plan metrics',
           labelZh: '路線規劃指標',
           kind: 'callout',
-          text: '**Routing Plan** shows how the routes ran: GPS Route Coverage, Time Between Stops, On-Time Delivery Rate, Delivery Statistics and Speed Compliance.',
-          textZh: '**路線規劃**呈現路線執行情況：GPS 路線涵蓋率、站點間時間、準時配送率、配送統計與車速合規。',
+          text: '**Time Between Stops** can include time that is neither recorded travel nor dwell. GPS gaps or time offline can explain the difference.',
+          textZh: '**站點間時間**不一定等於行駛時間與停留時間的總和。GPS 訊號中斷或裝置離線都可能造成差異。',
         },
       ],
     },
@@ -257,8 +257,8 @@ export const insight = {
           label: 'Operational Cost metrics',
           labelZh: '營運成本指標',
           kind: 'callout',
-          text: '**Operational Cost** shows estimates for fuel and tolls. Route Evidence, Cost per Delivery and Total Cost stay unavailable until the data arrives.',
-          textZh: '**營運成本**呈現燃料與過路費的估算。路線證據、每筆配送成本與總成本在收到資料前維持無法提供。',
+          text: '**Operational Cost** shows fuel and toll estimates. These are estimates, not invoices.',
+          textZh: '**營運成本**顯示燃料費用與過路費的估算值，實際金額請以帳單為準。',
         },
       ],
     },

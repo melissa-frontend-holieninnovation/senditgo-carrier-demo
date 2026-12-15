@@ -55,6 +55,10 @@ async function verifyCues(active, step, zh, key) {
       const visibleTips = tips.filter(el => getComputedStyle(el).visibility === 'visible');
       const frames = rings.filter(el => el.hasAttribute('data-placed'));
       if (root.querySelectorAll('.sgt-ring--pulse[data-placed],.sgt-tip[data-placed] [data-sgt="next"]').length !== 1) return 'expected exactly one action cue';
+      const cue = root.querySelector('.sgt-ring--pulse[data-placed],.sgt-tip[data-placed] [data-sgt="next"]');
+      const style = getComputedStyle(cue,'::after');
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches &&
+          (style.animationName !== 'sgt-pulse' || style.animationIterationCount !== 'infinite')) return 'missing repeating cue';
       const collides = (a,b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
       for (const [i, tip] of visibleTips.entries()) {
         const box = tip.getBoundingClientRect();
@@ -117,14 +121,25 @@ async function walk(tour, zh = false) {
     const root = await openTour(page, tour, 1, zh);
     await root.locator('.sgt-tip--main:visible').waitFor();
     const before = await operationalData(page);
-    let coverage;
+    let coverage, afterAuto;
     let inspected;
     let factsSeen = false;
     for (const [index, step] of tour.steps.entries()) {
       const number = index + 1;
       if (tour.restartFresh) console.log('Practice',tour.id,language,number);
       const active = page.locator(`${rootSelector}[data-tour="${tour.id}"][data-step="${number}"][data-state="step"]`);
+      if (tour.id === 'dispatcher-day' && number === 6) {
+        await page.locator(rootSelector+'[data-tour="dispatcher-day"]:is([data-step="6"],[data-step="7"])[data-state="step"]').waitFor();
+        if (!(await active.count())) {
+          assert(await page.getByTestId('om-left-rail').isVisible());
+          continue;
+        }
+      }
       await active.waitFor();
+      if (tour.id === 'dispatcher-day' && number === 3) {
+        await page.getByTestId('pending-section-toggle').waitFor();
+        await page.locator('[data-testid^="pending-select-"]').first().waitFor();
+      }
       const prompt = step.prompts[0];
       const main = active.getByRole('dialog');
       const target = page.locator(toSelector(prompt.target)).filter({ visible: true }).first();
@@ -166,13 +181,26 @@ async function walk(tour, zh = false) {
       }
       if (tour.id === 'roster-auto-assign') {
         if (number === 2) coverage = await id('alloc-count').innerText();
-        if (number === 4) await id('alloc-foot').waitFor();
-        if (number === 6) assert(await id('alloc-changes').locator('li').count() > 0);
-        if (number === 9) {
+        if (number === 4) {
+          await id('alloc-foot').waitFor();
+          afterAuto = Number.parseInt(await id('alloc-count').innerText(),10);
+          assert(afterAuto > 0);
+        }
+        if (number === 6) {
+          await id('alloc-replacing').waitFor();
+          assert(await id('alloc-panel-apply').isDisabled());
+        }
+        if (number === 7) {
+          assert.equal(Number.parseInt(await id('alloc-count').innerText(),10), afterAuto-1);
+          assert.equal(await id('alloc-panel').count(),0);
+        }
+        if (number === 9) assert(await id('alloc-changes').locator('li').count() > 0);
+        if (number === 12) {
           assert.equal(await id('alloc-count').innerText(), coverage);
           assert.equal(await id('alloc-foot').count(),0);
           assert.equal(await id('alloc-confirmed').count(),0);
         }
+        if (number === 14) await id('roster-week-board').waitFor();
       }
       if (tour.id === 'express-dispatch') {
         if (number >= 3 && number <= 8) {
@@ -230,7 +258,7 @@ async function walk(tour, zh = false) {
       }
       if (tour.id === 'run-sheets') {
         if (readOnlyRunSheets && route.startsWith('run-management/run-sheets')) {
-          const hidden = ['rs-stop-actions','rs-stop-open-om','rs-reorder','rs-optimise','rs-footer','rs-retry-sync','rs-express-dispatch'];
+          const hidden = ['rs-proof','rs-proof-toggle','os-pod','os-no-pod','rs-stop-actions','rs-stop-open-om','rs-reorder','rs-optimise','rs-footer','rs-retry-sync','rs-express-dispatch'];
           for (const name of hidden) assert.equal(await id(name).count(), 0, name + ' must not render');
           assert.equal(await page.locator('[data-testid^="rs-action-"], [data-testid^="rs-assign-"]').count(), 0);
           if (number === 4) assert(await id('rs-open-order-S0170024').isVisible());
@@ -240,8 +268,12 @@ async function walk(tour, zh = false) {
         if (number === tour.steps.length) assert.match(route, /order-status\/S0170044$/);
       }
       if (tour.id === 'route-planning') {
-        if (number === 3) assert.equal(await id('rp-shift-editor').count(), 1);
-        if (number === 6) assert.equal(await target.getByRole('radio').count(), 6);
+        if (number === 2) assert.equal(await id('rp-region-reg-west').getAttribute('aria-current'), 'true');
+        if (number === 3) assert.equal(await target.getByRole('radio').count(), 6);
+        if (number === 5) assert.equal(await id('rp-shift-editor').getAttribute('data-shift'), 'new');
+        if (number === 6) assert.equal(await id('rp-day-5').getAttribute('aria-checked'), 'true');
+        if (number === 7) assert.equal(await id('rp-day-5').getAttribute('aria-checked'), 'false');
+        if (number === 10) assert.equal(await id('rp-shift-editor').count(), 0);
       }
       if (tour.id === 'insight' && number === 10) {
         const parts = await target.locator('.sb-seg[data-part]').evaluateAll(nodes =>
@@ -420,6 +452,11 @@ async function checkInsightLanguage() {
     const root = page.locator(`${rootSelector}[data-tour="insight"]`);
     const at = (state) => page.locator(`${rootSelector}[data-tour="insight"][data-step="${number}"][data-state="${state}"]`);
     await at('step').waitFor();
+    await page.getByTestId('driver-hours-chart').waitFor();
+    assert.equal((await page.getByTestId('insight-card-value-hoursWorked').textContent()).trim(),'By driver');
+    assert.ok(await page.getByTestId('driver-hours-chart').locator('g[data-driver]').count() > 0);
+    assert.equal(await page.getByTestId('insight-row-all').count(),0);
+    assert.ok(await page.getByTestId('insight-driver-table').locator('[data-cell]').count() > 0);
     await page.getByTestId('insight-driver-search').fill('Dale');
     await page.waitForFunction(() => new URLSearchParams(location.search).get('dq') === 'Dale');
     await page.getByTestId('account-button').click();
@@ -557,7 +594,7 @@ async function checkPlacementDraft() {
 // Follow the optional actions that change the controls under a running guide.
 // Use an isolated context and leave without submitting or saving anything.
 async function optionalActions() {
-  for (const [key, first] of [['order-status', 8], ['route-planning', 4]]) {
+  for (const [key, first] of [['order-status', 8], ['route-planning', 8]]) {
     const page = await browser.newPage(options);
     page.setDefaultTimeout(15000);
     try {
@@ -567,7 +604,9 @@ async function optionalActions() {
       const id = k => page.getByTestId(k);
       for (let n = 1; n < first; ++n) {
         await at(n).waitFor();
-        await page.keyboard.press('Enter');
+        const st = tour.steps[n-1];
+        if (st.advanceOn === 'click') await page.locator(toSelector(st.prompts[0].target)).filter({visible:true}).first().click();
+        else await page.keyboard.press('Enter');
       }
       await at(first).waitFor();
       const before = await operationalData(page);
@@ -593,7 +632,7 @@ async function optionalActions() {
         assert(await id('rp-shift-apply').isEnabled());
         await id('rp-shift-cancel').click();
         await root.locator('.sgt-card--unavailable [data-sgt="continue"]').click();
-        await at(6).waitFor();
+        await at(10).waitFor();
         assert.equal(await id('rp-shift-editor').count(), 0);
       }
       assert.deepEqual(await operationalData(page), before, key + ' draft leaked');
@@ -694,6 +733,48 @@ async function checkDelayDelivery() {
   }
 }
 
+// Smoke: call await checkOMHandover(false); await checkOMHandover(true);
+// Requires working demo map. No persistent operation, including no final Assign.
+async function checkOMHandover(zh) {
+  const page = await browser.newPage({...options,viewport:{width:1680,height:900}});
+  page.setDefaultTimeout(15000);
+  try {
+    const id=k=>page.getByTestId(k);
+    const open=new URL('run-management/order-management/',base);
+    if(zh)open.searchParams.set('lang','zh-TW');
+    await page.goto(open.href,{waitUntil:'domcontentloaded'});
+    await id('om-view-toggle').locator('button[data-value="list"]').click();
+    await id('om-overview-plan-48214').click();
+    const row=id('stop-list-plan-48214').locator('[data-testid^="stop-row-"]').filter({hasText:'S0170025'}).first();
+    await row.waitFor();
+    const before=await operationalData(page);
+    await row.getByRole('button',{name:/^Change Driver$/i}).first().click();
+    const dock=id('om-placement-bar');
+    await dock.waitFor();
+    const receiving=id('om-receiving-run');
+    const labels=await receiving.locator('option').allTextContents();
+    const onRoute=labels.findIndex(label=>label.includes(zh?'配送中':'On route'));
+    assert(onRoute>0,'an eligible on-route receiver must be selectable');
+    await receiving.selectOption({index:onRoute});
+    await id('om-handover-notice').waitFor();
+    await id('om-scan-review').waitFor();
+    await id('om-stop-position').selectOption({index:1});
+    const apply=id('om-placement-apply');
+    assert.equal(await apply.isDisabled(),true);
+    await id('om-override-scan').click();
+    assert.equal(await apply.isEnabled(),true);
+    assert.equal((await apply.textContent()).trim(),zh?'指派':'Assign');
+    assert.equal(await id('om-route-recommendation').count(),1);
+    await dock.locator('input[name="route-policy"]').last().check();
+    await dock.locator('input[name="route-policy"]').first().check();
+    await page.setViewportSize({width:390,height:720});
+    await id('om-keep-scanned').scrollIntoViewIfNeeded();
+    await id('om-keep-scanned').click();
+    await dock.waitFor({state:'hidden'});
+    assert.deepEqual(await operationalData(page),before);
+  } finally {await page.close();}
+}
+
 async function checkDispatchExample(zh) {
   const context = await browser.newContext(options);
   try {
@@ -708,13 +789,20 @@ async function checkDispatchExample(zh) {
     const matches=async (en,tw)=>{const body=await page.locator('main').innerText();assert(body.includes(zh?tw:en),body);};
     await click('choose','gap2','lang','lang','now');
     await matches('Assigned · Stop 3','已指派 · 第 3 站');
-    await click('again','choose','gap2','stage','second','sima','simb','overlap');
+    await click('again','choose','gap2','stage','second','overlap');
+    assert.equal(await page.locator('[data-action^="sim"]').count(), 0);
     await matches('Neither draft changed','兩份草稿都沒有變更');
     await click('review','commit');
     assert.equal(await page.locator('.results .ok').count(),2);
     await click('transfer','pick','receive','keep','send');
     await matches('S0170025 stays with Sophie','S0170025 仍由 Sophie 配送');
-    await click('again','pick','receive','handover','depot','send');
+    await click('again','pick','receive','handover','depot');
+    await matches('Recommendation: keep existing stop order','建議保留原有站點順序');
+    assert.equal(await button('preserve').getAttribute('aria-pressed'),'true');
+    await click('replan');
+    assert.equal(await button('replan').getAttribute('aria-pressed'),'true');
+    await click('send');
+    await matches('Original scan kept','已保留原始掃描紀錄');
     await matches('No pickup receipt yet','尚未收到取貨確認');
     await click('recover','stock','remain','final');
     await matches('The order was not deleted','訂單仍保留在系統中');
@@ -726,20 +814,23 @@ async function checkDispatchExample(zh) {
     await matches('No retry needed','不必重送');
     assert.deepEqual(requests,[]);
     assert.deepEqual(await operationalData(page),{});
-    console.log('OM practice: position, simultaneous simulation, overlap, both scan choices, stock, address and receipts passed',zh?'zh-TW':'en');
+    console.log('OM practice: position, automatic parallel checks, remaining-stop choices, overlap, both scan choices, stock, address and receipts passed',zh?'zh-TW':'en');
   } finally {await context.close();}
 }
 
 try {
   await checkDispatchExample(false);
   await checkDispatchExample(true);
-  for (const tour of tours.filter(t=>t.restartFresh)) { await walk(tour); await walk(tour, true); }
+  await checkOMHandover(false);
+  await checkOMHandover(true);
+  const priority = t => t.restartFresh || ['route-planning','run-sheets','insight','dispatcher-day'].includes(t.id);
+  for (const tour of tours.filter(priority)) { await walk(tour); await walk(tour, true); }
   await checkDelayDelivery();
   const failures = await practice(browser, base, options, false);
   await checkMapUnavailable();
   await checkPlacementDraft();
-  for (const tour of tours.filter(t=>!t.restartFresh)) await walk(tour);
-  for (const tour of tours.filter(t=>!t.restartFresh)) await walk(tour, true);
+  for (const tour of tours.filter(t=>!priority(t))) await walk(tour);
+  for (const tour of tours.filter(t=>!priority(t))) await walk(tour, true);
   await optionalActions();
   await checkInsightLanguage();
   await checkRosterEditorOpenedEarly();

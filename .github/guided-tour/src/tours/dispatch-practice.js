@@ -73,6 +73,16 @@ export const rosterAuto = {
     explain('alloc-summary','Weekly Allocation','本週排班概況',
       'Compare the new count with the starting count. A vacancy means a shift still needs a driver.',
       '和剛才的人數比一比。還有哪些班次缺人？'),
+    use('css:[data-testid^="alloc-cell-"]:not(:has(.muted.small)) button[data-testid^="alloc-name-"]:not(.bad)','Assigned driver','已排班的司機',
+      'This driver can’t work this shift. Select the highlighted name to adjust just this position.',
+      '假設這位司機臨時無法出勤。點選標示的姓名，單獨調整這個班次的名額。',
+      {skipWhen:'alloc-replacing',unavailable:finish('alloc-grid','There is no filled position to practise on. Check the vacancies in By shift.','目前沒有可供練習的已排名額。請在 By shift（依班次）查看空缺。')}),
+    use('alloc-release','Release Position','Release Position（空出名額）',
+      'Choose **Release Position** to take this driver off the shift in the draft. The saved roster won’t change.',
+      '點選 **Release Position**（空出名額），將這位司機從這個班次移出。這只會修改草稿，不影響已儲存的班表。'),
+    explain('alloc-summary','Weekly Allocation','本週排班概況',
+      'There’s one more vacancy. To fill it, you’d select the vacancy and choose an available driver.',
+      '現在多了一個空缺。要補人時，點選空缺，再選擇該時段能出勤的司機。'),
     use('alloc-review','Review And Confirm','Review And Confirm（檢視排班草稿）',
       'Select **Review And Confirm** to open the proposed changes. This first button does not save the roster.',
       '點選 **Review And Confirm**，查看建議調整的班次。這一步還不會儲存班表。',
@@ -87,8 +97,14 @@ export const rosterAuto = {
       'Choose **Discard Changes** to remove the practice draft and restore the original assignments.',
       '點選 **Discard Changes**（捨棄變更），回到試排前的班表。'),
     explain('alloc-count','Driver positions','已安排的名額',
-      'Check that the original count is back. What would you check before confirming a real roster?',
-      '確認人數已回到試排前的數字。正式排班時，你會先核對哪些資料再確認？')
+      'Check that the original count is back. Both the automatic and manual changes have been discarded.',
+      '確認已排人次回到原本的數字。自動排班和手動調整的內容都已捨棄。'),
+    use('roster-view-driver','By driver','By driver（依司機）',
+      'Select **By driver** to check who has a run today.',
+      '切換到 **By driver**（依司機），查看今天哪些司機已有運送計劃。',{skipWhen:'roster-week-board'}),
+    explain('roster-week-board','Weekly roster','每週班表',
+      'Today, **Free** means no run sheet and **On duty** means there is one. On other days, **Available** can include drivers who already have a run.',
+      '今天的 **Free** 表示尚無運送計劃，**On duty** 表示已有運送計劃。其他日期列在 **Available** 的司機，也可能已有運送計劃。')
   ],
   end:{title:'The original roster is unchanged',titleZh:'原本的班表沒有變更',text:'Auto-Assign suggests a weekly roster. Review the changes and any vacancies before deciding whether to confirm.',textZh:'自動排班會先產生一週的排班草稿。確認前，先核對人員異動和剩下的空缺。'}
 };

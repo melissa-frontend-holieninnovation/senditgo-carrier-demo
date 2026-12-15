@@ -28,7 +28,7 @@ export const dispatcherDay = {
   titleZh: '調度員的一天',
   locales: ['en', 'zh-TW'],
   // Walked down to this width. Narrower than that the demo starts folding the
-  // Run Management tabs away, and steps 5, 8 and 10 ask for a click on one.
+  // Run Management tabs away, and steps 3, 5, 8 and 10 ask for a click on one.
   minWidth: 1024,
   steps: [
     {
@@ -42,8 +42,8 @@ export const dispatcherDay = {
           label: "Today's numbers",
           labelZh: '今日數據',
           kind: 'callout',
-          text: "**Today's numbers**: drivers on shift, Run Sheets, stops done and Unallocated Orders.",
-          textZh: '**今日數據**：當班司機、運送計劃、已完成站點及未分配訂單。',
+          text: "Check how many drivers are on shift and how many stops they’ve finished today.",
+          textZh: '先看今天有幾位司機當班，以及已完成幾個站點。',
         },
         {
           target: 'home-list-panel',
@@ -51,8 +51,8 @@ export const dispatcherDay = {
           labelZh: '運送計劃與訂單',
           kind: 'callout',
           side: 'left',
-          text: "Today's **Run Sheets** and **Orders**. The ones that need attention are listed first.",
-          textZh: '今天的**運送計劃**和**訂單**，需要處理的項目排在前面。',
+          text: 'Check **Run Sheets** and **Orders** here. Items needing attention come first.',
+          textZh: '這裡列出**運送計劃**和**訂單**，需要處理的項目排在前面。',
         },
       ],
     },
@@ -61,33 +61,32 @@ export const dispatcherDay = {
       page: 'Home',
       pageZh: '首頁',
       advanceOn: 'click',
-      skipWhen: 'nav-child-route-planning',
       prompts: [
         {
-          target: 'nav-run-management',
-          label: 'Run Management',
-          labelZh: '配送管理',
+          target: 'css:a[data-testid="stat-pending"]',
+          label: 'Unallocated Orders',
+          labelZh: '未分配訂單',
           kind: 'hotspot',
-          side: 'right',
-          text: 'Open **Run Management**. Planning, assigning and tracking all live here.',
-          textZh: '開啟 **Run Management**（配送管理），查看路線規劃、指派與配送進度。',
+          side: 'bottom',
+          text: 'Select **Unallocated Orders** to see which orders are waiting for a driver.',
+          textZh: '點選 **Unallocated Orders**（未分配訂單），查看哪些訂單還沒指派司機。',
         },
       ],
     },
     {
-      route: '/',
-      page: 'Home',
-      pageZh: '首頁',
+      route: '/run-management/order-management',
+      page: 'Order Management',
+      pageZh: '訂單管理',
       advanceOn: 'click',
       prompts: [
         {
-          target: 'nav-child-route-planning',
+          target: 'tab-route-planning',
           label: 'Route Planning',
           labelZh: '路線規劃',
           kind: 'hotspot',
-          side: 'right',
-          text: 'Start with **Route Planning**: where each region delivers, and when.',
-          textZh: '先到 **Route Planning**（路線規劃），查看各區域的配送範圍與時間。',
+          side: 'bottom',
+          text: 'Your orders are on the left. Before assigning them, open **Route Planning** to check the delivery area and times.',
+          textZh: '未分配訂單列在左側。指派前，先開啟 **Route Planning**（路線規劃）確認配送範圍和時間。',
         },
       ],
     },

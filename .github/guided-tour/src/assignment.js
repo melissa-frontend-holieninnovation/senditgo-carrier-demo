@@ -26,15 +26,15 @@ export function readAssignment(bar, zh) {
   else if (problem || apply?.disabled) next = say('Check the issue on the map before continuing.', '請先查看地圖上的提示。');
   else if (apply) next = selected
     ? say('Review the shift, then select Create run sheet.', '確認班次後，選擇 Create run sheet（建立運送計劃）。')
-    : say('Review the stop, then select Apply changes.', '確認站點後，選擇 Apply changes（套用變更）。');
+    : say('Review the stop, then select Assign.', '確認站點後，選擇 Assign（指派）。');
   else if (existing) next = say('Select a + on the map or choose the stop position by address.', '選擇地圖上的 ＋，或依地址選擇停靠順序。');
   else if (selected) next = say('Choose an eligible shift for this driver.', '選擇這位司機可用的班次。');
   else if (heading === 'No eligible routes') next = say('No eligible routes. Nothing has been assigned.', '沒有可用的路線，訂單尚未指派。');
   else if (heading === 'Choose a driver') next = say('Choose a driver for a new run sheet.', '選擇司機以建立運送計劃。');
-  else next = say('Choose a driver’s route on the map.', '在地圖上選擇司機的路線。');
+  else next = say('Choose a receiving run or select a route on the map.', '選擇接手的配送趟次，或點選地圖上的路線。');
   return {
     order, target, detail: selected ? shift : position, next,
-    status: busy ? say('Applying…', '套用中…') : say('Draft', '草稿'),
+    status: busy ? say('Assigning…', '指派中…') : say('Draft', '草稿'),
     label: say('Assign order', '指派訂單'),
   };
 }

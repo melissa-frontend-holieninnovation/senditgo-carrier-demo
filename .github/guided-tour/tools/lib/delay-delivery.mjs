@@ -1,3 +1,7 @@
+import { patchInsight } from './insight-au.mjs';
+import { patchRS } from './rs-au.mjs';
+import { patchHome } from './home-au.mjs';
+import { patchOM } from './om-au.mjs';
 // The public mirror ships a built app. Adapt only this verified release in
 // the disposable Pages directory, never in the upstream checkout. Retire
 // this adapter when the upstream app ships a single optional-date action.
@@ -11,7 +15,7 @@ const digest = text => createHash('sha256').update(text).digest('hex');
 const expected = 'df1dbc5241f244d2eec06f1ee09e23770789eef3305fc734f58079110eceacef';
 export function consolidate(source) {
   if (!source.includes('Return to Unallocated')) {
-    if (readOnlyRunSheets) assert(source.includes('View stops and proof of delivery. Open an order in Order Status to make changes.'), 'Recheck Run Sheets for the new upstream release');
+    if (readOnlyRunSheets) assert(source.includes('View stops and orders. Open an order in Order Status to see proof of delivery or make changes.') || source.includes('View stops and proof of delivery. Open an order in Order Status to make changes.'), 'Recheck Run Sheets for the new upstream release');
     return source;
   }
   assert.equal(digest(source), expected, 'Recheck the upstream delay actions before publishing a different build');
@@ -79,10 +83,20 @@ export async function applyCarrierDelay(directory) {
   const path = join(directory, entry);
   const before = await readFile(path, 'utf8');
   assert.equal(inventory[entry], digest(before), 'Carrier app integrity');
-  const after = consolidate(before);
-  if (after === before) return;
-  inventory[entry] = digest(after);
-  await writeFile(path, after);
+  const changes = [[entry, patchOM(patchRS(consolidate(before)))]];
+  for (const [chunk, patch] of [['InsightPage', patchInsight], ['ActionPage', patchHome]]) {
+    const matches = Object.keys(inventory).filter(k => k.startsWith('assets/' + chunk + '-') && k.endsWith('.js'));
+    assert.equal(matches.length, 1, 'Recheck ' + chunk + ' chunk');
+    const name = matches[0];
+    const input = await readFile(join(directory, name), 'utf8');
+    assert.equal(inventory[name], digest(input), chunk + ' integrity');
+    changes.push([name, patch(input)]);
+  }
+  for (const [name, code] of changes) {
+    if (inventory[name] === digest(code)) continue;
+    await writeFile(join(directory, name), code);
+    inventory[name] = digest(code);
+    console.log('Carrier:', name, inventory[name]);
+  }
   await writeFile(inventoryPath, JSON.stringify(inventory, null, 2) + '\n');
-  console.log('Carrier: one Delay Delivery action, optional date', inventory[entry]);
 }
