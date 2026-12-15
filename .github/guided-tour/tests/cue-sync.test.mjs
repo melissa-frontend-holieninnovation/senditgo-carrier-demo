@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readOnlyRunSheets } from '../src/tours/run-sheets.js';
 import { tours } from '../src/tours/index.js';
 import * as engine from '../src/engine.js';
 
@@ -17,8 +18,18 @@ test('Map/List describes the switch, not an unrelated marker',()=>{
 test('a disabled action explains its prerequisite and a finished record is not an action menu',()=>{
   const move=at('run-sheets','rs-reorder-simulate');
   const add=at('order-status','re-add');
-  assert.match(move.text,/disabled/);
-  assert.match(move.textZh,/無法/);
+  if (readOnlyRunSheets) {
+    assert.equal(move, undefined);
+    assert.equal(at('run-sheets','rs-reorder'), undefined);
+    assert.equal(at('run-sheets','rs-stop-actions'), undefined);
+    const items = tours.find(t=>t.id==='run-sheets').steps[3].prompts;
+    assert.equal(items.length,1);
+    assert.match(items[0].text,/Open in Order Status/);
+    assert.match(items[0].textZh,/訂單狀態/);
+  } else {
+    assert.match(move.text,/disabled/);
+    assert.match(move.textZh,/無法/);
+  }
   assert.match(add.text,/comment/);
   assert.match(add.textZh,/備註/);
   for(const s of Object.values(at('run-sheets','os-exceptions')))
