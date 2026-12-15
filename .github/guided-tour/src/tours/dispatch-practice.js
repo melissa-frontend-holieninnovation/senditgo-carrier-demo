@@ -22,11 +22,11 @@ const clear = (number, remaining) => act(
   {unavailable:startOver,untick:true}
 );
 export const expressDispatch = {
-  ...common, id:'express-dispatch', title:'Express Dispatch: move one order', titleZh:'訂單轉派：只改派一筆訂單',
+  ...common, id:'express-dispatch', title:'Express Dispatch: original example', titleZh:'訂單轉派：原版操作範例',
   steps:[
     read('ed-from','From Drivers','原配送司機',
       'Only **S0170024** needs to go to Noah this afternoon. Choosing Sophie will tick all five eligible orders.',
-      '今天下午只要把 **S0170024** 改派給 Noah。勾選 Sophie 後，系統會一併勾選 5 筆可轉派的訂單。'),
+      '今天下午只要把 **S0170024** 改派給 Noah。勾選 Sophie 後，系統會一併勾選 5 筆可轉派的訂單。',{practiceTask:'transfer'}),
     act('ed-from-check-drv-04','Sophie Taylor','Sophie Taylor',
       'Select **Sophie Taylor**, run sheet 48214. You’ll check the orders before making any changes.',
       '勾選 **Sophie Taylor**，查看運送計劃 48214 的訂單。這一步還不會改派。',{unavailable:startOver}),
@@ -35,8 +35,8 @@ export const expressDispatch = {
       '保留 **S0170024** 的勾選狀態。接下來，逐筆取消勾選仍由 Sophie 配送的 4 筆訂單。'),
     clear(26,4),clear(27,3),clear(28,2),clear(30,1),
     read('ed-kept-S0170025','Orders staying with Sophie','仍由 Sophie 配送的訂單',
-      'The warehouse has scanned **S0170025**. Order S0170029 is on hold, so both stay with Sophie.',
-      '倉庫已掃描 **S0170025**，S0170029 則暫停處理。這兩筆都不能轉派，仍由 Sophie 負責。'),
+      'In this example, keep scanned order **S0170025** with Sophie. S0170029 is on hold.',
+      '這次練習將倉庫已掃描的 **S0170025** 留給 Sophie 配送。S0170029 仍暫停處理。'),
     act('ed-to-check-drv-05','Noah Campbell','Noah Campbell',
       'Select **Noah Campbell** under To Drivers. Check that only S0170024 is ticked.',
       '確認只勾選了 S0170024，再到 To Drivers 勾選 **Noah Campbell**。',{unavailable:startOver}),

@@ -472,6 +472,20 @@ export function createTourRunner({
       });
       const nextButton = tip.querySelector('[data-sgt="next"]');
       if (nextButton) {
+        if (step.practiceTask) {
+          const practice = doc.createElement('a');
+          practice.className = 'sgt-guide-link sgt-related';
+          const url = new URL('dispatch.html', import.meta.url);
+          url.searchParams.set('task',step.practiceTask);
+          url.searchParams.set('lang',state.locale);
+          practice.href = url.href;
+          practice.target = '_blank';
+          practice.rel = 'noopener';
+          practice.textContent = step.practiceTask === 'transfer'
+            ? (state.locale === 'zh-TW' ? '試試改派給已出車的司機 ↗' : 'Practise an on-route handover ↗')
+            : (state.locale === 'zh-TW' ? '練習插入站點與批次指派 ↗' : 'Practise adding stops and assigning orders ↗');
+          tip.querySelector('.sgt-tip__foot').before(practice);
+        }
         const related = step.relatedTour && tours.find(t => t.id === step.relatedTour);
         if (related) {
           const jump = doc.createElement('a');

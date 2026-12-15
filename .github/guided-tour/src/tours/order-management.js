@@ -80,6 +80,7 @@ export const orderManagement = {
     {
       ...page,
       advanceOn: 'next',
+      practiceTask: 'place',
       // Both sections of the rail in one step, straight after the step that opens the rail:
       // closing the rail now brings that step back.
       prompts: [

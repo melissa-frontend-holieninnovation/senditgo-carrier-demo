@@ -694,7 +694,45 @@ async function checkDelayDelivery() {
   }
 }
 
+async function checkDispatchExample(zh) {
+  const context = await browser.newContext(options);
+  try {
+    const page = await context.newPage();
+    const requests=[];
+    page.on('request',r=>{if(!['GET','HEAD'].includes(r.method()))requests.push(r.method());});
+    page.setDefaultTimeout(10000);
+    const response=await page.goto(new URL('tour/dispatch.html?task=place&lang='+(zh?'zh-TW':'en'),base).href);
+    assert.equal(response.status(),200);
+    const button=k=>page.locator('[data-action="'+k+'"]');
+    const click=async (...keys)=>{for(const k of keys)await button(k).click();};
+    const matches=async (en,tw)=>{const body=await page.locator('main').innerText();assert(body.includes(zh?tw:en),body);};
+    await click('choose','gap2','lang','lang','now');
+    await matches('Assigned · Stop 3','已指派 · 第 3 站');
+    await click('again','choose','gap2','stage','second','sima','simb','overlap');
+    await matches('Neither draft changed','兩份草稿都沒有變更');
+    await click('review','commit');
+    assert.equal(await page.locator('.results .ok').count(),2);
+    await click('transfer','pick','receive','keep','send');
+    await matches('S0170025 stays with Sophie','S0170025 仍由 Sophie 配送');
+    await click('again','pick','receive','handover','depot','send');
+    await matches('No pickup receipt yet','尚未收到取貨確認');
+    await click('recover','stock','remain','final');
+    await matches('The order was not deleted','訂單仍保留在系統中');
+    await click('again','changed','refresh','redo','final');
+    await matches('Updated address','新地址');
+    await click('again','changed','exclude','remain','final');
+    await matches('Removed from this draft only','只從這份草稿移除');
+    await click('again','unknown','status');
+    await matches('No retry needed','不必重送');
+    assert.deepEqual(requests,[]);
+    assert.deepEqual(await operationalData(page),{});
+    console.log('OM practice: position, simultaneous simulation, overlap, both scan choices, stock, address and receipts passed',zh?'zh-TW':'en');
+  } finally {await context.close();}
+}
+
 try {
+  await checkDispatchExample(false);
+  await checkDispatchExample(true);
   for (const tour of tours.filter(t=>t.restartFresh)) { await walk(tour); await walk(tour, true); }
   await checkDelayDelivery();
   const failures = await practice(browser, base, options, false);

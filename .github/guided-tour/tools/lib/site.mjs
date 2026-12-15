@@ -100,7 +100,7 @@ export async function injectTour(
     );
 
   const runtimeFiles = (await listFiles(runtimeSource)).filter((name) =>
-    name === 'map-guide.html' || /\.(js|css)$/.test(name)
+    name === 'map-guide.html' || name === 'dispatch.html' || /\.(js|css)$/.test(name)
   );
   if (!runtimeFiles.includes('index.js'))
     throw new Error(`Tour runtime not found in ${runtimeSource}`);
