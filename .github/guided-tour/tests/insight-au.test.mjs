@@ -71,3 +71,41 @@ test('native weekly records and chart labels agree with the main table and CSV',
   assert.ok(patched.includes('Rt(Nn(t.expectedMin)),Rt(Nn(t.actualMin)),Rt(An(t.expectedKm)),Rt(An(t.actualKm))'));
   assert.ok(patched.includes('GPS gaps or time offline') && patched.includes('GPS 訊號中斷或裝置離線'));
 });
+
+test('only Find a card requests focus after a metric change', async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const native=await readFile(new URL('../../../assets/InsightPage-DkPcgQ7y.js',import.meta.url),'utf8');
+  const src=patchInsight(native);
+  const handlers=src.slice(src.indexOf('searchHit=A.useRef(null)'),src.indexOf(',U=(R,_)=>r.set(rs(R,_))'));
+  const search=src.match(/onChange:(\w+),notFoundContent:"No matching metrics"/)[1];
+  const card=src.match(/week:r.week,values:v,selected:r.metric,onSelect:(\w+)/)[1];
+  const ref={current:null},selected=[];
+  const get=Function('A','r','Ra','const '+handlers+';return {card:'+card+',search:'+search+'}');
+  const actions=get({useRef:()=>ref},{metric:'deliverySuccess',set:value=>selected.push(value)},key=>key);
+  actions.card('hoursWorked');
+  assert.equal(ref.current,null,'a delayed focus would steal Next from the driver-search step');
+  actions.search('distanceDriven');
+  assert.equal(ref.current,'distanceDriven');
+  actions.card('hoursWorked');
+  assert.equal(ref.current,null,'a direct selection cancels pending search focus');
+  assert.deepEqual(selected,['hoursWorked','distanceDriven','hoursWorked']);
+});
+
+test('Insight registers only supported cards and parts, restoring them when the source flags change',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const src=await readFile(new URL('../../../assets/InsightPage-DkPcgQ7y.js',import.meta.url),'utf8');
+  const registry=input=>{
+    const bundle=patchInsight(input);
+    const block=bundle.slice(bundle.indexOf('le=(e,t,n)=>({up:e'),bundle.indexOf(',vo=e=>Sn(e)'));
+    return Function('const '+block+';return {go,xo,Sn}')();
+  };
+  const live=registry(src),ready=registry(src.replaceAll('unavailable:!0','unavailable:!1'));
+  for(const id of ['speedCompliance','routeEvidence','costPerDelivery','totalCost']){
+    assert.equal(live.xo(id),false,id);
+    assert.equal(ready.xo(id),true,id);
+  }
+  for(const id of ['hoursWorked','distanceDriven','fuelEstimate','failedIncomplete'])assert.ok(live.xo(id),id);
+  assert.deepEqual(live.go.get('failedIncomplete').parts.map(p=>p.id),['incomplete']);
+  assert.ok(ready.go.get('failedIncomplete').parts.some(p=>p.id==='failed'));
+  for(const tab of ['routing','delivery','cost'])assert.ok(live.Sn(tab).length);
+});

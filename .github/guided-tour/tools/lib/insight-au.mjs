@@ -49,10 +49,20 @@ export function patchInsight(source) {
   change('function Ns({card:e,value:t,week:n,children:a}){',
     String(isDriverMeasure)+';function Ns({card:e,value:t,week:n,children:a}){const zh=A.useContext(Do);');
   change('function Tu(){const e=Wt(',String(focusMetric)+';function Tu(){const e=Wt(');
+  // Direct metric clicks already have focus. Only Find a card should move it
+  // after a tab change, or the pending highlight can steal the tour's Next.
   change('O=R=>{R!==r.metric&&r.set(Ra(R))},U=(R,_)=>r.set(rs(R,_));return',
-    'searchHit=A.useRef(null),O=R=>{searchHit.current=R;if(R!==r.metric)r.set(Ra(R));else requestAnimationFrame(()=>focusMetric(R))},U=(R,_)=>r.set(rs(R,_));A.useEffect(()=>{const key=searchHit.current;if($||!key||key!==r.metric)return;const timer=setTimeout(()=>{if(focusMetric(key))searchHit.current=null},150);return()=>clearTimeout(timer)},[$,r.metric,r.tab]);return');
+    'searchHit=A.useRef(null),O=R=>{searchHit.current=null;if(R!==r.metric)r.set(Ra(R))},'+
+    'highlight=R=>{if(searchHit.current===R&&focusMetric(R))searchHit.current=null},'+
+    'searchMetric=R=>{searchHit.current=R;if(R!==r.metric)r.set(Ra(R));else requestAnimationFrame(()=>highlight(R))},'+
+    'U=(R,_)=>r.set(rs(R,_));A.useEffect(()=>{const key=searchHit.current;if($||!key||key!==r.metric)return;const timer=setTimeout(()=>highlight(key),150);return()=>clearTimeout(timer)},[$,r.metric,r.tab]);return');
+  change('onChange:O,notFoundContent:"No matching metrics"', 'onChange:searchMetric,notFoundContent:"No matching metrics"');
   // Search, cards, deep links and detail selection share this registry.
-  change('}],go=new Map(Zt.map', '}].filter(card=>card.id!=="routeEvidence"),go=new Map(Zt.map');
+  change('}],go=new Map(Zt.map',
+    '}].filter(card=>!card.unavailable).map(card=>card.parts?.some(part=>part.unavailable)?'+
+    '{...card,parts:card.parts.filter(part=>!part.unavailable),searchWords:[]}:card),go=new Map(Zt.map');
+  change(' Failed Attempts are not available yet: this figure counts Incomplete Deliveries only.', '');
+  change('目前尚無失敗嘗試資料：此數值僅計算未完成配送。', '');
   change('function au({values:e,selected:t,onSelect:n,week:a}){',
     'function au({values:e,selected:t,onSelect:n,week:a}){const zh=A.useContext(Do);');
   change('children:nl(l,c)', 'children:isDriverMeasure(i)&&c.state==="value"?(zh?"依司機":"By driver"):nl(l,c)');
