@@ -7,7 +7,6 @@
 
 import { showAssignments } from './assignment.js';
 import { createTourRunner, localeFrom } from './engine.js';
-import { startFeedback } from './feedback.js';
 import { tours } from './tours/index.js';
 
 const here = new URL(import.meta.url);
@@ -45,5 +44,3 @@ if (requested) {
     document.addEventListener('DOMContentLoaded', begin, { once: true });
   else begin();
 }
-
-startFeedback(basePath);
