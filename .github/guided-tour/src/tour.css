@@ -455,3 +455,20 @@
 .sgt-tip__close { width: 32px; height: 32px; }
 .sgt-tip__count { color: #fff; opacity: 1; }
 .sgt-tip .sgt-btn:focus-visible { outline: 2px solid #fff; outline-offset: 5px; }
+
+.sgt-language {
+  margin-inline-start: auto;
+  padding: 4px 9px;
+  min-height: 32px;
+  border-radius: 6px;
+  color: inherit;
+  border: 1px solid currentColor;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sgt-language:hover { text-decoration: underline; }
+.sgt-language:focus-visible, .sgt-related:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.sgt-related { display: block; margin-top: 8px; padding-block: 5px; text-decoration: underline; }

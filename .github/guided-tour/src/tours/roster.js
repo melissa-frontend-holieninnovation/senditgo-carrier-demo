@@ -63,14 +63,15 @@ export const roster = {
     {
       ...page,
       advanceOn: 'next',
+      relatedTour: 'roster-auto-assign',
       prompts: [
         {
           target: 'roster-view',
           label: 'Roster view',
           labelZh: 'Roster view（排班檢視）',
           kind: 'callout',
-          text: '**By driver** shows each driver’s week, and this tour uses it. **By shift** staffs every shift of the week at once.',
-          textZh: '**By driver**（依司機）顯示每位司機的一週，本導覽使用此檢視。**By shift**（依班次）一次配置整週的每個班次。',
+          text: 'Continue with **By driver** to plan one driver’s week. For the whole team, try Auto-Assign in **By shift**.',
+          textZh: '按「下一步」，在 **By driver**（依司機）替一位司機排班。想試排整個車隊的班表，請改看 **By shift**（依班次）的自動排班導覽。',
         },
       ],
     },

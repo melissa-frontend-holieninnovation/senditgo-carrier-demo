@@ -45,6 +45,11 @@ export function installGuard(win, doc, getState, control, remind) {
       buttons[(i + buttons.length + (event.shiftKey ? -1 : 1)) % buttons.length].focus({preventScroll:true});
       return;
     }
+    // The shift menu is a portal, not a child of the highlighted combobox.
+    if (main && s.tour.id === 'express-dispatch' && s.tour.steps[s.index].waitForChoice) {
+      const option = el.closest('.ant-select-dropdown .ant-select-item-option:not(.ant-select-item-option-disabled)');
+      if (option && option.textContent.includes('NSW PM')) return;
+    }
     if (inside || main?.contains(el) || optional) return;
     if (key && !['Enter',' ','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return;
     if (key && event.key.startsWith('Arrow') && !el.closest('input,select,button,[role="radio"]')) return;

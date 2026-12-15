@@ -117,10 +117,12 @@ async function walk(tour, zh = false) {
     const root = await openTour(page, tour, 1, zh);
     await root.locator('.sgt-tip--main:visible').waitFor();
     const before = await operationalData(page);
+    let coverage;
     let inspected;
     let factsSeen = false;
     for (const [index, step] of tour.steps.entries()) {
       const number = index + 1;
+      if (tour.restartFresh) console.log('Practice',tour.id,language,number);
       const active = page.locator(`${rootSelector}[data-tour="${tour.id}"][data-step="${number}"][data-state="step"]`);
       await active.waitFor();
       const prompt = step.prompts[0];
@@ -150,6 +152,50 @@ async function walk(tour, zh = false) {
 
       // Assert the application state independently of what the tour claims.
       const id = key => page.getByTestId(key);
+      if (step.relatedTour) {
+        const url = new URL(await main.locator('.sgt-related').getAttribute('href'), page.url());
+        assert.equal(url.searchParams.get('tour'), step.relatedTour);
+        if (zh) assert.equal(url.searchParams.get('lang'),'zh-TW');
+      }
+      if ((tour.id === 'express-dispatch' && number === 3) || (tour.id === 'roster-auto-assign' && number === 4)) {
+        for (const useChinese of [!zh, zh]) {
+          await main.locator('[data-sgt="language"]').click();
+          await page.locator(rootSelector+'[lang="'+(useChinese?'zh-TW':'en')+'"][data-step="'+number+'"][data-state="step"]').waitFor();
+          await verifyCues(active,step,useChinese,tour.id+' switch in place');
+        }
+      }
+      if (tour.id === 'roster-auto-assign') {
+        if (number === 2) coverage = await id('alloc-count').innerText();
+        if (number === 4) await id('alloc-foot').waitFor();
+        if (number === 6) assert(await id('alloc-changes').locator('li').count() > 0);
+        if (number === 9) {
+          assert.equal(await id('alloc-count').innerText(), coverage);
+          assert.equal(await id('alloc-foot').count(),0);
+          assert.equal(await id('alloc-confirmed').count(),0);
+        }
+      }
+      if (tour.id === 'express-dispatch') {
+        if (number >= 3 && number <= 8) {
+          const ticked = page.locator('[data-testid^="ed-order-check-"] input:checked');
+          assert.equal(await ticked.count(), number===3 ? 5 : 9-number, 'selected count at step '+number);
+          assert(await id('ed-order-check-S0170024').locator('input').isChecked());
+          for (const order of ['S0170025','S0170029']) {
+            assert.equal(await id('ed-kept-'+order).count(),1);
+            assert.equal(await id('ed-order-check-'+order).count(),0);
+          }
+        }
+        if (number===11) assert(await id('ed-review').isDisabled());
+        if (number===12) {
+          assert(await id('ed-review').isEnabled());
+          assert.match(await id('ed-shift-drv-05').innerText(), /NSW PM/);
+        }
+        if (number===13) {
+          const line = await target.innerText();
+          assert.deepEqual(line.match(/S[0-9]{7}/g),['S0170024']);
+          for (const expected of ['48214','Noah Campbell','NSW PM']) assert(line.includes(expected),line);
+          assert.equal(await page.locator('[data-testid^="ed-line-"]').count(),1);
+        }
+      }
       if (tour.id === 'dispatcher-day' && number === 7) {
         assert(await page.locator('[data-testid^="pending-order-add-"]:visible').count() > 0);
       }
@@ -229,6 +275,14 @@ async function walk(tour, zh = false) {
       // A ringed checkbox row hands the focus to its checkbox, which Space toggles (Enter does not).
       assert.equal(await action.evaluate((element) => element === document.activeElement || element.contains(document.activeElement)), true, tour.id + ' keyboard focus at step ' + number);
       const box = await page.evaluate(() => document.activeElement.matches('input[type="checkbox"], input[type="radio"]'));
+      if (step.waitForChoice) {
+        await page.keyboard.press('ArrowDown');
+        const option = page.locator('.ant-select-dropdown:visible .ant-select-item-option:not(.ant-select-item-option-disabled)').filter({hasText:'NSW PM'}).first();
+        await option.waitFor();
+        assert.equal(await root.getAttribute('data-step'),String(number),'opening the menu must not advance');
+        await option.click();
+        continue;
+      }
       await page.keyboard.press(box ? 'Space' : 'Enter');
     }
     await root.locator('.sgt-card--end').waitFor();
@@ -641,12 +695,13 @@ async function checkDelayDelivery() {
 }
 
 try {
+  for (const tour of tours.filter(t=>t.restartFresh)) { await walk(tour); await walk(tour, true); }
   await checkDelayDelivery();
   const failures = await practice(browser, base, options, false);
   await checkMapUnavailable();
   await checkPlacementDraft();
-  for (const tour of tours) await walk(tour);
-  for (const tour of tours) await walk(tour, true);
+  for (const tour of tours.filter(t=>!t.restartFresh)) await walk(tour);
+  for (const tour of tours.filter(t=>!t.restartFresh)) await walk(tour, true);
   await optionalActions();
   await checkInsightLanguage();
   await checkRosterEditorOpenedEarly();

@@ -138,6 +138,7 @@ export function createTourRunner({
   // That is not a user language choice. Keep the tour link's locale in memory.
   const locale = () => {
     if (!state || !(state.tour.locales || []).includes('zh-TW')) return 'en';
+    if (state.readIn) return state.readIn;
     return localeFrom(doc.documentElement.lang, win.location.search, state.asked);
   };
   /** The language the address asks for (the demo's own `lang` parameter), or null. */
@@ -283,7 +284,7 @@ export function createTourRunner({
     // A page reload loses the demo's in-memory language, so a Chinese page carries it in the link (the demo's own
     // `lang` parameter): the reader stays in the language they chose.
     // The address wins (the page may not have applied it yet when the tour redirects), then the page's language.
-    const asked = new win.URLSearchParams(win.location.search).get('lang');
+    const asked = state?.readIn || new win.URLSearchParams(win.location.search).get('lang');
     const lang = asked
       ? `&lang=${encodeURIComponent(asked)}`
       : localeOf(doc.documentElement.getAttribute('lang')) === 'zh-TW' ||
@@ -404,6 +405,7 @@ export function createTourRunner({
   }
 
   function instruction(step) {
+    if (step.untick) return locale() === 'zh-TW' ? '取消勾選這筆訂單，繼續下一步。' : 'Clear the highlighted tick to continue.';
     const label = say(step.prompts[0], 'label');
     if (!label) return T().clickHint;
     return locale() === 'zh-TW' ? '點選「' + label + '」繼續。' : 'Select ' + label + ' to continue.';
@@ -448,6 +450,8 @@ export function createTourRunner({
       tip.tabIndex = -1;
       tip.innerHTML =
         `<div class="sgt-tip__head"><span class="sgt-tip__count">${W.count(stepNumber, total)}</span>` +
+        ((state.tour.locales || []).includes('zh-TW') ?
+          `<button type="button" class="sgt-language" data-sgt="language" lang="${state.locale==='zh-TW'?'en':'zh-TW'}" aria-label="${state.locale==='zh-TW'?'Switch guide to English':'切換為繁體中文導覽'}">${state.locale==='zh-TW'?'English':'繁體中文'}</button>` : '') +
         `<button type="button" class="sgt-tip__close" data-sgt="leave" aria-label="${W.leave}"><span aria-hidden="true">×</span></button></div>` +
         `<p class="sgt-tip__text" id="${textId}">${richText(text)}</p>${
           clickStep
@@ -461,8 +465,20 @@ export function createTourRunner({
       tip
         .querySelector('[data-sgt="leave"]')
         .addEventListener('click', () => stop());
+      tip.querySelector('[data-sgt="language"]')?.addEventListener('click', () => {
+        state.readIn = locale() === 'zh-TW' ? 'en' : 'zh-TW';
+        relocalise();
+      });
       const nextButton = tip.querySelector('[data-sgt="next"]');
       if (nextButton) {
+        const related = step.relatedTour && tours.find(t => t.id === step.relatedTour);
+        if (related) {
+          const jump = doc.createElement('a');
+          jump.className = 'sgt-guide-link sgt-related';
+          jump.href = urlFor(related, 1);
+          jump.textContent = say(related, 'title') + ' →';
+          tip.querySelector('.sgt-tip__foot').before(jump);
+        }
         if (step.guide) {
           const link = doc.createElement('a');
           link.href = new URL('map-guide.html#' + step.guide, import.meta.url).href;
@@ -738,7 +754,7 @@ export function createTourRunner({
 
   function restart() {
     const first = state.tour.steps[0];
-    if (onRoute(first)) show(0);
+    if (!state.tour.restartFresh && onRoute(first)) show(0);
     else win.location.assign(urlFor(state.tour, 1));
   }
 
@@ -986,11 +1002,12 @@ export function createTourRunner({
   function onClick(event) {
     if (state && event.target.closest?.('[data-testid="pref-language"]')) {
       state.asked = null;
+      state.readIn = null;
       // Also handle choosing the existing profile value (no lang mutation).
       win.setTimeout(relocalise, 0);
     }
     const step = currentStep();
-    if (!step || step.advanceOn !== 'click') return;
+    if (!step || step.advanceOn !== 'click' || step.waitForChoice) return;
     const element = find(state.prompts[0].selector);
     if (!element || !element.contains(event.target)) return;
     // Let the app handle the click first; the next step then waits for whatever it opens.
@@ -1009,6 +1026,7 @@ export function createTourRunner({
     if (event.key !== 'Escape' || !state || doc.querySelector('[data-testid="om-assignment-blocked"]') || state.root.hasAttribute('data-editing-assignment')) return;
     const active = doc.activeElement;
     const step = currentStep();
+    if (step?.waitForChoice && doc.querySelector('[role="combobox"][aria-expanded="true"]')) return;
     const mainElement = step ? find(state.prompts[0].selector) : null;
     // Escape leaves the tour only when the tour (or the control it handed focus to) has the focus,
     // so it does not also close the tour when the user is closing one of the app's own menus.
