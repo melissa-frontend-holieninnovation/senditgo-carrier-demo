@@ -7,7 +7,7 @@ permissions:
   actions: read
 jobs:
   edit:
-    if: "!contains(github.event.head_commit.message, '[om-images]')"
+    if: "!contains(github.event.head_commit.message, '[om-images]') && !contains(github.event.head_commit.message, '[guide-film]')"
     name: Voice ${{ matrix.part }}
     runs-on: ubuntu-24.04
     timeout-minutes: 16
@@ -86,3 +86,54 @@ jobs:
           path: images
           if-no-files-found: error
           retention-days: 14
+
+  guide-film:
+    if: "contains(github.event.head_commit.message, '[guide-film]')"
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [en, zh-TW]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Prepare guide capture tools
+        run: |
+          mkdir -p film
+          sudo apt-get -qq update
+          sudo apt-get install -y -qq fonts-noto-cjk espeak-ng
+          npm install --no-save --ignore-scripts playwright-core@1.55.0
+      - name: Record the published demo
+        run: node .github/guided-tour/tools/dispatch-film.mjs ${{ matrix.lang }}
+      - name: Render voice
+        if: always()
+        run: |
+          python -m venv .venv
+          . .venv/bin/activate
+          pip install -q numpy soundfile
+          if [ '${{ matrix.lang }}' = 'en' ]; then
+            pip install -q kokoro-onnx==0.4.9
+            curl --retry 2 -fsSL 'https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx' -o kokoro.onnx
+            curl --retry 2 -fsSL 'https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin' -o voices.bin
+            echo '7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5  kokoro.onnx' | sha256sum -c -
+            echo 'bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d  voices.bin' | sha256sum -c -
+          else
+            pip install -q sherpa-onnx opencc-python-reimplemented==0.1.7
+            curl -fsSL --retry 2 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-melo-tts-zh_en.tar.bz2' -o zh.tar.bz2
+            tar xjf zh.tar.bz2
+          fi
+          python -u .github/guided-tour/tools/dispatch-voice.py ${{ matrix.lang }}
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        if: always()
+        with:
+          name: demo-film-${{ matrix.lang }}
+          path: film
+          retention-days: 7
+          if-no-files-found: error

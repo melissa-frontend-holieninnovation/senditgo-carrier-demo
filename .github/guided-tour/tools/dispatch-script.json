@@ -1,0 +1,222 @@
+{
+  "transfer": [
+    [
+      "pick",
+      "Sophie needs help. Select just the order ending in 24. Nothing else is selected.",
+      "蘇菲需要支援。先勾選尾號 24 的訂單，其他訂單都不會自動勾選。"
+    ],
+    [
+      "receive",
+      "Liam is already on the road. He can help without changing his next stop.",
+      "連恩已經出車了。他可以接手，下一站仍然是第 2 站。"
+    ],
+    [
+      "keep",
+      "The warehouse scanned the order ending in 25. Let's keep it with Sophie this time.",
+      "尾號 25 的訂單已經在倉庫掃描過。這次先讓蘇菲繼續配送。"
+    ],
+    [
+      "back",
+      "Only one order would move. Go back to try the other choice.",
+      "這樣只會改派一筆訂單。按上一步，試試另一種做法。"
+    ],
+    [
+      "handover",
+      "If Liam needs to take both orders, arrange a handover. The original scan stays on record.",
+      "如果兩筆都要交給連恩，就選擇安排交接。原本的掃描紀錄會保留。"
+    ],
+    [
+      "depot",
+      "The goods are still at the depot. Liam can collect them after stop two, before delivery.",
+      "貨物還在倉庫。連恩送完第 2 站後，要先到倉庫取貨，再繼續配送。"
+    ],
+    [
+      "send",
+      "Check both order numbers. The order on hold stays with Sophie. Assign the other two.",
+      "先核對兩筆訂單的編號。暫停處理的訂單仍由蘇菲負責，這次只改派另外兩筆。"
+    ],
+    [
+      "",
+      "Both orders are assigned. Pickup is still pending. We need Liam’s confirmation to know he has the goods.",
+      "兩筆都已指派，但還在等連恩取貨。收到他的取貨確認，才能確定貨物已經交給他。"
+    ]
+  ],
+  "place": [
+    [
+      "choose",
+      "Let's put one new delivery on Sophie’s afternoon run. Choose her run sheet.",
+      "要把一筆新訂單排進蘇菲的下午班，先選擇她的運送計劃。"
+    ],
+    [
+      "gap2",
+      "Choose the gap after stop two, before Gumflower Lane.",
+      "選擇第 2 站後面的加號，把訂單插在原本的第 2 站和第 3 站之間。"
+    ],
+    [
+      "now",
+      "This is a preview. Check the addresses on either side, then choose Assign now.",
+      "現在看到的是預覽。核對前後兩站的地址，再按立即指派。"
+    ],
+    [
+      "",
+      "The receipt shows the new order at stop three. The old third stop is now fourth.",
+      "指派結果顯示，新訂單排在第 3 站。原本的第 3 站順延到第 4 站。"
+    ]
+  ],
+  "batch": [
+    [
+      "stage",
+      "What if you need to adjust another run as well? This time, add Sophie’s change to the draft.",
+      "如果還要調整另一趟路線呢？這次先把蘇菲的變更加進草稿。"
+    ],
+    [
+      "second",
+      "Add the second order to Noah’s draft. Neither driver has a new assignment yet.",
+      "再把第二筆訂單加進諾亞的草稿。兩位司機目前都還沒有收到新的指派。"
+    ],
+    [
+      "sima",
+      "Start Sophie’s simulation.",
+      "先模擬蘇菲的路線。"
+    ],
+    [
+      "simb",
+      "Start Noah’s too. You don’t need to wait.",
+      "不用等第一趟完成，就能開始模擬諾亞的路線。"
+    ],
+    [
+      "overlap",
+      "What happens if we try to put the same order on both runs?",
+      "如果不小心把同一筆訂單排進兩趟路線，會怎麼樣？"
+    ],
+    [
+      "review",
+      "The duplicate was blocked. Both drafts are intact. Review them together.",
+      "系統擋下重複指派，兩份草稿都還在。現在可以一起檢查。"
+    ],
+    [
+      "checkb",
+      "Both runs are selected. Untick Noah’s run to see how the count changes.",
+      "目前勾選了兩趟。先取消勾選諾亞的運送計劃，看看指派筆數有什麼變化。"
+    ],
+    [
+      "checkb",
+      "Now only one would be sent. Select Noah again to include both.",
+      "現在只會送出一筆。再勾選諾亞，把兩趟都列入這次指派。"
+    ],
+    [
+      "commit",
+      "Check the count, then confirm both changes once.",
+      "核對筆數，兩筆變更只要確認一次。"
+    ],
+    [
+      "",
+      "Check each result separately. Both runs have their own confirmation.",
+      "接著逐筆核對結果。這裡可以看到兩趟都已指派成功。"
+    ]
+  ],
+  "recover": [
+    [
+      "stock",
+      "Suppose the warehouse runs out of stock while you’re planning.",
+      "假設你正在排程，倉庫卻通知你有一筆訂單缺貨。"
+    ],
+    [
+      "remain",
+      "That order is left out of this assignment, not deleted. Review the remaining order.",
+      "這次指派會排除缺貨的訂單，但不會刪除它。先核對剩下的訂單。"
+    ],
+    [
+      "final",
+      "Only Noah’s order is ready. Assign just that one.",
+      "目前只有諾亞這筆可以配送，所以只指派這一筆。"
+    ],
+    [
+      "",
+      "Only Noah’s order was confirmed. Sophie’s order still exists.",
+      "只有諾亞這筆指派成功，蘇菲原本要送的訂單仍然保留。"
+    ],
+    [
+      "refresh",
+      "An address change is different. Refresh the order to see the new address.",
+      "如果是地址變更，處理方式就不同了。先更新訂單資料，查看新地址。"
+    ],
+    [
+      "redo",
+      "The street number has changed from five to nine. Simulate only Sophie’s route again.",
+      "門牌號碼從 5 號改成 9 號。只要重新模擬蘇菲的路線。"
+    ],
+    [
+      "",
+      "Noah’s preview was kept. Check both changes before sending.",
+      "諾亞的模擬結果還在。送出前，請再核對這兩筆變更。"
+    ],
+    [
+      "exclude",
+      "If you need to check the address first, remove the order from this draft instead.",
+      "如果地址還需要確認，也可以先把這筆訂單從草稿移除。"
+    ],
+    [
+      "",
+      "It’s out of the draft, not out of the system. The other order is still ready.",
+      "只是從草稿移除，系統仍保留這筆訂單。另一筆訂單也能繼續指派。"
+    ],
+    [
+      "status",
+      "What if the second confirmation is late? Check its status before you send anything again.",
+      "如果第二筆遲遲沒收到確認，先查詢指派結果，不要直接重送。"
+    ],
+    [
+      "",
+      "Both assignments went through. No need to send either one again.",
+      "查詢後確認，兩筆都已指派成功，不需要再送一次。"
+    ]
+  ],
+  "roster": [
+    [
+      "roster-view-shift",
+      "For the whole team, choose By shift. Assign All is for one driver at a time.",
+      "要替整個車隊排班，請切換到依班次檢視。全部指派只適用於一位司機。"
+    ],
+    [
+      "next",
+      "Check the starting count. How many positions still need a driver?",
+      "先看目前已安排多少人次，還有幾個空缺？"
+    ],
+    [
+      "alloc-auto",
+      "Choose Auto-Assign to try a weekly roster. This creates a draft.",
+      "選擇自動排班，試排這一週。現在只會產生草稿。"
+    ],
+    [
+      "next",
+      "Compare the new count with the original. Look for any shifts that still need cover.",
+      "和原本的人數比一比，看看還有哪些班次缺人。"
+    ],
+    [
+      "alloc-review",
+      "Review and Confirm opens the draft. It doesn’t save it yet.",
+      "按下檢視並確認，先查看試排結果。這一步還不會儲存班表。"
+    ],
+    [
+      "next",
+      "Check the shift and date for each driver added or taken off. We won’t confirm this practice roster.",
+      "核對每個班次的日期，看看新增或移除了哪些司機。這次練習先不要確認。"
+    ],
+    [
+      "alloc-confirm-back",
+      "Choose Back to leave the review. The draft is still there.",
+      "按返回，離開檢查畫面。剛剛試排的草稿還在。"
+    ],
+    [
+      "alloc-discard",
+      "Discard the practice changes to restore the original roster.",
+      "選擇捨棄變更，回到試排前的班表。"
+    ],
+    [
+      "",
+      "The original count is back. No changes were saved.",
+      "人數已經回到試排前的數字。這次練習沒有變更班表。"
+    ]
+  ]
+}
