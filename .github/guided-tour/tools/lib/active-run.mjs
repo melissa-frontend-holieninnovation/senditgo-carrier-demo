@@ -327,8 +327,15 @@ export function patchRun(source){
   // Placement is shared with List. A missing map must never hide a
   // confirmation or prevent recovery. The map keeps its own error state.
   once('we&&u.jsx(R8e,{p:ge}),u.jsx(cMe,','u.jsx(cMe,');
-  once('Pje,{"data-testid":"om-map-col","data-scene-view":Ho.effective,"data-map-pitch":ft,style:Gr?{"--map-bottom-inset":"96px"}:void 0,children:[',
-       'Pje,{"data-testid":"om-map-col","data-scene-view":Ho.effective,"data-map-pitch":ft,style:Gr?{"--map-bottom-inset":"96px"}:void 0,children:[we?u.jsx(R8e,{p:ge}):C==="direct"&&ge.queue.review,');
+  // Staging restores the original view. Keep one copy of the same draft
+  // and placement controls in the visible column, including after reload.
+  const dock='we?u.jsx(R8e,{p:ge}):C==="direct"&&ge.queue.review';
+  const map='Pje,{"data-testid":"om-map-col","data-scene-view":Ho.effective,"data-map-pitch":ft,style:Gr?{"--map-bottom-inset":"96px"}:void 0,children:[';
+  once(map,map+dock+',');
+  const list='vm,{style:{overflow:"hidden"},"data-testid":"om-detail-panel",children:';
+  once('u.jsx('+list,'u.jsxs('+list+'[');
+  const end='})}):u.jsxs('+map;
+  once(end,'}),'+dock+']}):u.jsxs('+map);
   once('p.current=!0,i(!0);try{const Y=await kt.getState().confirmLinkedChanges([c3(r,T.key)],q);',
        'if(!reviewQueue.track(r,"sending"))return;p.current=!0,i(!0);try{const Y=await kt.getState().confirmLinkedChanges([c3(r,T.key)],q);reviewQueue.track(r,Y.status==="failed"?"draft":"check");');
   once('next?o(next):y()},unavailable:k', 'next?o({...next,review:move?r.review:reviewStamp(e,next)}):y()},unavailable:k');

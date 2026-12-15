@@ -573,12 +573,15 @@ async function checkRosterEditorOpenedEarly() {
 // Clicking Assign is optional during the tour. A real click must reveal the
 // current draft, not the previous receipt, and never submit anything.
 // Use a gap with two distinct estimates so swapping the cards cannot pass unnoticed.
-async function checkReplanDraft(zh) {
+async function checkReplanDraft(zh,view) {
   const page=await browser.newPage({...options,viewport:{width:1440,height:900}});
   page.setDefaultTimeout(15000);
   const id=key=>page.getByTestId(key);
   try {
-    const url=new URL('run-management/order-management/?run=48213&view=map&lang='+(zh?'zh-TW':'en'),base);
+    const url=new URL('run-management/order-management/?run=48213',base);
+    url.searchParams.set('view',view);
+    url.searchParams.set('lang',zh?'zh-TW':'en');
+    if(view==='list')url.searchParams.set('sheet','48214');
     await page.goto(url.href,{waitUntil:'domcontentloaded'});
     await id('om-board').waitFor();
     if(await id('rail-left-open').isVisible())await id('rail-left-open').click();
@@ -594,9 +597,14 @@ async function checkReplanDraft(zh) {
     await replan.click();
     assert.deepEqual(await operationalData(page),before);
     await id('om-stage').click();
-    await id('om-staged').waitFor();
+    const panel=id(view==='list'?'om-detail-panel':'om-map-col');
+    const staged=panel.getByTestId('om-staged');
+    await staged.waitFor();
+    assert.equal(await id('om-staged').count(),1);
     await page.reload({waitUntil:'domcontentloaded'});
-    assert((await id('om-staged').innerText()).includes(estimate.replace(' · ',' / ')));
+    await staged.waitFor();
+    assert((await staged.innerText()).includes(estimate.replace(' · ',' / ')));
+    await staged.getByTestId('om-assign-selected').click({trial:true});
     await id('om-resume-0').click();
     assert.equal(await replan.getAttribute('aria-checked'),'true');
     assert.equal(await replan.locator('strong').innerText(),estimate);
@@ -961,7 +969,7 @@ try {
   await checkOMHandover(false);
   await checkOMHandover(true);
   await checkPlacementDraft();
-  for(const zh of [false,true])await checkReplanDraft(zh);
+  for(const zh of [false,true])for(const view of ['map','list'])await checkReplanDraft(zh,view);
   await checkActive(browser,base,options);
   for (const metric of ['hoursWorked','distanceDriven']) await checkInsightLanguage(metric);
   await optionalActions();
