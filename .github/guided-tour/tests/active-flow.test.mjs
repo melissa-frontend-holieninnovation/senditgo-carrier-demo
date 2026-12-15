@@ -34,3 +34,10 @@ test('receipts identify selected orders, run, and separate pickup from assignmen
  assert.match(om.assignmentReceipt(input,[{runSheetId:48213}],false,true),/S0170061.*S0170062.*48213.*pickup/i);
  assert.doesNotMatch(om.assignmentReceipt(input,[{runSheetId:48214}],false,false),/pickup/i);
 });
+
+test('A translated pending draft keeps its order identity and selected address',()=>{
+ const labels={'.om-placement-context':'S0170061 · 未分配訂單','[data-testid="om-position-by-address"] option:checked:not(:disabled)':'位置 1 · 甲之後、乙之前'};
+ const draft=readAssignment({querySelector:k=>labels[k]?{textContent:labels[k]}:null},true);
+ assert.equal(draft.order,'S0170061');
+ assert.equal(draft.detail,'位置 1 · 甲之後、乙之前');
+});

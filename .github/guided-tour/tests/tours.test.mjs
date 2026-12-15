@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { describeAnchor, toSelector } from '../src/anchors.js';
-import { localeFrom, localeOf, pick, richText, routeOf, TEXT, TEXT_ZH } from '../src/engine.js';
+import { localeFrom, localeOf, pick, richText, routeOf, setPageLanguage, TEXT, TEXT_ZH } from '../src/engine.js';
 import { readOnlyRunSheets } from '../src/tours/run-sheets.js';
 import { tours } from '../src/tours/index.js';
 import {
@@ -609,6 +609,38 @@ test('a ?lang=zh-TW link keeps a bilingual tour in Chinese on a page that stays 
   // The address wins, as in the tour's own links.
   assert.equal(localeFrom('zh-Hant-TW', '?lang=en'), 'en');
   assert.equal(localeFrom(null, null), 'en');
+});
+
+test('changing guide language updates the current route in place and notifies the router once', () => {
+  const state = { idx: 4, key: 'insight', usr: { selected: 'Dale' } };
+  const events = [];
+  const win = {
+    location: { href: 'https://example.test/insight/?tour=insight&step=6&dq=Dale&metric=hoursWorked#drivers' },
+    history: {
+      state,
+      replaceState(next, _, href) {
+        assert.equal(next, state);
+        win.location.href = href;
+      },
+    },
+    PopStateEvent: class {
+      constructor(type, init) {
+        this.type = type;
+        this.state = init.state;
+      }
+    },
+    dispatchEvent(event) {
+      assert.equal(event.type, 'popstate');
+      assert.equal(event.state, state);
+      events.push(win.location.href);
+    },
+  };
+  setPageLanguage(win, 'zh-TW');
+  setPageLanguage(win, 'zh-TW');
+  setPageLanguage(win, 'en');
+  assert.deepEqual(events, ['zh-TW', 'en'].map(lang =>
+    `https://example.test/insight/?tour=insight&step=6&dq=Dale&metric=hoursWorked&lang=${lang}#drivers`
+  ));
 });
 
 // calibration: dropping `locales: ['en', 'zh-TW']` from src/tours/route-planning.js turned this red; restored byte-identical (cmp).

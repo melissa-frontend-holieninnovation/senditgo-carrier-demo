@@ -21,15 +21,25 @@ if (!document.querySelector('link[data-senditgo-tour]')) {
   document.head.appendChild(link);
 }
 
+// Use the same in-memory store as Profile when a route drops the language query.
+// Only reuse the pinned app module already loaded by this page.
+const entry = new URL('../assets/index-CVy2yFL2.js', here).href;
+const profileStore = [...document.scripts].some((script) => script.src === entry)
+  ? (await import(entry)).aV
+  : null;
+
 // Tours show the demo in light mode: it reads better when the demo is presented.
 const runner = createTourRunner({
   tours,
   win: window,
   basePath,
   theme: 'light',
+  setProfileLanguage(language) {
+    const store = profileStore?.getState();
+    if (store && store.profile.language !== language) store.patchProfile({ language });
+  },
 });
 window.SenditGoTour = runner;
-// The language button changes the guide in place, not the URL it opened from.
 showAssignments(document, () => {
   const active = document.querySelector('[data-senditgo-tour-root]')?.lang;
   return (active || localeFrom(document.documentElement.lang, location.search)) === 'zh-TW';

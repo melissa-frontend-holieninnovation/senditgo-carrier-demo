@@ -150,3 +150,12 @@ cases('List and Map distinguish a planned pickup from a duplicate delivery',()=>
  assert.ok(source.includes('carrierStopLabel(ne,ne.address)'));
  assert.ok(source.includes('carrierStopLabel(e,oe)'));
 });
+
+cases('Route recommendation applies to the selected orders and the insertion address appears only once',()=>{
+ assert.ok(!source.includes('Stop 1 complete · Stop 2 protected.'));
+ assert.ok(source.includes('Pickup at Oakfield Depot'));
+ assert.ok(source.includes('Only selected orders'));
+ assert.ok(source.includes('只指派已選訂單'));
+ assert.ok(source.includes('t.gap&&(r||t.from)&&u.jsx("p",{className:"om-placement-position"'));
+ assert.ok(!source.includes('children:[u.jsx(d6,{$color:'));
+});

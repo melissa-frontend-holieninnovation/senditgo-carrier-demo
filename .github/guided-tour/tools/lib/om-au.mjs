@@ -29,6 +29,16 @@ export function scanChoice(draft, move) {
 function auReceivingRun(u,e,t,say,ls,Sl) {
   const receivers=e.targets.filter(item=>item.runSheet);
   const moving=sheet=>Sl(sheet)==='in_progress';
+  function gapLabel(gap,i){
+    const after=e.stops.findIndex(stop=>stop.id===gap.afterStopId);
+    const line=s7(e.stops[after]);
+    if(e.active.runSheet.id===48213&&moving(e.active.runSheet)&&after>0){
+      const pos=e.stops.slice(0,after+1).filter(stop=>stop.kind!=='warehouse').length;
+      return say('After stop '+pos+' · '+line,'第 '+pos+' 站之後 · '+line);
+    }
+    return say('Position '+(i+1)+'. '+eM(gap,e.stops),
+      '位置 '+(i+1)+' · '+line+' 之後、'+s7(e.stops.find(v=>v.id===gap.beforeStopId))+' 之前');
+  }
   const select=(label,id,placeholder,options,choose)=>u.jsxs('label',{
     className:'om-placement-field',children:[label,u.jsxs('select',{
       'data-testid':id,value:id==='om-position-by-address'&&t.gap
@@ -42,17 +52,14 @@ function auReceivingRun(u,e,t,say,ls,Sl) {
       receivers.map(y=>u.jsx('option',{value:y.key,children:ls(y.driver.name)+' · '+y.runSheet.id+
         (moving(y.runSheet)?say(' · On route',' · 配送中'):'')},y.key)),e.choose),
     !t.from&&e.active?.runSheet&&e.gaps.length>0&&select(say('Stop position','插入站點的位置'),'om-position-by-address',
-      t.gap?say(eM(t.gap,e.stops),s7(e.stops.find(v=>v.id===t.gap.afterStopId))+' 之後'):
-        say('Choose a position by address','依地址選擇位置'),
+      say('Choose a position by address','依地址選擇位置'),
       e.gaps.map((gap,i)=>u.jsx('option',{value:JSON.stringify([gap.afterStopId,gap.beforeStopId]),
-        children:say('Position '+(i+1)+'. '+eM(gap,e.stops),
-          '位置 '+(i+1)+' · '+s7(e.stops.find(v=>v.id===gap.afterStopId))+' 之後、'+s7(e.stops.find(v=>v.id===gap.beforeStopId))+' 之前')},i)),
+        title:eM(gap,e.stops),children:gapLabel(gap,i)},i)),
       key=>{const gap=e.gaps.find(g=>JSON.stringify([g.afterStopId,g.beforeStopId])===key);if(gap)e.chooseGap(gap)}),
     (t.from||t.ids.length>1)&&u.jsx('p',{'data-testid':'om-selected-orders',children:t.ids.join(', ')}),
     e.active?.runSheet&&moving(e.active.runSheet)&&u.jsx('p',{'data-testid':'om-handover-notice',
       children:typeof carrierActive!=='undefined'&&carrierActive&&e.active.runSheet.id===48213
-        ? say('Stop 1 complete · Stop 2 protected. '+(t.gap?'Collect at Oakfield Depot '+eM(t.gap,e.stops).replace('After','after')+'. Deliver after pickup.':'Choose where to collect at Oakfield Depot before delivery.')+' Assignment does not confirm driver acknowledgement or collection.',
-          '第 1 站已完成，第 2 站不可變更。'+(t.gap?'在 '+s7(e.stops.find(stop=>stop.id===t.gap.afterStopId))+' 之後先到 Oakfield 倉庫取貨，再配送。':'請選擇到 Oakfield 倉庫取貨的位置。')+'指派不代表司機已回覆或取貨。')
+        ? say('Pickup at Oakfield Depot → delivery', 'Oakfield 倉庫取貨 → 配送')
         : activeHandover(e.active,t.from,moving,say)}),
     t.from&&e.active&&t.ids.includes('S0170025')&&u.jsxs('fieldset',{
       className:'om-placement-policy','data-testid':'om-scan-review',disabled:e.busy,children:[
@@ -78,6 +85,40 @@ export function patchOM(source) {
     source=source.replace(a,()=>b)
   }
   once('"data-testid":"om-board","data-view":k','"data-testid":"om-board","data-native-placement":"address","data-view":k');
+  // Translate rendered labels only. Route keys and permission checks stay stable.
+  once('className:"om-head",eyebrow:"Run Management",title:"Order Management"', 'className:"om-head",eyebrow:orderText("Run Management","配送管理"),title:orderText("Order Management","訂單管理")');
+  once('children:j.label},j.key)})})}),_&&u.jsx(YL', 'children:orderText(j.label,({"Order Management":"訂單管理","Run Sheets":"運送計劃","Order Status":"訂單狀態","Route Planning":"路線規劃"})[j.label]??j.label)},j.key)})})}),_&&u.jsx(YL');
+  once('placeholder:ot,label:M7,testId:"om-search-input"', 'placeholder:orderText(ot,"訂單、司機或運送計劃"),label:orderText(M7,"訂單、司機或運送計劃"),testId:"om-search-input"');
+  once('u.jsx(c7,{children:"Run Sheets"})', 'u.jsx(c7,{children:orderText("Run Sheets","運送計劃")})');
+  once('children:["Unallocated Orders ",u.jsx("span",{"data-testid":"pending-count"', 'children:[orderText("Unallocated Orders ","未分配訂單 "),u.jsx("span",{"data-testid":"pending-count"');
+  once('children:"Assign"}):H&&ee.has(ke.id)', 'children:orderText("Assign","指派")}):H&&ee.has(ke.id)');
+  once('" Map"', 'orderText(" Map"," 地圖")');
+  once('" List"', 'orderText(" List"," 列表")');
+  once('"Switch between list and map view"', 'orderText("Switch between list and map view","切換列表或地圖")');
+  once('"Pick every Order on this Run Sheet"', 'orderText("Pick every Order on this Run Sheet","選取此運送計劃的所有訂單")');
+  once('label:"Orders & Run Sheets"', 'label:orderText("Orders & Run Sheets","訂單及運送計劃")');
+  once('label:"View Status"', 'label:orderText("View Status","檢視狀態")');
+  once('children:"Select Orders"', 'children:orderText("Select Orders","選取訂單")');
+  once('key:"changes",label:"Changes"', 'key:"changes",label:orderText("Changes","變更")');
+  once('"runsheet-filter",options:[{value:"all",label:"All"', '"runsheet-filter",options:[{value:"all",label:orderText("All","全部")');
+  once('value:"onDuty",label:"On Duty"', 'value:"onDuty",label:orderText("On Duty","當班")');
+  once('value:"idle",label:"Free"', 'value:"idle",label:orderText("Free","空閒")');
+  once('"data-testid":"om-map-reorder",children:lL', '"data-testid":"om-map-reorder",children:orderText(lL,"調整站點順序")');
+  once('"data-testid":"om-reorder-stops",children:lL', '"data-testid":"om-reorder-stops",children:orderText(lL,"調整站點順序")');
+  once('status:e,tone:G8e(t,n),size:r', 'status:orderText(e,({"In Transit":"配送中","To Be Scheduled":"待排程","Scheduled":"已排程","Completed":"已完成","Cancelled":"已取消"})[e]??e),tone:G8e(t,n),size:r');
+  once('children:"Changes"}),u.jsx(Ii', 'children:orderText("Changes","變更")}),u.jsx(Ii');
+  once('`Stop ${n} of ${R.length} · ${t.driver.name}`', 'orderText(`Stop ${n} of ${R.length} · ${t.driver.name}`,`第 ${n} 站，共 ${R.length} 站 · ${t.driver.name}`)');
+  once('u.jsx("h3",{"aria-live":"polite",children:a}),u.jsxs("p",{className:"om-placement-context"',
+       'u.jsx("h3",{"aria-live":"polite",children:t.gap&&e.active?.runSheet&&!t.from&&!e.busy?say("Assign selected orders","指派已選訂單"):a}),u.jsxs("p",{className:"om-placement-context"');
+  // Keep route colours beside driver names, never as a leading stripe.
+  once('grid-template-columns: auto 1fr auto;\n  gap: 12px;\n  align-items: center;\n  padding: 12px 12px 12px 16px;',
+       'grid-template-columns: minmax(0,1fr) auto;\n  gap: 12px;\n  align-items: center;\n  padding: 12px 12px 12px 16px;');
+  once('u.jsx(d6,{$color:ke.color}),u.jsxs("div",{className:"rh-main"', 'u.jsxs("div",{className:"rh-main"');
+  once('className:"t",children:ke.driver.name}),', 'className:"t",children:ke.driver.name}),u.jsx(d6,{$color:ke.color,"aria-hidden":!0}),');
+  once('u.jsx(d6,{$color:a.color,"aria-hidden":!0}),u.jsx("span",{className:"name",children:ls(a.driver.name)})',
+       'u.jsx("span",{className:"name",children:ls(a.driver.name)}),u.jsx(d6,{$color:a.color,"aria-hidden":!0})');
+  once('u.jsx(d6,{$color:fe.color}),u.jsx("span",{className:"nm",children:fe.name})',
+       'u.jsx("span",{className:"nm",children:fe.name}),u.jsx(d6,{$color:fe.color,"aria-hidden":!0})');
   once('function $8e(e,t,n)', [needsScanReview,scanChoice,activeHandover,assignmentReceipt,auReceivingRun].map(String).join(';')+';function $8e(e,t,n)');
   // Annotate only the receipt returned by the native confirmation path.
   once('function OT(e,t){var a;', 'function OT(e,t){var a;const detail=()=>assignmentReceipt(e,t,/^zh/i.test(new URLSearchParams(location.search).get("lang")||document.documentElement.lang),!!fx(tr.getWorld(),e.toKey)?.planStartTime);');
@@ -96,9 +137,15 @@ export function patchOM(source) {
   once('!t.gap&&u.jsxs("p",{children:["Select a ",u.jsx("strong",{children:"+"})," on the route between the stops you want."]})','t.from&&!t.gap&&u.jsxs("label",{className:"om-placement-field",children:[say("Stop position","插入站點的位置"),u.jsxs("select",{"data-testid":"om-stop-position",value:"",onChange:y=>e.chooseGap(e.gaps[Number(y.target.value)]),disabled:e.busy,children:[u.jsx("option",{value:"",disabled:true,children:say("Choose a position or select + on the route","選擇位置，或點選路線上的 ＋")}),e.gaps.map((y,i)=>u.jsx("option",{value:String(i),children:say(eM(y,e.stops),s7(e.stops.find(w=>w.id===y.afterStopId))+" 之後、"+s7(e.stops.find(w=>w.id===y.beforeStopId))+" 之前")},i))]})]})');
   once('disabled:!e.ready||e.busy,onClick:()=>void e.apply(),"data-testid":"om-placement-apply"','disabled:!e.ready||e.busy||needsScanReview(t),onClick:()=>void e.apply(),"data-testid":"om-placement-apply"');
   once('e.busy?"Applying…":(v=t.to)!=null&&v.startsWith("idle-")?"Create run sheet":"Apply changes"', 'e.busy?say("Assigning…","指派中…"):(v=t.to)!=null&&v.startsWith("idle-")?say("Create run sheet","建立運送計劃"):say("Assign","指派")');
-  once('"Optimise affected routes"]})]}),e.previews.length', 'say("Replan remaining stops","重新規劃剩餘站點")] }),u.jsx("p",{"data-testid":"om-route-recommendation",children:say("Recommended: keep the current stop order to minimise disruption.","建議保留原本的站點順序，減少對現有配送的影響。")})]}),e.previews.length');
+  once('t.gap&&u.jsx("p",{className:"om-placement-position"', 't.gap&&(r||t.from)&&u.jsx("p",{className:"om-placement-position"');
+  once('"Keep existing stop order"]}),u.jsxs("label",',
+    '"Keep existing stop order"]}),u.jsx("span",{"data-testid":"om-route-recommendation",children:say("Recommended","建議")}),u.jsxs("label",');
+  once('"Optimise affected routes"]})]}),e.previews.length', 'say("Replan remaining stops","重新規劃剩餘站點")]})]}),e.previews.length');
   once('e.protection.reason," Choose a position after this stop."',
-    'say(e.protection.reason+" Choose a position after this stop.","下一站已鎖定，預計 "+e.protection.eta+" 抵達。請選擇這一站之後的位置。")');
+    'say(e.protection.stopId==="48213-s2"?"Stop 1 done · Stop 2 locked":"Next stop locked",e.protection.stopId==="48213-s2"?"第 1 站已完成 · 第 2 站已鎖定":"下一站已鎖定"),say(" · ETA "," · 預計抵達 "),e.protection.eta');
+  once('children:[y.label," · ",y.stops," ",y.stops===1?"stop":"stops"]',
+    'children:e.previews.length===1&&e.active?.runSheet?say("Only selected orders","只指派已選訂單"):[y.label," · ",y.stops," ",y.stops===1?"stop":"stops"]');
+  once('children:["Run Sheet ",e.active.runSheet.id]', 'children:[say("Run Sheet ","運送計劃 "),e.active.runSheet.id]');
   once('" · ",eM(t.gap,e.stops)]','" · ",say(eM(t.gap,e.stops),s7(e.stops.find(w=>w.id===t.gap.afterStopId))+" 之後、"+s7(e.stops.find(w=>w.id===t.gap.beforeStopId))+" 之前")]');
   once('y.stops," ",y.stops===1?"stop":"stops"', 'y.stops," ",say(y.stops===1?"stop":"stops","站")');
   once('l7(y.distance)," km · ",l7(y.minutes)," min ",u.jsx("small",{children:"estimated"})',

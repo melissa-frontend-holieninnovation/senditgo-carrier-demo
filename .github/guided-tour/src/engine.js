@@ -80,15 +80,22 @@ export const TEXT_ZH = {
 /** 'zh-TW' when the page's language is Chinese, else 'en'. */
 export const localeOf = (lang) => (/^zh\b/i.test(String(lang || '')) ? 'zh-TW' : 'en');
 
-/**
- * The tour's language: the address's own `lang` (the demo's link parameter) first, as the tour's links already do,
- * then the page's. Only Insight translates its page, so on another page a `?lang=zh-TW` link is the one way a
- * Chinese reader keeps the tour in Chinese.
- */
+/** The current link wins, then the tour's opening choice, then the page. */
 export const localeFrom = (pageLang, search, openingChoice) => {
   const asked = new URLSearchParams(String(search || '')).get('lang');
   return localeOf(asked || openingChoice || pageLang);
 };
+
+/** Keep the current route, filters and router state. A document navigation loses unsaved edits. */
+export function setPageLanguage(win, language) {
+  const url = new URL(win.location.href);
+  if (url.searchParams.get('lang') === language) return;
+  url.searchParams.set('lang', language);
+  const { state } = win.history;
+  win.history.replaceState(state, '', url.href);
+  // replaceState alone does not notify the demo's router.
+  win.dispatchEvent(new win.PopStateEvent('popstate', { state }));
+}
 
 /**
  * A tour text in the page's language: `item[key + 'Zh']` for Chinese when the tour has it, else `item[key]`.
@@ -137,6 +144,7 @@ export function createTourRunner({
   win = window,
   basePath = '/',
   theme = null,
+  setProfileLanguage,
 }) {
   const doc = win.document;
   let state = null;
@@ -330,6 +338,7 @@ export function createTourRunner({
         attributeFilter: ['lang'],
       });
     }
+    if (state.asked) setProfileLanguage?.(state.asked);
     state.locale = locale();
     root.lang = state.locale;
     state.frame = win.requestAnimationFrame(tick);
@@ -338,7 +347,9 @@ export function createTourRunner({
   /** The page's language changed: draw the same step (or end page) again in the new words. */
   function relocalise() {
     if (!state) return;
-    // A route change alone must not reset the reader's choice.
+    // Back from Profile can restore a link with the previous language.
+    if (state.readIn && askedLocale() && askedLocale() !== state.readIn)
+      setPageLanguage(win, state.readIn);
     const now = locale();
     if (now === state.locale) return;
     state.locale = now;
@@ -461,7 +472,7 @@ export function createTourRunner({
       tip.innerHTML =
         `<div class="sgt-tip__head"><span class="sgt-tip__count">${W.count(stepNumber, total)}</span>` +
         ((state.tour.locales || []).includes('zh-TW') ?
-          `<button type="button" class="sgt-language" data-sgt="language" lang="${state.locale==='zh-TW'?'en':'zh-TW'}" aria-label="${state.locale==='zh-TW'?'Switch guide to English':'切換為繁體中文導覽'}">${state.locale==='zh-TW'?'English':'繁體中文'}</button>` : '') +
+          `<button type="button" class="sgt-language" data-sgt="language" lang="${state.locale==='zh-TW'?'en':'zh-TW'}" aria-label="${state.locale==='zh-TW'?'Switch page and guide to English':'將畫面和導覽切換為繁體中文'}">${state.locale==='zh-TW'?'English':'繁體中文'}</button>` : '') +
         `<button type="button" class="sgt-tip__close" data-sgt="leave" aria-label="${W.leave}"><span aria-hidden="true">×</span></button></div>` +
         `<p class="sgt-tip__text" id="${textId}">${richText(text)}</p>${
           clickStep
@@ -477,6 +488,8 @@ export function createTourRunner({
         .addEventListener('click', () => stop());
       tip.querySelector('[data-sgt="language"]')?.addEventListener('click', () => {
         state.readIn = locale() === 'zh-TW' ? 'en' : 'zh-TW';
+        setPageLanguage(win, state.readIn);
+        setProfileLanguage?.(state.readIn);
         relocalise();
       });
       const nextButton = tip.querySelector('[data-sgt="next"]');
@@ -1063,9 +1076,10 @@ export function createTourRunner({
   }
 
   function onClick(event) {
-    if (state && event.target.closest?.('[data-testid="pref-language"]')) {
+    const choice = event.target.closest?.('[data-testid="pref-language"] [data-value]')?.dataset.value;
+    if (state && (choice === 'en' || choice === 'zh-TW')) {
       state.asked = null;
-      state.readIn = null;
+      state.readIn = choice;
       // Also handle choosing the existing profile value (no lang mutation).
       win.setTimeout(relocalise, 0);
     }

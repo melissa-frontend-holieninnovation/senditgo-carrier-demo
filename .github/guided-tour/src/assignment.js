@@ -8,13 +8,14 @@ const text = (root, selector) => root.querySelector(selector)?.textContent.trim(
 export function readAssignment(bar, zh) {
   const say = (en, tw) => zh ? tw : en;
   const context = text(bar, '.om-placement-context');
-  if (!context.endsWith(' · Unallocated Orders')) return null;
+  if (!/ · (Unallocated Orders|未分配訂單)$/.test(context)) return null;
   const order = text(bar, '[data-testid="om-selected-orders"]') || context.split(' · ')[0];
   const driver = bar.querySelector('.om-placement-fields select');
   const selected = driver?.value ? driver.selectedOptions[0]?.textContent.trim() : '';
   const existing = text(bar, '.om-placement-receiver strong');
   const sheet = text(bar, '.om-placement-receiver span:not(.om-placement-dot)');
-  const position = text(bar, '.om-placement-position').replace(/^Selected position · /, '');
+  const position = text(bar, '.om-placement-position').replace(/^(Selected position|已選位置) · /, '') ||
+    text(bar, '[data-testid="om-position-by-address"] option:checked:not(:disabled)');
   const shift = text(bar, '[data-testid="target-shift"] .ant-select-selection-item');
   const apply = bar.querySelector('[data-testid="om-placement-apply"]');
   const busy = bar.querySelector('.om-placement-header button')?.disabled;
