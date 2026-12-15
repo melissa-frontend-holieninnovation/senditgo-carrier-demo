@@ -159,3 +159,34 @@ cases('Route recommendation applies to the selected orders and the insertion add
  assert.ok(source.includes('t.gap&&(r||t.from)&&u.jsx("p",{className:"om-placement-position"'));
  assert.ok(!source.includes('children:[u.jsx(d6,{$color:'));
 });
+
+cases('Placement reuses the native route cards with independent estimates and a single draft mode',()=>{
+ const start=source.indexOf('function placementTiles('),end=source.indexOf(';function $8e(',start);
+ assert.ok(start>0&&end>start);
+ assert.ok(source.includes('placementTiles(e,say)'));
+ assert.ok(!source.includes('name:"route-policy"'));
+ const element=(component,props)=>({component,...props});
+ const render=new Function('u','y7','j6e','O6e','l7',source.slice(start,end)+';return placementTiles')(
+   {jsx:element,jsxs:element},'tile','tiles','badge',String);
+ const row={key:'plan-a',label:'A',distance:10,minutes:20,stops:4};
+ const routeOptions={legs:[row],replan:[{...row,minutes:12}]};
+ const changes=[];
+ const props={draft:{mode:'legs'},busy:false,routeOptions,setMode:m=>changes.push(m)};
+ const draw=()=>render(props,en=>en).children[1].children;
+ const [keep,replan]=draw();
+ assert.equal(keep.children[2].component,'badge');
+ assert.equal(keep['aria-checked'],true);
+ assert.equal(replan['aria-checked'],false);
+ const impact=tile=>tile.children[3].children[0].children[1].children[2];
+ assert.equal(impact(keep),'20');
+ assert.equal(impact(replan),'12');
+ replan.onClick({type:'click'});
+ assert.deepEqual(changes,['replan']);
+ props.draft.mode='replan';
+ props.busy=true;
+ const [locked,selected]=draw();
+ assert.equal(selected['aria-checked'],true);
+ assert.equal(locked.children[2].component,'badge');
+ locked.onClick({type:'click'});
+ assert.deepEqual(changes,['replan']);
+});

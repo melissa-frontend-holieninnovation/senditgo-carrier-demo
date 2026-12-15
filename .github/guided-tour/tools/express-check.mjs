@@ -68,7 +68,14 @@ export async function checkScannedMove(browser,base,options,zh=false,active=true
       if (!await sheet.isVisible()) await id('om-overview-plan-48214').click();
     }
     await select();
+    const replan=dock.getByTestId('route-tile-replan');
+    await replan.click();
+    assert.equal(await replan.getAttribute('aria-checked'),'true');
+    assert(await id('om-placement-apply').isDisabled());
+    assert(await id('om-stage').isDisabled());
+    assert.equal(await stored(),before);
     await id('om-override-scan').click();
+    assert.equal(await replan.getAttribute('aria-checked'),'true');
     assert.equal(await stored(),before);
     await id('om-placement-apply').click();
     await dock.waitFor({state:'hidden'});

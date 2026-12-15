@@ -572,6 +572,37 @@ async function checkRosterEditorOpenedEarly() {
 
 // Clicking Assign is optional during the tour. A real click must reveal the
 // current draft, not the previous receipt, and never submit anything.
+// Use a gap with two distinct estimates so swapping the cards cannot pass unnoticed.
+async function checkReplanDraft(zh) {
+  const page=await browser.newPage({...options,viewport:{width:1440,height:900}});
+  page.setDefaultTimeout(15000);
+  const id=key=>page.getByTestId(key);
+  try {
+    const url=new URL('run-management/order-management/?run=48213&view=map&lang='+(zh?'zh-TW':'en'),base);
+    await page.goto(url.href,{waitUntil:'domcontentloaded'});
+    await id('om-board').waitFor();
+    if(await id('rail-left-open').isVisible())await id('rail-left-open').click();
+    await id('pending-check-S0170061').click();
+    await id('om-bar-assign').click();
+    await id('om-receiving-run').selectOption('plan-48214');
+    await id('om-position-by-address').selectOption(JSON.stringify(['48214-wh-a','48214-s1']));
+    const group=id('om-placement-bar').getByRole('radiogroup');
+    const replan=group.getByTestId('route-tile-replan');
+    const estimate=await replan.locator('strong').innerText();
+    assert.notEqual(await group.getByTestId('route-tile-legs').locator('strong').innerText(),estimate);
+    const before=await operationalData(page);
+    await replan.click();
+    assert.deepEqual(await operationalData(page),before);
+    await id('om-stage').click();
+    await id('om-staged').waitFor();
+    await page.reload({waitUntil:'domcontentloaded'});
+    assert((await id('om-staged').innerText()).includes(estimate.replace(' · ',' / ')));
+    await id('om-resume-0').click();
+    assert.equal(await replan.getAttribute('aria-checked'),'true');
+    assert.equal(await replan.locator('strong').innerText(),estimate);
+  } finally {await page.close();}
+}
+
 async function checkPlacementDraft() {
   const page = await browser.newPage({ ...options, viewport: { width: 1680, height: 900 } });
   page.setDefaultTimeout(15000);
@@ -790,7 +821,7 @@ async function checkOMHandover(zh) {
     const row=id('stop-list-plan-48214').locator('[data-testid^="stop-row-"]').filter({hasText:'S0170025'}).first();
     await row.waitFor();
     const before=await operationalData(page);
-    await row.getByRole('button',{name:/^Change Driver$/i}).first().click();
+    await row.getByRole('button',{name:/^(Change Driver|改派司機|更換司機)$/i}).first().click();
     const dock=id('om-placement-bar');
     await dock.waitFor();
     const receiving=id('om-receiving-run');
@@ -807,9 +838,22 @@ async function checkOMHandover(zh) {
     assert.equal(await apply.isEnabled(),true);
     assert.equal((await apply.textContent()).trim(),zh?'指派':'Assign');
     assert.equal(await id('om-route-recommendation').count(),1);
-    await dock.locator('input[name="route-policy"]').last().check();
-    await dock.locator('input[name="route-policy"]').first().check();
+    const keep=dock.getByTestId('route-tile-legs'),replan=dock.getByTestId('route-tile-replan');
+    assert.equal(await dock.locator('input[name="route-policy"]').count(),0);
+    assert.equal(await keep.getByTestId('om-route-recommendation').count(),1);
+    await replan.click();
+    assert.equal(await replan.getAttribute('aria-checked'),'true');
+    assert.equal(await keep.getByTestId('om-route-recommendation').count(),1);
+    await replan.press('ArrowLeft');
+    assert.equal(await keep.getAttribute('aria-checked'),'true');
+    assert(await keep.evaluate(el=>el===document.activeElement));
+    assert.deepEqual(await operationalData(page),before);
     await page.setViewportSize({width:390,height:720});
+    await keep.scrollIntoViewIfNeeded();
+    for (const tile of [keep,replan]) {
+      assert(await tile.evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().right<=innerWidth));
+    }
+    await apply.click({trial:true});
     await id('om-keep-scanned').scrollIntoViewIfNeeded();
     await id('om-keep-scanned').click();
     await dock.waitFor({state:'hidden'});
@@ -917,6 +961,7 @@ try {
   await checkOMHandover(false);
   await checkOMHandover(true);
   await checkPlacementDraft();
+  for(const zh of [false,true])await checkReplanDraft(zh);
   await checkActive(browser,base,options);
   for (const metric of ['hoursWorked','distanceDriven']) await checkInsightLanguage(metric);
   await optionalActions();

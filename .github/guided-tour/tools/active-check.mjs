@@ -162,7 +162,15 @@ async function receive(page, orders, transfer, strict, lang) {
     assert.match(review,/scan.*(?:retain|kept|preserv)|(?:keep|retain|preserv).*scan|保留原始掃描紀錄/i);
     assert.match(review,/not confirmed|pending|unconfirmed|not yet|still need|not been|尚未確認/i);
   }
-  assert.equal(await id(page,'om-route-recommendation').count(),1);
+  const keep=bar.getByTestId('route-tile-legs'),replan=bar.getByTestId('route-tile-replan');
+  assert.equal(await keep.getByTestId('om-route-recommendation').count(),1);
+  assert.equal(await bar.getByTestId('om-route-recommendation').count(),1);
+  for(const tile of [keep,replan]) {
+    assert.equal(await tile.locator('.om-route-impact strong').count(),transfer?2:1);
+    await tile.click();
+    assert.equal(await tile.getAttribute('aria-checked'),'true');
+  }
+  await keep.click();
   assert(await apply.isEnabled(),'cannot assign: '+await bar.innerText());
   await capture(page,lang+'-'+(transfer?'handover':'add-'+orders.length));
   await apply.click();

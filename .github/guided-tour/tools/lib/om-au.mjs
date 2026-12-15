@@ -56,7 +56,7 @@ function auReceivingRun(u,e,t,say,ls,Sl) {
       e.gaps.map((gap,i)=>u.jsx('option',{value:JSON.stringify([gap.afterStopId,gap.beforeStopId]),
         title:eM(gap,e.stops),children:gapLabel(gap,i)},i)),
       key=>{const gap=e.gaps.find(g=>JSON.stringify([g.afterStopId,g.beforeStopId])===key);if(gap)e.chooseGap(gap)}),
-    (t.from||t.ids.length>1)&&u.jsx('p',{'data-testid':'om-selected-orders',children:t.ids.join(', ')}),
+    t.ids.length>1&&u.jsx('p',{'data-testid':'om-selected-orders',children:t.ids.join(', ')}),
     e.active?.runSheet&&moving(e.active.runSheet)&&u.jsx('p',{'data-testid':'om-handover-notice',
       children:e.active.runSheet.id===48213&&((typeof carrierActive!=='undefined'&&carrierActive)||t.ids.includes('S0170025'))
         ? say('Pickup at Oakfield Depot → delivery', 'Oakfield 倉庫取貨 → 配送')
@@ -83,6 +83,48 @@ export function openRunExample(location,store) {
   if (view==='list' && sheet==='48214' && state.world.runSheets[sheet]?.fleetId===state.fleetId)
     store.setState({omView:view,selectedKey:'plan-'+sheet});
   else if (view==='map') store.setState({omView:view});
+}
+
+// Use the route comparison tiles, but keep placement's draft and confirmation.
+function placementTiles(placement,say) {
+  const {draft,busy,routeOptions,setMode}=placement;
+  const modes=['legs','replan'];
+  function tile(mode,index) {
+    const keep=mode==='legs',selected=draft.mode===mode;
+    function choose(event) {
+      if(busy)return;
+      let next=index;
+      if(event.type==='keydown'){
+        if(['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'].includes(event.key))next=1-index;
+        else if(event.key==='Home')next=0;
+        else if(event.key==='End')next=1;
+        else if(![' ','Enter'].includes(event.key))return;
+        event.preventDefault();
+      }
+      if(next!==index)event.currentTarget.parentElement.children[next].focus();
+      setMode(modes[next]);
+    }
+    return u.jsxs(y7,{
+      role:'radio','aria-checked':selected,'aria-disabled':busy,tabIndex:selected&&!busy?0:-1,
+      $selected:selected,$disabled:busy,onClick:choose,onKeyDown:choose,'data-testid':'route-tile-'+mode,
+      children:[
+        u.jsx('span',{className:'t-eyebrow',children:keep?say('Only selected orders','只指派已選訂單'):say('All remaining stops','所有剩餘站點')}),
+        u.jsx('h4',{className:'t-name',children:keep?say('Keep existing stop order','保留原本的站點順序'):say('Replan remaining stops','重新規劃剩餘站點')}),
+        keep?u.jsx(O6e,{'data-testid':'om-route-recommendation',children:say('Recommended','建議')}):
+          routeOptions.replan.length>0&&routeOptions.replan.every(row=>row.sameOrder)&&
+          u.jsx('span',{className:'t-foot',children:say('Same stop order','站點順序相同')}),
+        u.jsx('div',{className:'om-route-impact',children:routeOptions[mode].map(row=>
+          u.jsxs('div',{children:[
+            u.jsxs('span',{children:[row.label,' · ',row.stops,say(row.stops===1?' stop':' stops',' 站')]}),
+            u.jsxs('strong',{children:[l7(row.distance),say(' km · ',' 公里 · '),l7(row.minutes),say(' min',' 分鐘')]})
+          ]},row.key))})
+      ]
+    },mode);
+  }
+  return u.jsxs('div',{className:'om-route-options',children:[
+    u.jsx('span',{children:say('Estimated route changes','預估路線變化')}),
+    u.jsx(j6e,{className:'rc-tiles',role:'radiogroup','aria-label':say('Stop order','站點順序'),children:modes.map(tile)})
+  ]});
 }
 
 export function patchOM(source) {
@@ -133,7 +175,7 @@ export function patchOM(source) {
        'u.jsx("span",{className:"name",children:ls(a.driver.name)}),u.jsx(d6,{$color:a.color,"aria-hidden":!0})');
   once('u.jsx(d6,{$color:fe.color}),u.jsx("span",{className:"nm",children:fe.name})',
        'u.jsx("span",{className:"nm",children:fe.name}),u.jsx(d6,{$color:fe.color,"aria-hidden":!0})');
-  once('function $8e(e,t,n)', [needsScanReview,scanChoice,activeHandover,assignmentReceipt,auReceivingRun].map(String).join(';')+';function $8e(e,t,n)');
+  once('function $8e(e,t,n)', [needsScanReview,scanChoice,activeHandover,assignmentReceipt,auReceivingRun,placementTiles].map(String).join(';')+';function $8e(e,t,n)');
   // Annotate only the receipt returned by the native confirmation path.
   once('function OT(e,t){var a;', 'function OT(e,t){var a;const detail=()=>assignmentReceipt(e,t,/^zh/i.test(new URLSearchParams(location.search).get("lang")||document.documentElement.lang),!!fx(tr.getWorld(),e.toKey)?.planStartTime);');
   once('sentence:`${r} added to ${o[0]}.`','sentence:`${r} added to ${o[0]}.`+detail()');
@@ -152,13 +194,21 @@ export function patchOM(source) {
   once('disabled:!e.ready||e.busy,onClick:()=>void e.apply(),"data-testid":"om-placement-apply"','disabled:!e.ready||e.busy||needsScanReview(t),onClick:()=>void e.apply(),"data-testid":"om-placement-apply"');
   once('e.busy?"Applying…":(v=t.to)!=null&&v.startsWith("idle-")?"Create run sheet":"Apply changes"', 'e.busy?say("Assigning…","指派中…"):(v=t.to)!=null&&v.startsWith("idle-")?say("Create run sheet","建立運送計劃"):say("Assign","指派")');
   once('t.gap&&u.jsx("p",{className:"om-placement-position"', 't.gap&&(r||t.from)&&u.jsx("p",{className:"om-placement-position"');
-  once('"Keep existing stop order"]}),u.jsxs("label",',
-    '"Keep existing stop order"]}),u.jsx("span",{"data-testid":"om-route-recommendation",children:say("Recommended","建議")}),u.jsxs("label",');
-  once('"Optimise affected routes"]})]}),e.previews.length', 'say("Replan remaining stops","重新規劃剩餘站點")]})]}),e.previews.length');
+  // Calculate each affected run once. Both cards use the native estimates.
+  // Map preview, staging and final apply still receive the selected mode only.
+  for (const component of ['j6e=$e.div','y7=$e.div','O6e=$e.span','u.jsxs(y7,','u.jsx(O6e,']) check(source.includes(component));
+  once('A=X&&r&&T?[...r.from?', 'placementRoutes=X&&r&&T?[...r.from?');
+  once('Y=r.mode==="legs"?G.legsOnly:G.replan,U=am(G.before.map(Q=>Q.coordinate)),Z=am(Y.map(Q=>Q.coordinate));',
+       'U=am(G.before.map(Q=>Q.coordinate));return mode=>{const Y=mode==="legs"?G.legsOnly:G.replan,Z=am(Y.map(Q=>Q.coordinate));');
+  once('stops:Y.filter(Q=>Q.kind!=="warehouse").length}}):[],z=async()=>',
+       'sameOrder:G.sameAsLegsOnly,stops:Y.filter(Q=>Q.kind!=="warehouse").length}}}):[],routeOptions={legs:placementRoutes.map(fn=>fn("legs")),replan:placementRoutes.map(fn=>fn("replan"))},A=r?.mode==="legs"?routeOptions.legs:routeOptions.replan,z=async()=>');
+  once('busy:c,previews:A,apply:z,','busy:c,routeOptions,previews:A,apply:z,');
+  const radioStart=source.indexOf('(!r||t.from||t.ids.length>1)&&u.jsxs("fieldset",{className:"om-placement-policy"');
+  const radioEnd=source.indexOf('e.previews.length>0&&u.jsx("ul",{className:"om-placement-estimates"',radioStart);
+  check(radioStart>0&&radioEnd>radioStart&&source.slice(radioStart,radioEnd).split('name:"route-policy"').length===3);
+  once(source.slice(radioStart,radioEnd),'(!r||t.from||t.ids.length>1)?placementTiles(e,say):');
   once('e.protection.reason," Choose a position after this stop."',
     'say(e.protection.stopId==="48213-s2"?"Stop 1 done · Stop 2 locked":"Next stop locked",e.protection.stopId==="48213-s2"?"第 1 站已完成 · 第 2 站已鎖定":"下一站已鎖定"),say(" · ETA "," · 預計抵達 "),e.protection.eta');
-  once('children:[y.label," · ",y.stops," ",y.stops===1?"stop":"stops"]',
-    'children:e.previews.length===1&&e.active?.runSheet?say("Only selected orders","只指派已選訂單"):[y.label," · ",y.stops," ",y.stops===1?"stop":"stops"]');
   once('children:["Run Sheet ",e.active.runSheet.id]', 'children:[say("Run Sheet ","運送計劃 "),e.active.runSheet.id]');
   once('" · ",eM(t.gap,e.stops)]','" · ",say(eM(t.gap,e.stops),s7(e.stops.find(w=>w.id===t.gap.afterStopId))+" 之後、"+s7(e.stops.find(w=>w.id===t.gap.beforeStopId))+" 之前")]');
   once('y.stops," ",y.stops===1?"stop":"stops"', 'y.stops," ",say(y.stops===1?"stop":"stops","站")');
@@ -173,7 +223,7 @@ export function patchOM(source) {
     'Choose a driver':'選擇司機','No eligible routes':'沒有可指派的路線','Cancel':'取消','Remove':'從選取清單移除',
     'Remove unavailable orders from this selection to continue.':'請先從選取清單移除無法指派的訂單。','Change route':'更換路線',
     'Driver for a new run sheet':'選擇新運送計劃的司機','Choose driver':'選擇司機','First delivery after the depot':'離開倉庫後的第一站',
-    'Selected position':'已選位置','Stop order':'站點順序','Keep existing stop order':'保留原本的站點順序','Refresh preview':'更新預覽'
+    'Selected position':'已選位置','Estimated route changes':'預估路線變化','Refresh preview':'更新預覽'
   })){
     const label=JSON.stringify(en);
     check(dock.includes(label));
