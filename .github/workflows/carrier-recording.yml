@@ -71,6 +71,9 @@ jobs:
           persist-credentials: false
       - name: Capture both languages from the candidate
         run: |
+          sudo apt-get -qq update
+          sudo apt-get install -y -qq fonts-noto-cjk
+          fc-match 'Noto Sans CJK TC'
           mkdir -p site/tour images
           cp -r demo/.github/guided-tour/src/* site/tour/
           cp -r demo/brand demo/assets site/
