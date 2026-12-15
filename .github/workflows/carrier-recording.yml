@@ -7,7 +7,7 @@ permissions:
   actions: read
 jobs:
   edit:
-    if: "!contains(github.event.head_commit.message, '[om-images]') && !contains(github.event.head_commit.message, '[guide-film]')"
+    if: "!contains(github.event.head_commit.message, '[hours-capture]') && !contains(github.event.head_commit.message, '[om-images]') && !contains(github.event.head_commit.message, '[guide-film]')"
     name: Voice ${{ matrix.part }}
     runs-on: ubuntu-24.04
     timeout-minutes: 16
@@ -137,3 +137,82 @@ jobs:
           path: film
           retention-days: 7
           if-no-files-found: error
+
+  hours-preview:
+    if: "contains(github.event.head_commit.message, '[hours-capture]')"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: 4ba8635386ce8e16888533d229a99e6bc5ffcad7
+      - name: Capture driver hours with the candidate's unmodified Practice 11
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "4ba8635386ce8e16888533d229a99e6bc5ffcad7"
+          directory=$(node prepare-deployment.mjs)
+          node --test .github/guided-tour/tests/*.test.mjs
+          node .github/guided-tour/tools/check-anchors.mjs "$directory"
+          node .github/guided-tour/tools/inject.mjs "$directory"
+          npm ci --prefix .github/guided-tour --ignore-scripts --no-audit --no-fund
+          mkdir -p images site
+          ln -s "$directory" site/senditgo-carrier-demo
+          python3 -m http.server 4175 --bind 127.0.0.1 --directory site >"$RUNNER_TEMP/tour-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          cp .github/guided-tour/tools/practice.mjs .github/guided-tour/tools/practice-capture.mjs
+          echo 'export {metric};' >> .github/guided-tour/tools/practice-capture.mjs
+          cat > .github/guided-tour/tools/capture.mjs <<'EOF'
+          import {chromium} from 'playwright-core';
+          import assert from 'node:assert/strict';
+          import {metric} from './practice-capture.mjs';
+          const browser=await chromium.launch({channel:'chrome'});
+          const base=new URL("http://127.0.0.1:4175/senditgo-carrier-demo/");
+          try {
+           for(const repeat of [false,true]) {
+            const context=await browser.newContext({viewport:{width:1680,height:900},locale:'en-AU',timezoneId:'Australia/Sydney',colorScheme:'light',serviceWorkers:'block'});
+            const page=await context.newPage();
+            const writes=[];
+            page.setDefaultTimeout(10000);
+            await context.route('**/*',route=>{
+              const req=route.request();
+              if(new URL(req.url()).origin!==base.origin) return route.abort();
+              if(!['GET','HEAD','OPTIONS'].includes(req.method())){writes.push(req.method());return route.abort()}
+              return route.continue();
+            });
+            const go=async path=>{
+              const response=await page.goto(new URL(path,base).href,{waitUntil:'domcontentloaded'});
+              assert.equal(response?.status(),200);
+              assert.equal(new URL(page.url()).origin,base.origin);
+            };
+            const result=await metric({page,go,repeat});
+            assert.equal(await page.locator('[data-senditgo-tour-root]').count(),0);
+            assert.deepEqual(writes,[]);
+            console.log("Practice 11",repeat?'repeat':'first','PASS',result);
+            if(!repeat) {
+             await page.getByTestId('insight-weekly-search').fill('');
+             await page.getByTestId('insight-weekly-view-chart').click();
+             const card=page.getByTestId('insight-card-hoursWorked');
+             await card.hover();
+             await page.getByTestId('insight-help-hoursWorked').locator('.ch-def').waitFor();
+             await page.screenshot({path:'images/hours-help.png'});
+             await page.mouse.move(0,0);
+             const bars=page.getByTestId('driver-hours-chart');
+             await bars.scrollIntoViewIfNeeded();
+             assert.ok((await bars.locator('g[data-driver]').count())>1);
+             await page.screenshot({path:'images/hours.png'});
+            }
+            await context.close();
+           }
+          } finally {await browser.close()}
+          EOF
+          node .github/guided-tour/tools/capture.mjs
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: driver-hours
+          path: images
+          if-no-files-found: error
+          retention-days: 7
