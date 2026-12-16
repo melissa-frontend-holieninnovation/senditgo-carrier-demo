@@ -10,7 +10,6 @@
 
 import { resolve } from 'node:path';
 
-import { applyCarrierDelay } from './lib/delay-delivery.mjs';
 import { injectTour } from './lib/site.mjs';
 
 const argv = process.argv.slice(2);
@@ -28,8 +27,9 @@ if (!siteDir)
 if (basePath && !(basePath.startsWith('/') && basePath.endsWith('/')))
   throw new Error('--base must start and end with "/".');
 
+// The overlay only adds the tour runtime. It never rewrites the demo's own bundle: the demo ships its
+// behaviour from source, so no checksum or minified name of a particular build is assumed here.
 const result = await injectTour(resolve(siteDir), { basePath });
-if (result.inventoryUpdated) await applyCarrierDelay(resolve(siteDir));
 console.log(`base:     ${result.basePath}`);
 console.log(
   `pages:    ${result.injected.length} injected, ${result.alreadyInjected.length} already had the tag, ${result.skipped.length} without the app`
