@@ -138,6 +138,11 @@ export function syncSpeech(live, words) {
 
 let maskSequence = 0;
 
+/** The map guide section for a step, in the reader's language: `#markers`, or `#zh-markers` in its zh-TW half. */
+export function guideUrl(section, locale, base) {
+  return new URL('map-guide.html#' + (locale === 'zh-TW' ? 'zh-' : '') + section, base).href;
+}
+
 /** A tour by its id, or by an old id it still answers to (`aliases`), so old links keep working. */
 export function findTour(tours, id) {
   return (
@@ -553,11 +558,12 @@ export function createTourRunner({
         }
         if (step.guide) {
           const link = doc.createElement('a');
-          link.href = new URL('map-guide.html#' + step.guide, import.meta.url).href;
+          // The guide is bilingual (16 Dec 2026): a Chinese reader lands on the same section of its zh-TW half.
+          link.href = guideUrl(step.guide, state.locale, import.meta.url);
           link.target = '_blank';
           link.rel = 'noopener';
-          link.textContent = state.locale === 'zh-TW' ? '地圖操作說明（英文）↗' : 'Map controls guide ↗';
-          link.setAttribute('aria-label', state.locale === 'zh-TW' ? '地圖操作說明（英文，另開分頁）' : 'Map controls guide (opens in a new tab)');
+          link.textContent = state.locale === 'zh-TW' ? '地圖操作說明 ↗' : 'Map controls guide ↗';
+          link.setAttribute('aria-label', state.locale === 'zh-TW' ? '地圖操作說明（另開分頁）' : 'Map controls guide (opens in a new tab)');
           link.className = 'sgt-guide-link';
           nextButton.before(link);
         }
