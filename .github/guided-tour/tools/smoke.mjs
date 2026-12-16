@@ -19,6 +19,7 @@ import { join } from 'node:path';
 import { chromium, firefox, webkit } from 'playwright-core';
 
 import { toSelector } from '../src/anchors.js';
+import { TEXT, TEXT_ZH } from '../src/engine.js';
 import { tours } from '../src/tours/index.js';
 
 const argv = process.argv.slice(2);
@@ -173,6 +174,23 @@ async function walk(browser, tour, lang, theme) {
     assert.equal(response?.status(), 200, 'tour link');
     const root = page.locator(`${rootSelector}[data-tour="${tour.id}"]`);
     await root.waitFor({ state: 'attached' });
+    // Narrower than the tour is written for: the tour shows the "wider window" notice instead of pointing at controls
+    // the page folds away, and Leave tour still works.
+    if (tour.minWidth && width < tour.minWidth) {
+      await page.waitForFunction((sel) => document.querySelector(sel)?.getAttribute('data-state') === 'narrow', `${rootSelector}[data-tour="${tour.id}"]`, { timeout: 15000 });
+      const words = await root.locator('.sgt-card--narrow .sgt-card__title').innerText();
+      const expected = (zh ? TEXT_ZH : TEXT).narrowTitle;
+      if (words !== expected) fail(key, `narrow notice says "${words}"`);
+      if (await root.locator('.sgt-tip[data-placed]').count()) fail(key, 'a prompt is still placed under the narrow notice');
+      await root.locator('.sgt-card--narrow [data-sgt="leave"]').click();
+      await root.waitFor({ state: 'detached' });
+      result.ok = !failures.some((line) => line.startsWith(key));
+      result.reached = 0;
+      result.branches.push('wider-window notice, Leave tour');
+      if (result.ok) passes.push(key);
+      console.log(`${result.ok ? 'ok  ' : 'FAIL'} ${key}: wider-window notice at ${width}px, Leave tour`);
+      return result;
+    }
     const before = await savedData(page);
     const clockAtStart = await page.evaluate(() => (window.__clock ? window.__clock.now() : null));
     let index = 0;
