@@ -596,7 +596,7 @@ test('the Roster guide is bilingual, names Assign All, and its This week step en
   const assign = main('roster-panel-assign-shifts').unavailable;
   assert.equal(assign.action, 'continue');
   assert.equal(roster.steps.find((step) => step.id === assign.nextStep).prompts[0].target, 'roster-driver-leave');
-  assert.match(assign.messageZh, /Assign Shifts/);
+  assert.match(assign.messageZh, /指派班別/);
   const labels = roster.steps.flatMap((step) => step.prompts.map((prompt) => prompt.label));
   assert.ok(labels.includes('Assign All') && labels.includes('Clear All') && labels.includes('All Days'));
   const words = JSON.stringify(roster);
@@ -604,7 +604,7 @@ test('the Roster guide is bilingual, names Assign All, and its This week step en
   // By driver and By shift are both named, in both languages.
   const views = main('roster-view').prompts[0];
   assert.match(views.text, /\*\*By driver\*\*.*\*\*By shift\*\*/);
-  assert.match(views.textZh, /依司機.*依班次/);
+  assert.match(views.textZh, /\*\*依司機\*\*.*\*\*依班別\*\*/);
 });
 
 // calibration: making localeFrom in src/engine.js read only the page's lang (ignore `search`) turned this red; restored

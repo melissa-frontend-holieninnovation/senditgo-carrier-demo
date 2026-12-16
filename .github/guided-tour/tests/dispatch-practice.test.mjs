@@ -46,7 +46,8 @@ test('Weekly practice reviews and discards; the existing driver tour offers a di
   assert.equal(g.steps[6].prompts[0].target,'alloc-summary');
   assert.equal(g.steps.at(-1).prompts[0].target,'roster-week-board');
   for(const step of [g.steps.at(-1),guide('roster').steps[0]]){
-    for (const key of ['text','textZh']) for (const word of ['Free','On duty','Available']) assert.ok(step.prompts[0][key].includes(word));
+    for (const word of ['Free','On duty','Available']) assert.ok(step.prompts[0].text.includes(word));
+    for (const word of ['空閒','值勤','可排班']) assert.ok(step.prompts[0].textZh.includes(word));
   }
   assert.equal(guide('roster').steps[1].relatedTour,'roster-auto-assign');
   assert.ok(guide('roster-auto-assign').restartFresh);

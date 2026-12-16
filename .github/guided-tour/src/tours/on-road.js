@@ -32,7 +32,7 @@ export const onRoad = {
       '配送中的訂單可用的操作較少。改派司機請到訂單管理處理。'),
     step(order, 'tab-order-management', 'Order Management', '訂單管理',
       'Open **Order Management** to see what can still change on Liam’s run.',
-      '開啟 **Order Management**（訂單管理），查看 Liam 的運送計劃還能調整哪些部分。', true, { side: 'bottom' }),
+      '開啟 **訂單管理**，查看 Liam 的運送計劃還能調整哪些部分。', true, { side: 'bottom' }),
     step(om, 'css:[data-testid="om-view-toggle"] button[data-value="list"]', 'List', '清單',
       "Switch to **List** to see today's Run Sheets.",
       '切換到 **清單**，查看今天的運送計劃。', true,

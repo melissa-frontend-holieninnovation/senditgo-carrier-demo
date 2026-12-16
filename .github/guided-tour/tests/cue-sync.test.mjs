@@ -39,7 +39,7 @@ test('Assign places an Order and changes nothing until applied; a single day is 
   }
   const day=at('roster','roster-shifts-select-all');
   assert.match(day.text,/Assign All/);
-  assert.match(day.textZh,/Assign All/);
+  assert.match(day.textZh,/全部指派/);
 });
 test('screen reader cues clear on pause and only change with visible words',()=>{
   const live={textContent:'old'};
