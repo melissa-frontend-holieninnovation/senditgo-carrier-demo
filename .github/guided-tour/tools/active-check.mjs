@@ -28,7 +28,11 @@ async function sheet(page, number) {
   if (!(await list.isVisible())) {
     const overview=id(page,'om-overview-plan-'+number);
     if (await overview.isVisible()) await overview.click();
-    else await id(page,'runsheet-card-plan-'+number).click();
+    else {
+      const open=id(page,'rail-left-open');
+      if (await open.isVisible()) await open.click();
+      await id(page,'runsheet-card-plan-'+number).click();
+    }
   }
   await visible(list);
   return list;
