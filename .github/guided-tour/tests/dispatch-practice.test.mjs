@@ -4,18 +4,18 @@ import {readFileSync} from 'node:fs';
 import {tours} from '../src/tours/index.js';
 const guide = id => tours.find(t => t.id === id);
 const actions = id => guide(id).steps.filter(s=>s.advanceOn==='click').map(s=>s.prompts[0].target);
-test('Show the five-order risk before selecting Sophie, isolate one order and never transfer',()=>{
+test('Filter the source, explicitly select one order, choose the driver once and never transfer',()=>{
   const g=guide('express-dispatch');
-  assert.equal(g.steps.length,12);
+  assert.equal(g.steps.length,7);
   assert.equal(g.steps.at(-1).advanceOn,'next');
   assert.doesNotMatch(JSON.stringify(g),/ed-review|Review Moves|practiceTask/);
-  assert.match(g.steps[0].prompts[0].text,/five/);
-  assert.match(g.steps[0].prompts[0].textZh,/5 筆/);
-  assert.deepEqual(actions(g.id),['ed-from-check-drv-04', ...[26,27,28,30].map(n=>'ed-order-check-S01700'+n),'ed-to-check-drv-05','ed-map-drv-05',g.steps[10].prompts[0].target]);
-  assert.match(g.steps[10].prompts[0].target,/target-shift-select/);
-  assert.ok(g.steps[10].waitForChoice);
-  assert.equal(g.steps[10].prompts[0].side,"left");
-  assert.match(g.steps[10].skipWhen,/ed-move.*:not\(:disabled\)/);
+  assert.match(g.steps[0].prompts[0].text,/S0170024/);
+  assert.match(g.steps[0].prompts[0].textZh,/S0170024/);
+  assert.deepEqual(actions(g.id),['ed-from-check-drv-04', 'ed-order-check-S0170024','ed-to-check-drv-05',g.steps[5].prompts[0].target]);
+  assert.match(g.steps[5].prompts[0].target,/target-shift-select/);
+  assert.ok(g.steps[5].waitForChoice);
+  assert.equal(g.steps[5].prompts[0].side,"left");
+  assert.match(g.steps[5].skipWhen,/ed-move.*:not\(:disabled\)/);
   assert.equal(g.steps.at(-1).prompts[0].target,'ed-move');
 });
 test('Weekly practice reviews and discards; the existing driver tour offers a direct switch',()=>{

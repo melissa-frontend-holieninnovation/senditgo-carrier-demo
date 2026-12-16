@@ -10,7 +10,7 @@ test('Run Sheets explains the handoff; only Order Status owns the proof panel', 
   assert.ok(guide.includes('rs-open-order-S0170044'));
   assert.ok(guide.includes('Open in Order Status'));
   assert.ok(guide.includes('簽收證明'));
-  assert.ok(orderStatus.steps.some(s=>s.route.endsWith('/order-status/S0170005') && s.prompts.some(p=>p.target==='os-pod')));
+  assert.ok(orderStatus.steps.some(s=>s.route.endsWith('/order-status/S0170017') && s.prompts.some(p=>p.target==='os-pod')));
   assert.equal(runSheets.steps.at(-1).prompts[0].target,'os-exceptions');
 });
 

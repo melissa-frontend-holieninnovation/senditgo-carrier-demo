@@ -7,7 +7,7 @@
 // Four fixtures, one per lifecycle, so the tour never teaches an action an Order cannot take:
 //   S0170024  Awaiting Pickup on Run Sheet 48214: Delay Delivery, Report Exception, an inline Edit Order and a direct
 //             link to its stop on the Run Sheet.
-//   S0170005  Delivered and signed: its proof of delivery; nothing to edit, while Report Exception keeps its own rules.
+//   S0170017  Delivered and signed: its proof of delivery; nothing to edit, while Report Exception keeps its own rules.
 //   S0170044  Completed with an exception: the recorded report, read only, and nothing left to report.
 //   S0170101  Unallocated: Set Delivery Date (the earliest day it can be scheduled; nothing is assigned).
 // Each Order is reached by its stage chip and its own row. The tour opens Edit Order and leaves through Cancel, and opens
@@ -290,18 +290,18 @@ export const orderStatus = {
       advanceOn: 'click',
       prompts: [
         {
-          target: row('S0170005'),
-          label: 'S0170005',
-          labelZh: '訂單 S0170005',
+          target: row('S0170017'),
+          label: 'S0170017',
+          labelZh: '訂單 S0170017',
           kind: 'hotspot',
           side: 'right',
-          text: 'Open delivered order **S0170005**.',
-          textZh: '開啟已送達的訂單**S0170005**。',
+          text: 'Open delivered order **S0170017**.',
+          textZh: '開啟已送達的訂單**S0170017**。',
         },
       ],
     },
     {
-      ...order('S0170005'),
+      ...order('S0170017'),
       advanceOn: 'next',
       prompts: [
         {
@@ -310,8 +310,8 @@ export const orderStatus = {
           labelZh: '簽收證明',
           kind: 'callout',
           side: 'left',
-          text: "This delivered order has proof of delivery. Check who signed, when and where.",
-          textZh: "這筆已送達的訂單有簽收證明。這裡可核對簽收人、簽收時間和地點。",
+          text: "Proof of delivery shows who signed, when and where. The signature and delivery photos can be enlarged.",
+          textZh: "簽收證明列出簽收人、時間和地點。簽名和配送照片可放大檢視。",
         },
         {
           target: 'os-read-only',
@@ -335,7 +335,7 @@ export const orderStatus = {
       ],
     },
     {
-      ...order('S0170005'),
+      ...order('S0170017'),
       advanceOn: 'click',
       prompts: [
         {
@@ -349,7 +349,7 @@ export const orderStatus = {
       ],
     },
     {
-      ...order('S0170005'),
+      ...order('S0170017'),
       advanceOn: 'click',
       skipWhen: 'css:[data-testid="os-stage-exception"][aria-pressed="true"]',
       prompts: [
@@ -364,7 +364,7 @@ export const orderStatus = {
       ],
     },
     {
-      ...order('S0170005'),
+      ...order('S0170017'),
       advanceOn: 'click',
       prompts: [
         {

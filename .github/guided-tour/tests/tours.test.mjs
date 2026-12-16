@@ -383,7 +383,7 @@ const PAGE_TOUR_CLICKS = new Set([
   'exact:os-stage-schedule',
   'exact:os-clear-all',
   'exact:os-row-S0170024',
-  'exact:os-row-S0170005',
+  'exact:os-row-S0170017',
   'exact:os-row-S0170101',
   'exact:os-edit-order',
   'exact:os-edit-cancel',
@@ -690,7 +690,7 @@ test('the OM, Order Status and Run Sheets guides are bilingual and keep Delay De
   assert.equal(byId['run-sheets'].steps.some((step) => step.prompts[0].target === 'rs-reorder'), !readOnlyRunSheets);
   // Order Status uses one fixture per lifecycle: awaiting pickup, delivered, unallocated.
   const routes = byId['order-status'].steps.map((step) => step.route);
-  for (const id of ['S0170024', 'S0170005', 'S0170101']) assert.ok(routes.includes(`/run-management/order-status/${id}`), id);
+  for (const id of ['S0170024', 'S0170017', 'S0170101']) assert.ok(routes.includes(`/run-management/order-status/${id}`), id);
 });
 
 // Insight (11 Dec 2026): one step on the existing exports and one on the Operational Exceptions breakdown, reached by
@@ -752,5 +752,5 @@ test('Run Sheets only views and links to Order Status; Order Status teaches Repo
     assert.ok(!PAGE_TOUR_CLICKS.has(target) && !clicks.includes(target), `${target} is never clicked`);
   // The recorded outcome on its own fixture, and the delivered Order keeps Report Exception.
   assert.ok(os.steps.some((step) => step.route === '/run-management/order-status/S0170044' && normalised(step.prompts[0].target) === 'exact:os-exceptions'));
-  assert.ok(os.steps.some((step) => step.route === '/run-management/order-status/S0170005' && step.prompts.some((prompt) => normalised(prompt.target) === 'exact:os-quick-report')));
+  assert.ok(os.steps.some((step) => step.route === '/run-management/order-status/S0170017' && step.prompts.some((prompt) => normalised(prompt.target) === 'exact:os-quick-report')));
 });

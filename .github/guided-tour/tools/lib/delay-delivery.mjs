@@ -1,3 +1,4 @@
+import { patchProof } from './proof-media.mjs';
 import { patchExpressDispatch, patchDriverName } from './express-dispatch.mjs';
 import {patchRosterConfirm} from './roster-confirm.mjs';
 import { patchInsight } from './insight-au.mjs';
@@ -85,7 +86,7 @@ export async function applyCarrierDelay(directory) {
   const path = join(directory, entry);
   const before = await readFile(path, 'utf8');
   assert.equal(inventory[entry], digest(before), 'Carrier app integrity');
-  const changes = [[entry, patchDriverName(patchRosterConfirm(patchOM(patchRS(consolidate(before)))))]];
+  const changes = [[entry, patchDriverName(patchRosterConfirm(patchOM(patchProof(patchRS(consolidate(before))))))]];
   for (const [chunk, patch] of [['InsightPage', patchInsight], ['ActionPage', patchHome], ['ExpressDispatchPage', patchExpressDispatch]]) {
     const matches = Object.keys(inventory).filter(k => k.startsWith('assets/' + chunk + '-') && k.endsWith('.js'));
     assert.equal(matches.length, 1, 'Recheck ' + chunk + ' chunk');

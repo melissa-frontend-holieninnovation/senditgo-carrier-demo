@@ -210,7 +210,7 @@ async function shift({page, go, repeat}) {
   return timeline.slice(0,140) + '; rules restored; preview ' + await colour.getAttribute('aria-label');
 }
 async function proof({page,go,repeat}) {
-  const order = 'S0170005';
+  const order = 'S0170017';
   await go(rm + 'order-status/');
   await id(page,'os-stage-delivered').click();
   await id(page,'os-row-' + order).click();

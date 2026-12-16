@@ -1,5 +1,5 @@
 import {fileURLToPath} from 'node:url';
-import {checkExpressMove,checkScannedMove} from './express-check.mjs';
+import {checkExpressMove,checkScannedMove,checkMovingRuns} from './express-check.mjs';
 import {checkCoverage} from './coverage-check.mjs';
 import {checkEdits} from './edit-check.mjs';
 import {checkActive} from './active-check.mjs';
@@ -214,21 +214,21 @@ async function walk(tour, zh = false) {
         if (number === 14) await id('roster-week-board').waitFor();
       }
       if (tour.id === 'express-dispatch') {
-        if (number >= 3 && number <= 8) {
+        if (number >= 3 && number <= 4) {
           const ticked = page.locator('[data-testid^="ed-order-check-"] input:checked');
-          assert.equal(await ticked.count(), number===3 ? 5 : 9-number, 'selected count at step '+number);
-          assert(await id('ed-order-check-S0170024').locator('input').isChecked());
+          assert.equal(await ticked.count(), number===3 ? 0 : 1, 'selected count at step '+number);
+          assert.equal(await id('ed-order-check-S0170024').locator('input').isChecked(),number!==3);
           for (const order of ['S0170025','S0170029']) {
             assert.equal(await id('ed-kept-'+order).count(),1);
             assert.equal(await id('ed-order-check-'+order).count(),0);
           }
         }
-        if (number===8) {
+        if (number===4) {
           assert(await id('ed-handover-S0170025').isVisible());
           assert.equal(await id('ed-handover-S0170029').count(),0);
         }
-        if (number===11) assert(await id('ed-move').isDisabled());
-        if (number===12) {
+        if (number===6) assert(await id('ed-move').isDisabled());
+        if (number===7) {
           assert(await id('ed-move').isEnabled());
           assert.match(await id('ed-shift-drv-05').innerText(), /NSW PM/);
           assert.equal(await target.getAttribute('data-testid'),'ed-move');
@@ -961,6 +961,7 @@ try {
   const errors=additional.filter(r=>r.status==='rejected').map(r=>r.reason);
   if(errors.length)throw new AggregateError(errors,'Carrier practice checks failed');
   await checkExpressMove(browser,base,options);
+  for(const again of [true,false])await checkMovingRuns(browser,base,options,again);
   for(const zh of [false,true]) for(const active of [true,false]) await checkScannedMove(browser,base,options,zh,active);
   await checkBookmarks(false);
   await checkBookmarks(true);

@@ -2,7 +2,7 @@
 // All actions go through native demo controls. No automatic submission or writes.
 const common = {locales:['en','zh-TW'], minWidth:1024, restartFresh:true};
 const roster = {route:'/roster', page:'Roster', pageZh:'班表'};
-const ed = {route:'/run-management/express-dispatch', page:'Change Driver', pageZh:'改派司機'};
+const ed = {route:'/run-management/express-dispatch', page:'Replan Orders', pageZh:'重新規劃訂單'};
 function cue(page, action, target, label, labelZh, text, textZh, extra = {}) {
   return {...page, advanceOn:action, ...extra, prompts:[{
     ...(extra.waitForChoice ? {side:'left'} : {}),
@@ -15,34 +15,24 @@ const explain = (...args) => cue(roster,'next',...args);
 const use = (...args) => cue(roster,'click',...args);
 const finish = (when,message,messageZh) => ({when,action:'finish',message,messageZh});
 const startOver = finish('ed-board','This example needs Sophie’s original run and Noah free. Use a fresh sample session if the orders have changed.','練習時，Sophie 的運送計劃必須維持原樣，Noah 也必須有空。若範例已變更，請用無痕視窗重新開啟導覽。');
-const clear = (number, remaining) => act(
-  'ed-order-check-S01700'+number, 'S01700'+number, 'S01700'+number,
-  'Untick **S01700'+number+'** to keep it with Sophie. '+(remaining===1?'Only S0170024 should stay ticked.':remaining+' orders will remain ticked.'),
-  '取消勾選 **S01700'+number+'**，這筆訂單仍由 Sophie 配送。'+(remaining===1?'取消勾選後，應該只剩 S0170024。':'取消勾選後，還剩 '+remaining+' 筆訂單勾選中。'),
-  {unavailable:startOver,untick:true}
-);
 export const expressDispatch = {
-  ...common, id:'express-dispatch', title:'Change Driver', titleZh:'改派司機',
+  ...common, id:'express-dispatch', title:'Replan Orders', titleZh:'重新規劃訂單',
   steps:[
-    read('ed-from','From Drivers','原配送司機',
-      'Only **S0170024** needs to go to Noah this afternoon. Choosing Sophie will tick all five eligible orders.',
-      '今天下午只要把 **S0170024** 改派給 Noah。勾選 Sophie 後，系統會一併勾選 5 筆可轉派的訂單。'),
+    read('ed-from','Replan Orders','重新規劃訂單',
+      'In Order Management, open **Replan Orders** and choose **Split scheduled orders across drivers**. Only S0170024 needs to go to Noah this afternoon.',
+      '在訂單管理開啟**重新規劃訂單**，再選擇**將已排程訂單分派給多位司機**。今天下午只需將 S0170024 改派給 Noah。'),
     act('ed-from-check-drv-04','Sophie Taylor','Sophie Taylor',
-      'Select **Sophie Taylor**, run sheet 48214. You’ll check the orders before making any changes.',
-      '勾選 **Sophie Taylor**，查看運送計劃 48214 的訂單。這一步還不會改派。',{unavailable:startOver}),
-    read('ed-order-check-S0170024','S0170024','S0170024',
-      'Leave **S0170024** ticked. Next, untick the four orders that Sophie will keep.',
-      '保留 **S0170024** 的勾選狀態。接下來，逐筆取消勾選仍由 Sophie 配送的 4 筆訂單。'),
-    clear(26,4),clear(27,3),clear(28,2),clear(30,1),
+      'Choose **Sophie Taylor** to see run 48214. No orders are selected yet.',
+      '選擇 **Sophie Taylor** 查看運送計劃 48214。系統不會自動勾選訂單。',{unavailable:startOver}),
+    act('ed-order-check-S0170024','S0170024','S0170024',
+      'Tick **S0170024**. Leave the other orders with Sophie.',
+      '只勾選 **S0170024**，其他訂單仍由 Sophie 配送。',{unavailable:startOver}),
     read('ed-kept-S0170025','Scanned order','已掃描的訂單',
       'Use **Arrange handover** to change drivers after a scan. For this exercise, leave S0170025 with Sophie.',
       '已掃描的訂單須透過**安排交接**改派。這次練習先將 S0170025 留給 Sophie。'),
     act('ed-to-check-drv-05','Noah Campbell','Noah Campbell',
-      'Select **Noah Campbell** under To Drivers. Check that only S0170024 is ticked.',
+      'Choose **Noah Campbell** for S0170024. Selecting a driver does not move the order.',
       '確認只勾選了 S0170024，再到「接手司機」 勾選 **Noah Campbell**。',{unavailable:startOver}),
-    act('ed-map-drv-05','Choose driver','選擇司機',
-      'Select **Choose driver** for Noah. The order stays with Sophie until you move it.',
-      '點選 **選擇司機**，先指定由 Noah 接手。訂單還沒轉派，目前仍由 Sophie 負責。'),
     act('css:[data-testid="ed-shift-drv-05"] [data-state="ready"] [data-testid="target-shift-select"]','NSW PM','NSW PM（下午班）',
       'Open Pick a Shift and choose **NSW PM**. The morning shifts have already started.',
       '在 Pick a Shift 選擇 **NSW PM**（下午班）。早班已經開始，無法選取。',

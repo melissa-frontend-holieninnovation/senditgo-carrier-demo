@@ -6,12 +6,23 @@ export async function checkExpressMove(browser,base,options) {
   const owner=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sg-public-au-v1:operations:v1')||'null')?.orders?.S0170024?.runSheetId);
   page.setDefaultTimeout(7000);
   try {
-    const url=new URL('run-management/express-dispatch/',base);
+    const url=new URL('run-management/order-management/?view=list',base);
     await page.goto(url.href);
+    const open = id('om-change-driver');
+    await open.focus();
+    await open.press('Enter');
+    await id('om-source-run').waitFor();
+    await page.waitForFunction(()=>document.activeElement?.closest('[role="dialog"]')!==null);
+    await page.keyboard.press('Escape');
+    await id('om-source-run').waitFor({state:'hidden'});
+    await page.waitForFunction(()=>document.activeElement?.dataset.testid==='om-change-driver');
+    await open.click();
+    await id('om-split-orders').click();
     await id('ed-from-check-drv-04').click();
-    for (const n of [26,27,28,30]) await id('ed-order-check-S01700'+n).click();
+    assert.equal(await page.locator('[data-testid^="ed-order-check-"] input:checked').count(),0);
+    await id('ed-order-check-S0170024').click();
     await id('ed-to-check-drv-05').click();
-    await id('ed-map-drv-05').click();
+    assert.equal(await id('ed-map-drv-05').count(),0);
     const shift=id('ed-shift-drv-05').locator('[data-state=ready]').getByTestId('target-shift-select');
     await shift.waitFor();
     assert(await id('ed-move').isDisabled());
@@ -26,7 +37,7 @@ export async function checkExpressMove(browser,base,options) {
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sg-public-au-v1:operations:v1')||'null')?.orders?.S0170024?.runSheetId!==48214 &&
       !!JSON.parse(localStorage.getItem('sg-public-au-v1:operations:v1')||'null')?.orders?.S0170024?.runSheetId);
     await page.reload();
-    await id('ed-board').waitFor();
+    await id('om-board').waitFor();
     const world=await page.evaluate(()=>JSON.parse(localStorage.getItem('sg-public-au-v1:operations:v1')));
     assert.equal(world.runSheets[await owner()].driverUid,'drv-05');
     for (const n of [25,26,27,28,29,30]) assert.equal(world.orders['S01700'+n].runSheetId,48214);
@@ -42,6 +53,7 @@ export async function checkScannedMove(browser,base,options,zh=false,active=true
   page.setDefaultTimeout(9000);
   try {
     await page.goto(new URL('run-management/express-dispatch/?'+(active?'run=48213&':'')+'lang='+(zh?'zh-TW':'en'),base).href);
+    await id('om-split-orders').click();
     await id('ed-from-check-drv-04').click();
     const handover=id('ed-handover-S0170025');
     await handover.waitFor();
@@ -96,4 +108,45 @@ export async function checkScannedMove(browser,base,options,zh=false,active=true
     assert(!run.stops[pickup].actualArrival);
     assert.notEqual(run.appAck,'synced');
   } finally { await page.close(); }
+}
+
+// Exercise both sides of a moving transfer against the native saved world.
+export async function checkMovingRuns(browser,base,options,again) {
+  const page=await browser.newPage(options);
+  const id=key=>page.getByTestId(key);
+  const owner=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sg-public-au-v1:operations:v1')||'null')?.orders?.S0170022?.runSheetId);
+  page.setDefaultTimeout(9000);
+  try {
+    await page.goto(new URL('run-management/order-management/?lang=en',base).href);
+    const view=again?'map':'list';
+    await id('om-view-toggle').locator('button[data-value="'+view+'"]').click();
+    await id('om-change-driver').click();
+    await id('om-source-run').selectOption('plan-48213');
+    for(const n of [17,19])assert(await id('replan-S01700'+n).locator('input').isDisabled());
+    await id('replan-S0170022').click();
+    const to=id('om-receiving-run');
+    assert.equal(await to.locator('option[value="plan-48213"]').count(),0);
+    await to.selectOption('plan-48211');
+    const gap=id('om-stop-position');
+    assert.equal(await gap.locator('option:not(:disabled)').count(),1);
+    await gap.selectOption({index:1});
+    assert(await id('om-placement-apply').isDisabled());
+    assert(await id('om-stage').isDisabled());
+    await id(again?'om-rescan':'om-override-scan').check();
+    await id('route-tile-replan').click();
+    await id('om-stage').click();
+    await id('om-handover-policy').waitFor();
+    assert([undefined,48213].includes(await owner()));
+    await page.reload();
+    const policy=(again?'Scan again':'No new scan required')+' · Handover pending';
+    assert.equal(await id('om-handover-policy').innerText(),policy);
+    await id('om-assign-selected').click();
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sg-public-au-v1:operations:v1')||'null')?.orders?.S0170022?.runSheetId===48211);
+    await page.reload();
+    assert.equal(await id('om-handover-policy').innerText(),policy);
+    const data=await page.evaluate(()=>JSON.parse(localStorage.getItem('sg-public-au-v1:operations:v1')));
+    assert.equal(data.orders.S0170022.runSheetId,48211);
+    for(const [key,run] of [['S0170019',48213],['S0170007',48211],['S0170021',48213]])assert.equal(data.orders[key].runSheetId,run);
+    console.log('Replan Orders',view,policy);
+  } finally {await page.close()}
 }

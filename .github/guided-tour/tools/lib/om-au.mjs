@@ -16,12 +16,12 @@ export function assignmentReceipt(change,affected,zh,active) {
 // A decision applies to one draft/receiver only. No change to the transport,
 // original warehouse scan or receipt. The dispatcher cannot confirm physical pickup.
 export function needsScanReview(draft) {
-  return Boolean(draft?.from && draft.ids.includes('S0170025') && !draft.scanOverride);
+  return Boolean(draft?.from && (draft.scanned || draft.ids.includes('S0170025')) && (!draft.scanOverride || typeof draft.scanAgain!=='boolean'));
 }
-export function scanChoice(draft, move) {
-  if (move) return {...draft,scanOverride:true};
+export function scanChoice(draft, move, scanAgain=false) {
+  if (move) return {...draft,scanOverride:true,scanAgain};
   const ids = draft.ids.filter(id=>id !== 'S0170025');
-  return ids.length ? {...draft,ids,gap:undefined,scanOverride:false} : null;
+  return ids.length ? {...draft,ids,gap:undefined,scanOverride:false,scanAgain:undefined} : null;
 }
 
 // Uses the same targets, protected gaps, route policy and confirmation as the
@@ -47,8 +47,8 @@ function auReceivingRun(u,e,t,say,ls,Sl) {
     })]
   });
   return u.jsxs(u.Fragment,{children:[
-    !e.active&&receivers.length>0&&select(say('Receiving run','接手的配送趟次'),'om-receiving-run',
-      say('Choose a run or select a route on the map','選擇配送趟次，或點選地圖上的路線'),
+    !e.active&&receivers.length>0&&select(e.modal?say('To driver · existing run','接手司機 · 現有運送計劃'):say('Receiving run','接手的配送趟次'),'om-receiving-run',
+      e.modal?say('Choose a driver','選擇司機'):say('Choose a run or select a route on the map','選擇配送趟次，或點選地圖上的路線'),
       receivers.map(y=>u.jsx('option',{value:y.key,children:ls(y.driver.name)+' · '+y.runSheet.id+
         (moving(y.runSheet)?say(' · On route',' · 配送中'):'')},y.key)),e.choose),
     !t.from&&e.active?.runSheet&&e.gaps.length>0&&select(say('Stop position','插入站點的位置'),'om-position-by-address',
@@ -61,14 +61,17 @@ function auReceivingRun(u,e,t,say,ls,Sl) {
       children:e.active.runSheet.id===48213&&((typeof carrierActive!=='undefined'&&carrierActive)||t.ids.includes('S0170025'))
         ? say('Pickup at Oakfield Depot → delivery', 'Oakfield 倉庫取貨 → 配送')
         : activeHandover(e.active,t.from,moving,say)}),
-    t.from&&e.active&&t.ids.includes('S0170025')&&u.jsxs('fieldset',{
-      className:'om-placement-policy','data-testid':'om-scan-review',disabled:e.busy,children:[
-        u.jsx('legend',{children:say('S0170025 · Scanned at warehouse','S0170025 · 已在倉庫掃描')}),
-        u.jsx('button',{type:'button','data-testid':'om-keep-scanned',className:'om-placement-link',
-          onClick:()=>e.chooseScan(false),children:say('Keep with current driver','仍由原司機配送')}),
-        t.scanOverride?u.jsx('p',{role:'status',children:say('Move S0170025. Original scan retained. Handover not confirmed.','改派 S0170025，保留原始掃描紀錄。貨物交接尚未確認。')}):
-          u.jsx('button',{type:'button','data-testid':'om-override-scan',className:'om-placement-link',
-            onClick:()=>e.chooseScan(true),children:say('Override and move S0170025','例外改派 S0170025')})
+    t.from&&e.active&&(t.scanned||t.ids.includes('S0170025'))&&u.jsxs('fieldset',{
+      className:'om-scan-options','data-testid':'om-scan-review',disabled:e.busy,children:[
+        u.jsx('legend',{children:say('Scan at handover','交接掃描')}),
+        [true,false].map(again=>u.jsxs('label',{children:[
+          u.jsx('input',{type:'radio',name:'scan-choice','data-testid':again?'om-rescan':'om-override-scan',
+            checked:!!t.scanOverride&&t.scanAgain===again,onChange:()=>e.chooseScan(true,again)}),
+          again?say('Scan again','重新掃描'):say('No new scan required','不需重新掃描')
+        ]},String(again))),
+        u.jsx('small',{children:say('Original scans kept. Handover pending.','保留原掃描紀錄，待交接。')}),
+        !t.replan&&t.ids.includes('S0170025')&&u.jsx('button',{type:'button','data-testid':'om-keep-scanned',className:'om-placement-link',
+          onClick:()=>e.chooseScan(false),children:say('Keep with current driver','仍由原司機配送')})
       ]})
   ]});
 }
@@ -181,7 +184,7 @@ export function patchOM(source) {
   once('sentence:`${r} added to ${o[0]}.`','sentence:`${r} added to ${o[0]}.`+detail()');
   once('sentence:`${r} moved from ${o[0]} to ${o[1]}.`','sentence:`${r} moved from ${o[0]} to ${o[1]}.`+detail()');
   once('function FS(e,t,n,r,o=!1){const a=e.orders[t];','function FS(e,t,n,r,o=!1){if(heldReason(t))return heldReason(t);const a=e.orders[t];');
-  once('return{draft:r,unavailable:k,removeUnavailable(q){','return{draft:r,chooseScan(move){if(!r||p.current||!r.from||!r.ids.includes("S0170025"))return;const next=scanChoice(r,move);if(!move)n?.("S0170025");l("");next?o(next):y()},unavailable:k,removeUnavailable(q){');
+  once('return{draft:r,unavailable:k,removeUnavailable(q){','return{draft:r,chooseScan(move,again=false){if(!r||p.current||!r.from||!(r.scanned||r.ids.includes("S0170025")))return;const next=scanChoice(r,move,again);if(!move)n?.("S0170025");l("");next?o(next):y()},unavailable:k,removeUnavailable(q){');
   once('!r||!T||!X||p.current)return;const q=Y=>a7(Y,r,t)','!r||!T||!X||p.current||needsScanReview(r))return;const q=Y=>a7(Y,r,t)');
   once('o({...r,to:q,targetRevision:', 'o({...r,to:q,scanOverride:false,targetRevision:');
   once('o({...r,to:q,gap:G?r.gap:void 0,sourceRevision:', 'o({...r,to:q,scanOverride:false,gap:G?r.gap:void 0,sourceRevision:');
@@ -190,7 +193,7 @@ export function patchOM(source) {
   once('t.ids.length} orders`," · ",t.from?"From Run Sheet "+Rr(t.from):"Unallocated Orders"',
        't.ids.length}${say(" orders"," 筆訂單")}`," · ",t.from?say("From Run Sheet ","原運送計劃 ")+Rr(t.from):say("Unallocated Orders","未分配訂單")');
   once('!e.active&&e.targets.some(y=>y.runSheet)&&u.jsxs("p",{children:["Select a driver’s route label to place ",t.ids.length===1?"this order":"these orders","."]})','auReceivingRun(u,e,t,say,ls,Sl)');
-  once('!t.gap&&u.jsxs("p",{children:["Select a ",u.jsx("strong",{children:"+"})," on the route between the stops you want."]})','t.from&&!t.gap&&u.jsxs("label",{className:"om-placement-field",children:[say("Stop position","插入站點的位置"),u.jsxs("select",{"data-testid":"om-stop-position",value:"",onChange:y=>e.chooseGap(e.gaps[Number(y.target.value)]),disabled:e.busy,children:[u.jsx("option",{value:"",disabled:true,children:say("Choose a position or select + on the route","選擇位置，或點選路線上的 ＋")}),e.gaps.map((y,i)=>u.jsx("option",{value:String(i),children:say(eM(y,e.stops),s7(e.stops.find(w=>w.id===y.afterStopId))+" 之後、"+s7(e.stops.find(w=>w.id===y.beforeStopId))+" 之前")},i))]})]})');
+  once('!t.gap&&u.jsxs("p",{children:["Select a ",u.jsx("strong",{children:"+"})," on the route between the stops you want."]})','t.from&&!t.gap&&u.jsxs("label",{className:"om-placement-field",children:[say("Stop position","插入站點的位置"),u.jsxs("select",{"data-testid":"om-stop-position",value:"",onChange:y=>e.chooseGap(e.gaps[Number(y.target.value)]),disabled:e.busy,children:[u.jsx("option",{value:"",disabled:true,children:e.modal?say("Choose a position","選擇位置"):say("Choose a position or select + on the route","選擇位置，或點選路線上的 ＋")}),e.gaps.map((y,i)=>u.jsx("option",{value:String(i),children:say(eM(y,e.stops),s7(e.stops.find(w=>w.id===y.afterStopId))+" 之後、"+s7(e.stops.find(w=>w.id===y.beforeStopId))+" 之前")},i))]})]})');
   once('disabled:!e.ready||e.busy,onClick:()=>void e.apply(),"data-testid":"om-placement-apply"','disabled:!e.ready||e.busy||needsScanReview(t),onClick:()=>void e.apply(),"data-testid":"om-placement-apply"');
   once('e.busy?"Applying…":(v=t.to)!=null&&v.startsWith("idle-")?"Create run sheet":"Apply changes"', 'e.busy?say("Assigning…","指派中…"):(v=t.to)!=null&&v.startsWith("idle-")?say("Create run sheet","建立運送計劃"):say("Assign","指派")');
   once('t.gap&&u.jsx("p",{className:"om-placement-position"', 't.gap&&(r||t.from)&&u.jsx("p",{className:"om-placement-position"');

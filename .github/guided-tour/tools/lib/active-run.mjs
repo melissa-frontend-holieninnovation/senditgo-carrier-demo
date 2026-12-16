@@ -182,6 +182,8 @@ function useRunDrafts(world,fleet,open,clear,reset,selection){
           onChange:()=>write(entries.map((v,j)=>i===j?{...v,checked:!v.checked}:v))}),
           ' '+row.label+' · '+d.ids.join(', ')+' · '+status]}),
         u.jsx('p',{children:changed||row.impact}),
+        d.scanOverride&&typeof d.scanAgain==='boolean'&&u.jsx('p',{'data-testid':'om-handover-policy',
+          children:(d.scanAgain?say('Scan again','重新掃描'):say('No new scan required','不需重新掃描'))+say(' · Handover pending',' · 待交接')}),
         pick&&u.jsx('p',{children:(confirmed?ack+' · ':'')+say('Oakfield Depot · Driver acknowledgement and pickup unconfirmed.','Oakfield 倉庫 · 司機回覆與取貨均待確認。')}),
         pending&&button('om-resume-'+i,say('Review remaining draft','檢查剩餘草稿'),()=>resume(row)),
         row.status!=='check'&&button('om-discard-'+i,confirmed?say('Dismiss receipt','關閉結果'):say('Discard draft','捨棄草稿'),()=>{if(write(entries.filter((_,j)=>i!==j)))warn('')})
@@ -317,8 +319,8 @@ export function patchRun(source){
   once('y.hasException=!0;const Y=i[y.stops[1]', 'y.hasException=!0}const Y=i[y.stops[1]');
   once('plannedArrival:""})}return l}var NG=', 'plannedArrival:""})}return includeCollection(l,t,n,o)}var NG=');
   once('function a7(e,t,n){var c;', 'function a7(e,t,n){var c;const changed=staleReview(e,t,/^zh/i.test(new URLSearchParams(location.search).get("lang")||document.documentElement.lang));if(changed)return changed;');
-  once('o({...r,to:q,scanOverride:false,targetRevision:', 'o({...r,to:q,review:reviewStamp(e,{...r,to:q}),scanOverride:false,targetRevision:');
-  once('o({...r,to:q,scanOverride:false,gap:G?', 'o({...r,to:q,review:reviewStamp(e,{...r,to:q}),scanOverride:false,gap:G?');
+  once('o({...r,to:q,scanOverride:false,targetRevision:', 'o({...r,to:q,review:reviewStamp(e,{...r,to:q}),scanOverride:false,scanAgain:undefined,targetRevision:');
+  once('o({...r,to:q,scanOverride:false,gap:G?', 'o({...r,to:q,review:reviewStamp(e,{...r,to:q}),scanOverride:false,scanAgain:undefined,gap:G?');
   once('o({...r,ids:G}):y()', 'o({...r,ids:G,review:undefined}):y()');
   once('Y.status!=="failed"?o(null):(l(Y.sentence)', 'Y.status!=="failed"?(clearAssigned(Y.status,r.ids,n),reviewQueue.clearWarning(),o(null)):(l(Y.sentence)');
   // Hook the existing OM placement controls, leaving the map failure guard intact.

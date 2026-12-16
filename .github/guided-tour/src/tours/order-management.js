@@ -303,7 +303,7 @@ export const orderManagement = {
           labelZh: '訂單操作',
           kind: 'callout',
           text: "**Change Driver** moves an order to another driver. **Delay Delivery** sends it back to Unallocated Orders; **Remove Order** ends delivery.",
-          textZh: "**Change Driver**（更換司機）可將訂單改派給另一位司機。**Delay Delivery**（延後配送）會將訂單退回未分配訂單；**Remove Order**（移除訂單）則是不再配送。",
+          textZh: "**Change Driver**（改派司機）可將訂單改派給另一位司機。**Delay Delivery**（延後配送）會將訂單退回未分配訂單；**Remove Order**（移除訂單）則是不再配送。",
         },
       ],
     },

@@ -15,7 +15,7 @@ from zipfile import ZipFile
 # Each picture has a task, a locale and a specific screen.
 SCREENS = {2: 'dispatcher-day step 1 ', 3: 'route-planning step 7 ',
            4: 'roster step 7 ', 5: 'edit order S0170022 ', 6: 'OM map 6 ',
-           8: 'OM map 8 ', 11: 'OM list 11 ', 12: 'S0170005 order-status step 15 ',
+           8: 'OM map 8 ', 11: 'OM list 11 ', 12: 'S0170017 order-status step 15 ',
            13: 'order-status step 10 ', 14: 'insight step 9 '}
 ORDERS = {5: {'S0170022'}, 6: {'S0170061'}, 7: {'S0170061', 'S0170062'},
           8: {'S0170061', 'S0170062'}, 11: {'S0170025'}}
@@ -51,6 +51,8 @@ def check(lang, deck, bank):
                     errors.append(f'{n}: wrong language')
             if n in (7, 8) and urls:
                 errors.append(f'{n}: stay in the same tab for draft state')
+            if n == 12 and ('S0170017' not in text or 'S0170005' in text):
+                errors.append('12: use the delivered order with viewable signature and photo')
             if n == 11:
                 if not urls or not all(urlsplit(u).path.endswith('/run-management/order-management/')
                         and parse_qs(urlsplit(u).query) == dict(run=['48213'], sheet=['48214'],

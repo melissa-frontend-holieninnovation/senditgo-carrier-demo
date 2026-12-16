@@ -19,6 +19,22 @@ async function verifyEdits(page, base) {
     assert.equal(await proof.getAttribute('data-pod'), 'on-file', order);
     assert.match(await proof.innerText(), /Signed by/i);
     assert.equal(await id('os-edit-order').count(), 0, order+' must remain read-only');
+    if (order === 'S0170017' || order === 'S0170044') {
+      assert.equal(await id('os-proof-signature').locator('img').count(),1);
+      assert.equal(await id('os-proof-photos').locator('img').count(),order==='S0170044'?2:1);
+      for (const button of await proof.locator('button:has(img)').all()) {
+        const img=button.locator('img');
+        await img.evaluate(el=>el.decode());
+        await button.press('Enter');
+        const viewer=page.getByRole('dialog');
+        const full=viewer.locator('img');
+        await full.evaluate(el=>el.decode());
+        assert.equal(await full.getAttribute('src'),await img.getAttribute('src'));
+        await page.waitForFunction(()=>document.activeElement?.closest('[role="dialog"]')!==null);
+        await page.keyboard.press('Escape');
+        await viewer.waitFor({state:'hidden'});
+      }
+    }
     if (order === 'S0170044') {
       await id('os-exceptions').waitFor();
       assert.equal(await id('os-quick-report').count(), 0, 'already reported quantity');
@@ -26,7 +42,10 @@ async function verifyEdits(page, base) {
     return {proof:await proof.innerText(), details:await details.innerText(),
       items:await id('os-items').innerText(), reports:await id('os-exceptions').allInnerTexts()};
   };
-  const signed = await evidence('S0170005');
+  const recorded = await evidence('S0170005');
+  assert.match(recorded.proof,/1 recorded.*0 available/);
+  assert.equal(await id('os-pod').locator('img').count(), 0);
+  const signed = await evidence('S0170017');
   const exception = await evidence('S0170044');
 
   // Liam's next stop is locked. His later single-order stop is editable.
@@ -82,6 +101,10 @@ async function verifyEdits(page, base) {
   const start = Number(await quantity.inputValue());
   assert(start > 1, 'expected a reducible sample quantity');
   await line.getByRole('button', {name:/^Less /}).click();
+  await page.waitForFunction(({selector,value})=>{
+    const input=document.querySelector(selector);
+    return input && Number(input.value)===value;
+  },{selector:'[data-testid="order-edit-items-S0170024"] [data-testid^="order-edit-qty-"] input',value:start-1},{timeout:2500});
   assert.equal(Number(await quantity.inputValue()), start-1);
   assert(await id('os-edit-save').isEnabled());
   await id('os-edit-cancel').click();
@@ -96,7 +119,8 @@ async function verifyEdits(page, base) {
   await id('os-edit-order').click();
   assert.equal(Number(await quantity.inputValue()), start-1, 'saved quantity must survive reload');
   await id('os-edit-cancel').click();
-  assert.deepEqual(await evidence('S0170005'), signed);
+  assert.deepEqual(await evidence('S0170005'), recorded);
+  assert.deepEqual(await evidence('S0170017'), signed);
   assert.deepEqual(await evidence('S0170044'), exception);
   console.log('Carrier edits PASS: protected and shared stops, invalid phone, cancel, phone persistence, collected items, quantity reduction, POD and exception');
 }
