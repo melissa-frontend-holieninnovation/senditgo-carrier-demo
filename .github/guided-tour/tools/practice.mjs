@@ -348,8 +348,11 @@ async function metric({page,go,repeat}) {
 const tasks = [startDay,assignment,reorder,availability,shift,proof,metric];
 export async function practice(browser, base, options, repeat) {
   const local = ['localhost','127.0.0.1','[::1]'].includes(base.hostname);
-  assert(local || (base.origin === 'https://melissa-frontend-holieninnovation.github.io' &&
-    base.pathname === '/senditgo-carrier-demo/'), 'Sample data only: not a Carrier Demo URL');
+  const published = [
+    'https://melissa-frontend-holieninnovation.github.io',
+    'https://melissacc213.github.io',
+  ].includes(base.origin) && base.pathname === '/senditgo-carrier-demo/';
+  assert(local || published, 'Sample data only: not a Carrier Demo URL');
   const failures = [];
   for (const [index, task] of tasks.entries()) {
     const label = 'Practice ' + (index+5) + ' ' + (repeat ? 'repeat' : 'first');
