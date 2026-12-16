@@ -9,8 +9,9 @@ function at(id,target) {
 }
 test('Map/List describes the switch, not an unrelated marker',()=>{
   const cue=at('order-management','om-view-toggle');
+  assert.match(cue.text,/Map.*List/);
+  assert.match(cue.textZh,/地圖.*清單/);
   for(const words of [cue.text,cue.textZh]) {
-    assert.match(words,/Map.*List/);
     assert.doesNotMatch(words,/Select all eligible/);
   }
 });

@@ -239,6 +239,35 @@ async function walk(browser, tour, lang, theme) {
       const issue = await verifyCues(root, step, zh);
       if (issue) fail(at, issue);
       if (shots) await page.screenshot({ path: join(shots, `${tour.id}-${lang}-${theme}-${String(number).padStart(2, '0')}.png`) });
+      // Every **bold** label in a prompt that is on screen must be written on the page, in the page's language (the
+      // words as the demo spells them, before any CSS capitals).
+      const missingLabels = await page.evaluate(
+        ({ prompts, zh }) => {
+          const tips = [...document.querySelectorAll('[data-senditgo-tour-root] .sgt-tip')];
+          // Visible words only (hidden markup and the tour's own prompts do not count), plus the placeholder of visible
+          // fields. Accessible names are left out: the map canvas alone is named "Map" in every language.
+          const tourRoot = document.querySelector('[data-senditgo-tour-root]');
+          const seen = (el) => el && !tourRoot?.contains(el) && (el.checkVisibility ? el.checkVisibility({ visibilityProperty: true }) : true);
+          const parts = [];
+          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) if (seen(node.parentElement)) parts.push(node.nodeValue);
+          for (const el of document.querySelectorAll('[placeholder]')) if (seen(el)) parts.push(el.getAttribute('placeholder'));
+          const pageText = parts.join(' ').replace(/\s+/g, ' ');
+          const out = [];
+          prompts.forEach((prompt, i) => {
+            if (!tips[i] || getComputedStyle(tips[i]).visibility !== 'visible') return;
+            for (const [, label] of String(zh ? prompt.textZh : prompt.text).matchAll(/\*\*(.+?)\*\*/g))
+              // Whole words for Latin labels: "Map" is not found inside "Mapbox".
+              if (!new RegExp(`(?<![A-Za-z])${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z])`).test(pageText)) {
+                const target = document.querySelector(prompt.selector);
+                out.push(`"${label}" (control says: "${(target?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80)}")`);
+              }
+          });
+          return out;
+        },
+        { prompts: step.prompts.map((p) => ({ text: p.text, textZh: p.textZh, selector: toSelector(p.target) })), zh }
+      );
+      if (missingLabels.length) fail(at, `bold label not on the page: ${missingLabels.join('; ')}`);
       const pageTheme = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
       if (pageTheme && pageTheme !== theme) fail(at, `the page theme changed to ${pageTheme}`);
       const pageText = await page.evaluate(() => document.body.innerText);

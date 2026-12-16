@@ -35,7 +35,7 @@ export const onRoad = {
       '開啟 **Order Management**（訂單管理），查看 Liam 的運送計劃還能調整哪些部分。', true, { side: 'bottom' }),
     step(om, 'css:[data-testid="om-view-toggle"] button[data-value="list"]', 'List', '清單',
       "Switch to **List** to see today's Run Sheets.",
-      '切換到 **List**（清單），查看今天的運送計劃。', true,
+      '切換到 **清單**，查看今天的運送計劃。', true,
       { side: 'bottom', skipWhen: 'css:[data-testid="om-runsheet-overview"], [data-testid="stop-list-plan-48213"]' }),
     step(om, 'om-overview-plan-48213', 'Run Sheet 48213', '運送計劃 48213',
       'Open Liam Wilson’s Run Sheet 48213.',

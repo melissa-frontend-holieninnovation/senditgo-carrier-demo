@@ -82,7 +82,7 @@ export const roster = {
           labelZh: 'Weekends（週末）',
           kind: 'callout',
           text: "The weekend option controls whether **Saturday** and **Sunday** appear on the roster.",
-          textZh: "週末選項決定班表是否顯示**週六**和**週日**。",
+          textZh: "週末選項（Weekends）決定班表是否顯示 **Saturday**（週六）和 **Sunday**（週日）。",
         },
         {
           target: 'roster-search',
