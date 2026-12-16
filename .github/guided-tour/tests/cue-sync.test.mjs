@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readOnlyRunSheets } from '../src/tours/run-sheets.js';
 import { tours } from '../src/tours/index.js';
 import * as engine from '../src/engine.js';
 
@@ -16,30 +15,26 @@ test('Map/List describes the switch, not an unrelated marker',()=>{
   }
 });
 test('a disabled action explains its prerequisite and a finished record is not an action menu',()=>{
-  const move=at('run-sheets','rs-reorder-simulate');
   const add=at('order-status','re-add');
-  if (readOnlyRunSheets) {
-    assert.equal(move, undefined);
-    assert.equal(at('run-sheets','rs-reorder'), undefined);
-    assert.equal(at('run-sheets','rs-stop-actions'), undefined);
-    const items = tours.find(t=>t.id==='run-sheets').steps[3].prompts;
-    assert.equal(items.length,1);
-    assert.match(items[0].text,/Open in Order Status/);
-    assert.match(items[0].textZh,/訂單狀態/);
-  } else {
-    assert.match(move.text,/disabled/);
-    assert.match(move.textZh,/無法/);
-  }
+  // Run Sheets are for following a run: the tour points at no change controls there.
+  for (const id of ['rs-reorder-simulate','rs-reorder','rs-stop-actions','rs-optimise'])
+    assert.equal(at('run-sheets',id), undefined, id);
+  const items = tours.find(t=>t.id==='run-sheets').steps[3].prompts;
+  assert.equal(items.length,1);
+  assert.match(items[0].text,/Open in Order Status/);
+  assert.match(items[0].textZh,/訂單狀態/);
+  assert.doesNotMatch(JSON.stringify(tours.find(t=>t.id==='run-sheets')),/read-only view|僅供查閱/);
   assert.match(add.text,/comment/);
   assert.match(add.textZh,/備註/);
   for(const s of Object.values(at('run-sheets','os-exceptions')))
     assert.doesNotMatch(String(s),/Edit Order|Delay Delivery/);
 });
-test('assignment is a draft, never a receipt; a single day is not a whole shift',()=>{
+test('Assign places an Order and changes nothing until applied; a single day is not a whole shift',()=>{
   for(const id of ['dispatcher-day','order-management']){
     const a=at(id,'pending-order-add-');
-    assert.match(a.text,/draft.*not assigned/i);
-    assert.match(a.textZh,/尚未指派/);
+    assert.match(a.text,/Nothing changes until you apply it/);
+    assert.match(a.textZh,/套用之前不會有任何變更/);
+    assert.doesNotMatch(a.text,/assigned|receipt/i);
   }
   const day=at('roster','roster-shifts-select-all');
   assert.match(day.text,/Assign All/);

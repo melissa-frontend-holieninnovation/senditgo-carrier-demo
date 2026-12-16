@@ -11,12 +11,16 @@
 // visitor does on that step (a section heading, not the list under it), and a control that only
 // exists in one view or build is a secondary note.
 //
+// 16 Dec 2026 (design v3): tickets for scheduled Orders sit in each stop's card and in List (no
+// Select Orders mode); Select remaining Orders ticks what can still change; a stop due in 10 minutes
+// or less is locked; Reorder Stops leaves through Discard.
+//
 // 11 Dec 2026: the order-action words (Change Driver, Delay Delivery,
 // Remove Order, Set Delivery Date, Assign Unallocated Orders, Reorder Stops). Evening: Reorder Stops
 // map-first. The tour opens Run Sheet 48214 (Scheduled, so its stops can move), switches to the
 // Map, starts Reorder Stops, selects Stop 5, selects Stop 2, moves it before, explains why the
 // markers keep their numbers, simulates and shows Original, Proposed and Compare, points at the
-// final review without opening it, then goes Back and leaves through Cancel: nothing is saved.
+// final review without opening it, then goes Back and leaves through Discard: nothing is saved.
 
 // Both targets are visible markers of a legitimate queue state.
 const mapUnavailable = {
@@ -90,8 +94,8 @@ export const orderManagement = {
           labelZh: 'Unallocated Orders（未分配訂單）',
           kind: 'callout',
           side: 'right',
-          text: "**Unallocated Orders** are waiting for a run. After the tour, use **Assign** for one or more eligible orders, even if the driver is already on the road.",
-          textZh: "**Unallocated Orders**（未分配訂單）尚未排入運送計劃。導覽結束後，可用 **Assign**（指派）將一筆或多筆符合條件的訂單交給已出車的司機。",
+          text: "**Unallocated Orders** are waiting for a run. After the tour, use **Assign** to place one on a driver's route, even if the driver is already on the road.",
+          textZh: "**Unallocated Orders**（未分配訂單）尚未排入運送計劃。導覽結束後，可用 **Assign**（指派）把訂單排入司機的路線，司機已出車也可以。",
         },
         {
           target: { testid: 'pending-order-add-', match: 'prefix' },
@@ -99,8 +103,8 @@ export const orderManagement = {
           labelZh: 'Assign（指派）',
           kind: 'callout',
           side: 'right',
-          text: "**Assign** opens a draft in **Changes**. The order is not assigned until you confirm.",
-          textZh: "點選 **Assign**（指派）後，草稿會顯示在 **Changes**（變更）中。確認前，訂單尚未指派。",
+          text: "**Assign** places this Order on a driver's route from the map. Nothing changes until you apply it.",
+          textZh: "**Assign**（指派）會在地圖上把這筆訂單排入司機的路線。套用之前不會有任何變更。",
         },
         {
           target: 'runsheet-section-toggle',
@@ -108,8 +112,8 @@ export const orderManagement = {
           labelZh: 'Run Sheets（運送計劃）',
           kind: 'callout',
           side: 'right',
-          text: "Completed and protected stops stay in place. A new run for a free driver needs an eligible shift.",
-          textZh: "已完成和受保護的站點會保留原位。替空檔司機建立運送計劃時，必須選擇可用的班次。",
+          text: "Completed and locked stops stay in place. A new run for a free driver needs a Shift that has not started.",
+          textZh: "已完成和已鎖定的站點會保留原位。替空閒司機建立運送計劃時，必須選擇尚未開始的班別。",
         },
       ],
     },
@@ -160,16 +164,8 @@ export const orderManagement = {
           labelZh: 'Map / List（地圖／清單）',
           kind: 'callout',
           side: 'right',
-          text: "**Map** shows routes and stops. **List** shows the same work as run sheets.",
-          textZh: "**Map**（地圖）顯示路線與站點。**List**（清單）以運送計劃顯示同一批工作。",
-        },
-        {
-          target: 'om-map-select-toggle',
-          label: 'Select Orders',
-          labelZh: 'Select Orders（選取訂單）',
-          kind: 'callout',
-          text: '**Select Orders** picks scheduled orders from numbered stops. Unallocated orders have their own checkboxes in the left panel.',
-          textZh: '**Select Orders**（選取訂單）可從編號站點選取已排程的訂單。未分配訂單請用左側面板的勾選框。',
+          text: "**Map** and **List** show the same work. On the map, open a stop to tick its Orders.",
+          textZh: "**Map**（地圖）和 **List**（清單）顯示同一批工作。在地圖上開啟站點，即可勾選該站的訂單。",
         },
         {
           target: 'om-next-stop-legend',
@@ -177,8 +173,8 @@ export const orderManagement = {
           labelZh: 'Next stops under 10 min are locked（10 分鐘內的下一站已鎖定）',
           kind: 'callout',
           side: 'top',
-          text: "This symbol marks a protected next stop when the driver is less than ten minutes away.",
-          textZh: "這個符號表示司機距離下一站不到十分鐘，該站已鎖定。",
+          text: "This symbol marks a locked stop: the driver is due there in 10 minutes or less.",
+          textZh: "這個符號表示站點已鎖定：司機將在 10 分鐘內抵達。",
           // Not in the demo build of 19 Nov; the tour leaves the note out there.
           optional: true,
         },
@@ -210,8 +206,8 @@ export const orderManagement = {
           labelZh: 'Changes（變更）',
           kind: 'callout',
           side: 'left',
-          text: "**Recent actions** may show an earlier assignment. In this example, removing the unavailable order leaves the other one selected.",
-          textZh: "**Recent actions**（近期操作）可能顯示先前的指派結果。這個練習只移出無法指派的訂單，另一筆仍保留勾選。",
+          text: "**Changes** keeps saved drafts until you assign or discard them. In this example, removing the unavailable order leaves the other one selected.",
+          textZh: "**Changes**（變更）會保留已儲存的草稿，直到你指派或捨棄。這個練習只移出無法處理的訂單，另一筆仍保留勾選。",
         },
       ],
     },
@@ -283,12 +279,12 @@ export const orderManagement = {
           textZh: 'Plan 是排定時間，ETA 是預估時間，記錄抵達後會顯示 Arrived。',
         },
         {
-          target: 'om-select-all',
-          label: 'Pick every Order on this Run Sheet',
-          labelZh: 'Pick every Order on this Run Sheet（選取此運送計劃所有訂單）',
+          target: 'om-select-remaining',
+          label: 'Select remaining Orders',
+          labelZh: '選取剩餘訂單',
           kind: 'callout',
-          text: 'Selection skips warehouse stops and orders at the protected next stop. Each action has its own eligibility checks.',
-          textZh: '選取時會略過倉庫站點與受保護的下一站訂單。每個操作都有各自的資格檢查。',
+          text: '**Select remaining Orders** ticks only the Orders that can still change. Warehouse, completed and locked stops are left out.',
+          textZh: '**選取剩餘訂單**只會勾選仍可變更的訂單，倉庫、已完成和已鎖定的站點不會選取。',
         },
       ],
     },
@@ -302,8 +298,8 @@ export const orderManagement = {
           label: 'Order actions',
           labelZh: '訂單操作',
           kind: 'callout',
-          text: "**Change Driver** moves an order to another driver. **Delay Delivery** sends it back to Unallocated Orders; **Remove Order** ends delivery.",
-          textZh: "**Change Driver**（改派司機）可將訂單改派給另一位司機。**Delay Delivery**（延後配送）會將訂單退回未分配訂單；**Remove Order**（移除訂單）則是不再配送。",
+          text: "A stop's actions work on its ticked Orders. **Change Driver** moves them to another driver and **Remove Order** ends their delivery.",
+          textZh: "站點的操作只處理已勾選的訂單。**Change Driver**（改派司機）把訂單改給另一位司機，**Remove Order**（移除訂單）則是不再配送。",
         },
       ],
     },
@@ -430,8 +426,8 @@ export const orderManagement = {
           labelZh: 'Undo（復原）',
           kind: 'callout',
           side: 'top',
-          text: '**Undo** takes back the last move. **Cancel** leaves the draft and keeps the saved order.',
-          textZh: '**Undo**（復原）會撤回上一步移動。**Cancel**（取消）會離開草稿，保留已儲存的順序。',
+          text: '**Undo** takes back the last move. **Discard** leaves the draft and keeps the saved order.',
+          textZh: '**Undo**（復原）會撤回上一步移動。**Discard**（捨棄）會離開草稿，保留已儲存的順序。',
         },
       ],
     },
@@ -518,12 +514,12 @@ export const orderManagement = {
       prompts: [
         {
           target: 'reorder-discard',
-          label: 'Cancel',
-          labelZh: 'Cancel（取消）',
+          label: 'Discard',
+          labelZh: 'Discard（捨棄）',
           kind: 'hotspot',
           side: 'top',
-          text: "Select **Cancel** to discard the draft and keep the original stop order.",
-          textZh: "點選 **Cancel**（取消），捨棄草稿並保留原本的站點順序。",
+          text: "Select **Discard** to drop the draft and keep the original stop order.",
+          textZh: "點選 **Discard**（捨棄），放棄草稿並保留原本的站點順序。",
         },
       ],
     },

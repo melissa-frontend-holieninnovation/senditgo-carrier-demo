@@ -1,46 +1,59 @@
-// Use the native editor and placement dock. Save is explicit.
-// A guide-only replay can cancel without mutating operational data.
+// Tour: a run in progress (design v3, 16 Dec 2026).
+//
+// Liam Wilson's Run Sheet 48213 is on the road. The tour reads one of his Orders in Order Status,
+// then opens his run in Order Management to show what can still change: a stop due in 10 minutes
+// or less is locked and Select remaining Orders ticks only what can move. It only explains:
+// nothing is edited, ticked, saved or assigned.
 const order = '/run-management/order-status/S0170022';
 const om = '/run-management/order-management';
-function step(route,target,label,labelZh,text,textZh,click=false,extra={}){
-  return {route,page:route===om?'Order Management':'Order Status',pageZh:route===om?'訂單管理':'訂單狀態',
-    advanceOn:click?'click':'next',prompts:[{target,label,labelZh,text,textZh,kind:click?'hotspot':'callout'}],...extra};
+function step(route, target, label, labelZh, text, textZh, click = false, { side = 'left', ...extra } = {}) {
+  return {
+    route,
+    page: route === om ? 'Order Management' : 'Order Status',
+    pageZh: route === om ? '訂單管理' : '訂單狀態',
+    advanceOn: click ? 'click' : 'next',
+    prompts: [{ target, label, labelZh, text, textZh, kind: click ? 'hotspot' : 'callout', side }],
+    ...extra,
+  };
 }
-export const onRoad={
- id:'on-road',title:'Update a run in progress',titleZh:'調整配送中的訂單與路線',
- minWidth:1024,locales:['en','zh-TW'],restartFresh:true,
- steps:[
-  step(order,'os-edit-order','Edit Order','編輯訂單',
-    'Liam is on the road with run 48213. Open **Edit Order** for S0170022, a delivery still ahead.',
-    'Liam 已出車，正在執行運送計劃 48213。點選 **Edit Order**（編輯訂單），查看尚未送達的 S0170022。',true),
-  step(order,'order-edit-name','Recipient name','收件人姓名',
-    'Press Tab from **Next** and enter Taylor Reed. Choose **Next** to review the change.',
-    '從「**下一步**」按 Tab 鍵，將收件人改為 Taylor Reed，再按「**下一步**」核對。'),
-  step(order,'os-edit-cancel','Save or cancel','儲存或取消',
-    'Choose **Save Changes** to update S0170022. Choose **Cancel** only to leave it unchanged.',
-    '按 **Save Changes** 儲存 S0170022 的修改。若要保留原資料，請按 **Cancel**。',true),
-  step(order,'tab-order-management','Order Management','訂單管理',
-    'Open **Order Management** to find two orders that could join Liam’s run.',
-    '開啟 **Order Management**（訂單管理），查看可加入 Liam 路線的兩筆訂單。',true),
-  step(om,'rail-left-open','Orders & Run Sheets','訂單與運送計劃',
-    'Open **Orders & Run Sheets** to find the waiting orders.',
-    '開啟 **Orders & Run Sheets**（訂單與運送計劃），查看待指派的訂單。',true,{skipWhen:'om-left-rail'}),
-  step(om,'pending-section-toggle','Unallocated Orders','未分配訂單',
-    'Stop 1 is complete and Liam is approaching protected stop 2. Select S0170061 and choose **Assign** to check run 48213.',
-    '第 1 站已完成，Liam 正前往第 2 站，該站不可變更。勾選 S0170061，按 **指派** 核對運送計劃 48213。'),
-  step(om,'runsheet-section-toggle','Change Driver','改派司機',
-    'Open Sophie’s run 48214 and choose **Change Driver** for S0170025. Select Liam and check the warehouse scan.',
-    '開啟 Sophie 的運送計劃 48214，對 S0170025 選擇 **Change Driver**（改派司機）。選擇 Liam，核對倉庫掃描紀錄。',false,{practiceTask:'transfer'})
- ],
- end:{title:'How to verify a change',titleZh:'如何核對變更',
-   text:'After assignment, the order and stop must match in List and Map. Driver acknowledgement and collection each need separate confirmation.',
-   textZh:'指派後，清單和地圖上的訂單與站點應一致。司機是否收到更新、是否已取貨，都要分別確認。'}
+export const onRoad = {
+  id: 'on-road',
+  title: 'Follow a run in progress',
+  titleZh: '查看配送中的運送計劃',
+  minWidth: 1024,
+  locales: ['en', 'zh-TW'],
+  restartFresh: true,
+  steps: [
+    step(order, 'os-open-runsheet', 'Run Sheet 48213', '運送計劃 48213',
+      'S0170022 is on Liam’s Run Sheet 48213, a stop still ahead. Liam is already on the road.',
+      'S0170022 在 Liam 的運送計劃 48213 上，是尚未抵達的站點。Liam 已經出車。'),
+    step(order, 'os-quick-actions', 'Order actions', '訂單操作',
+      'An Order on the road offers fewer actions. Driver changes are made in Order Management.',
+      '配送中的訂單可用的操作較少。改派司機請到訂單管理處理。'),
+    step(order, 'tab-order-management', 'Order Management', '訂單管理',
+      'Open **Order Management** to see what can still change on Liam’s run.',
+      '開啟 **Order Management**（訂單管理），查看 Liam 的運送計劃還能調整哪些部分。', true, { side: 'bottom' }),
+    step(om, 'css:[data-testid="om-view-toggle"] button[data-value="list"]', 'List', '清單',
+      "Switch to **List** to see today's Run Sheets.",
+      '切換到 **List**（清單），查看今天的運送計劃。', true,
+      { side: 'bottom', skipWhen: 'css:[data-testid="om-runsheet-overview"], [data-testid="stop-list-plan-48213"]' }),
+    step(om, 'om-overview-plan-48213', 'Run Sheet 48213', '運送計劃 48213',
+      'Open Liam Wilson’s Run Sheet 48213.',
+      '開啟 Liam Wilson 的運送計劃 48213。', true, { skipWhen: 'stop-list-plan-48213' }),
+    step(om, { testid: 'stop-lock-', match: 'prefix' }, 'Locked stop', '已鎖定的站點',
+      'A stop Liam is due at in 10 minutes or less is locked. Its Orders stay with him.',
+      'Liam 10 分鐘內會抵達的站點已鎖定，該站訂單仍由他配送。', false, { side: 'right' }),
+    step(om, 'om-select-remaining', 'Select remaining Orders', '選取剩餘訂單',
+      '**Select remaining Orders** ticks only the Orders that can still change. Nothing is ticked for you.',
+      '**選取剩餘訂單** 只會勾選仍可變更的訂單，系統不會預先勾選。', false, { side: 'bottom' }),
+    step(om, 'departed-note', 'The driver has left', '司機已出發',
+      'Changes to a run on the road reach the driver when the Driver App updates.',
+      '已出車的運送計劃有變更時，會在司機的應用程式更新後送達。', false, { side: 'bottom' }),
+  ],
+  end: {
+    title: 'Run in progress',
+    titleZh: '配送中的運送計劃',
+    text: 'Nothing changed. To move Liam’s remaining Orders, tick them and use Change Driver.',
+    textZh: '沒有任何變更。若要移動 Liam 剩餘的訂單，請勾選後使用「改派司機」。',
+  },
 };
-
-// Retain the section anchor if the list is collapsed or no orders remain.
-onRoad.steps[5].prompts.push({
- target:'css:[data-testid="pending-check-S0170061"]:not(:disabled)', optional:true, kind:'callout', side:'right',
- label:'S0170061',labelZh:'訂單 S0170061',
- text:'Select S0170061 and check pickup and delivery in **Assign**. Choose **Assign now** or **Add to draft**.',
- textZh:'先勾選 S0170061，按 **Assign** 核對取貨和配送順序，再選擇**立即指派**或**加入草稿**。'
-});

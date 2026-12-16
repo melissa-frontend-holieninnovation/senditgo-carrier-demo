@@ -15,9 +15,9 @@ test('every published guide includes Chinese instructions, labels and a completi
 
 test('completion of optional demo actions leads to a reachable step', () => {
   const route = tours.find(t => t.id === 'route-planning');
-  for (const control of ['rp-times', 'rp-shift-rules']) {
+  for (const control of ['css:[data-testid="rp-shift-editor"][data-shift="new"] [data-testid="rp-times"]', 'rp-shift-staged-note']) {
     const current = route.steps.find(s => s.prompts[0].target === control);
-    assert.match(current.unavailable.when, /rp-shift-editor/);
+    assert.match(current.unavailable.when, /rp-shift-editor"\]\[data-shift="new"\]/);
     assert.equal(route.steps.find(s => s.id === current.unavailable.nextStep).prompts[0].target, 'rp-footer');
   }
   const status = tours.find(t => t.id === 'order-status');

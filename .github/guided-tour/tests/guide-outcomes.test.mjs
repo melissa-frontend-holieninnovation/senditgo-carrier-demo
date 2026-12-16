@@ -13,11 +13,14 @@ const both = (id, num, en, zh) => {
 test('OM guides distinguish new assignments from transfers, delayed delivery and earlier results',()=>{
   const id='order-management';
   both(id,2,/on the road/i,/已出車/);
-  both(id,7,/earlier/i,/先前/);
+  both(id,7,/saved drafts/i,/已儲存的草稿/);
   assert.equal(tour(id).steps[10].practiceTask,'transfer');
   assert.equal(cue(id,11).target,'stop-actions-48214-s2');
-  both(id,11,/Change Driver.*Delay Delivery.*Remove Order/,/改派司機.*延後配送.*移除訂單/);
-  assert.doesNotMatch(JSON.stringify(cue(id,11)),/S0170025/);
+  both(id,11,/ticked Orders.*Change Driver.*Remove Order/,/已勾選的訂單.*改派司機.*移除訂單/);
+  assert.doesNotMatch(JSON.stringify(cue(id,11)),/S0170025|Cancel Order/);
+  // No Select Orders mode on the map (stop-card ticks instead), and Reorder Stops leaves through Discard.
+  assert.doesNotMatch(JSON.stringify(tour(id)),/om-map-select-toggle|om-select-all|\*\*Select Orders\*\*/);
+  assert.equal(tour(id).steps.at(-1).prompts[0].label,'Discard');
 });
 
 test('informational tour steps must not ask for a blocked action',()=>{

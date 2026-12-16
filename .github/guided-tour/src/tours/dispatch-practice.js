@@ -1,49 +1,17 @@
-// Guided practice is intentionally separate from the existing By driver tour.
+// Guided practice is intentionally separate from the existing By driver tour. (The Replan Orders
+// practice that lived here is retired: the Change Driver tour in change-driver.js replaces it and
+// keeps its old link.)
 // All actions go through native demo controls. No automatic submission or writes.
 const common = {locales:['en','zh-TW'], minWidth:1024, restartFresh:true};
 const roster = {route:'/roster', page:'Roster', pageZh:'班表'};
-const ed = {route:'/run-management/express-dispatch', page:'Replan Orders', pageZh:'重新規劃訂單'};
 function cue(page, action, target, label, labelZh, text, textZh, extra = {}) {
   return {...page, advanceOn:action, ...extra, prompts:[{
-    ...(extra.waitForChoice ? {side:'left'} : {}),
     kind:action === 'click' ? 'hotspot' : 'callout', target, label, labelZh, text, textZh
   }]};
 }
-const read = (...args) => cue(ed,'next',...args);
-const act = (...args) => cue(ed,'click',...args);
 const explain = (...args) => cue(roster,'next',...args);
 const use = (...args) => cue(roster,'click',...args);
 const finish = (when,message,messageZh) => ({when,action:'finish',message,messageZh});
-const startOver = finish('ed-board','This example needs Sophie’s original run and Noah free. Use a fresh sample session if the orders have changed.','練習時，Sophie 的運送計劃必須維持原樣，Noah 也必須有空。若範例已變更，請用無痕視窗重新開啟導覽。');
-export const expressDispatch = {
-  ...common, id:'express-dispatch', title:'Replan Orders', titleZh:'重新規劃訂單',
-  steps:[
-    read('ed-from','Replan Orders','重新規劃訂單',
-      'In Order Management, open **Replan Orders** and choose **Split orders across drivers**. Only S0170024 needs to go to Noah this afternoon.',
-      '在訂單管理開啟**重新規劃訂單**，再選擇**跨司機分派訂單**。今天下午只需將 S0170024 改派給 Noah。'),
-    act('ed-from-check-drv-04','Sophie Taylor','Sophie Taylor',
-      'Choose **Sophie Taylor** to see run 48214. No orders are selected yet.',
-      '選擇 **Sophie Taylor** 查看運送計劃 48214。系統不會自動勾選訂單。',{unavailable:startOver}),
-    act('ed-order-check-S0170024','S0170024','S0170024',
-      'Tick **S0170024**. Leave the other orders with Sophie.',
-      '只勾選 **S0170024**，其他訂單仍由 Sophie 配送。',{unavailable:startOver}),
-    read('ed-kept-S0170025','Scanned order','已掃描的訂單',
-      'Use **Arrange handover** to change drivers after a scan. For this exercise, leave S0170025 with Sophie.',
-      '已掃描的訂單須透過**安排交接**改派。這次練習先將 S0170025 留給 Sophie。'),
-    act('ed-to-check-drv-05','Noah Campbell','Noah Campbell',
-      'Choose **Noah Campbell** for S0170024. Selecting a driver does not move the order.',
-      '確認只勾選了 S0170024，再到「接手司機」 勾選 **Noah Campbell**。',{unavailable:startOver}),
-    act('css:[data-testid="ed-shift-drv-05"] [data-state="ready"] [data-testid="target-shift-select"]','NSW PM','NSW PM（下午班）',
-      'Open Pick a Shift and choose **NSW PM**. The morning shifts have already started.',
-      '在 Pick a Shift 選擇 **NSW PM**（下午班）。早班已經開始，無法選取。',
-      {waitForChoice:true,skipWhen:'css:[data-testid="ed-move"]:not(:disabled)',unavailable:finish('css:[data-testid="target-shift-none"],[data-testid="target-shift-timeout"]','No shift is available for this example. Nothing has moved.','目前沒有可選的班次。訂單尚未轉派。')}),
-    read('ed-move','Move Order','確認改派',
-      'Only **S0170024** will move from Sophie to Noah on NSW PM. Finish without clicking **Move Order**.',
-      '只有 **S0170024** 會從 Sophie 改派給 Noah（NSW PM）。導覽到此結束，請勿按 **確認改派**。')
-  ],
-  end:{title:'No orders moved',titleZh:'訂單尚未轉派',text:'S0170024 is still on Sophie’s run 48214. Selecting a shift alone does not move an order.',
-    textZh:'S0170024 仍在 Sophie 的運送計劃 48214。選好班次後，訂單不會自動轉派。'}
-};
 export const rosterAuto = {
   ...common, id:'roster-auto-assign',title:'Roster: Auto-Assign by shift',titleZh:'班表：依班次自動排班',
   steps:[

@@ -1,5 +1,5 @@
-// Read-only is a demonstration choice, not a change to account grants.
-export const readOnlyRunSheets = true;
+// Run Sheets are for following a run (design v3: monitor-only). The tour points at reading controls
+// only; changes are made in Order Management.
 
 const SHEET = '/run-management/run-sheets/48214';
 const sheet = { route: SHEET, page: 'Run Sheet 48214', pageZh: '運送計劃 48214' };
@@ -24,8 +24,8 @@ export const runSheets = {
           labelZh: '運送計劃狀態',
           kind: 'callout',
           side: 'left',
-          text: "Start with **run 48214** and trace its route. Check progress before opening a stop in this read-only view.",
-          textZh: "先查看**運送計劃 48214** 的路線和配送進度，再開啟站點。這裡僅供查閱。",
+          text: "Start with Run Sheet 48214 and trace its route. Check its progress here before you open a stop.",
+          textZh: "先查看運送計劃 48214 的路線和配送進度，再開啟站點。",
         },
         {
           target: 'rs-stops',

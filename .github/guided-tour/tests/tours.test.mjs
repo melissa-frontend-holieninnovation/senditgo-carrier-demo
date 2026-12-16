@@ -3,12 +3,12 @@ import { test } from 'node:test';
 
 import { describeAnchor, toSelector } from '../src/anchors.js';
 import { localeFrom, localeOf, pick, richText, routeOf, setPageLanguage, TEXT, TEXT_ZH } from '../src/engine.js';
-import { readOnlyRunSheets } from '../src/tours/run-sheets.js';
 import { tours } from '../src/tours/index.js';
 import {
   blockingResults,
   checkAnchor,
   checkAnchors,
+  testidsInCss,
   collectAnchors,
   dynamicPrefixes,
   ENGINE_ANCHORS,
@@ -204,7 +204,11 @@ test('every prompt and every skipWhen of the shipped tours is collected', () => 
           count +
           step.prompts.length +
           (step.skipWhen ? 1 : 0) +
-          (step.unavailable ? 1 : 0),
+          (step.unavailable ? 1 : 0) +
+          // a css: target also contributes the data-testid names inside it
+          [...step.prompts.map((p) => p.target), step.skipWhen, step.unavailable?.when]
+            .filter((t) => typeof t === 'string' && t.startsWith('css:'))
+            .reduce((n, t) => n + testidsInCss(t.slice(4)).length, 0),
         0
       ),
     0
@@ -223,21 +227,21 @@ test('every prompt and every skipWhen of the shipped tours is collected', () => 
   );
 });
 
-test('the control the engine itself relies on is checked as well', () => {
-  const tourIds = collectAnchors(tours)
-    .map((anchor) => `"${anchor.value}"`)
-    .join(',');
+test('the engine relies on no demo control of its own (it never presses the theme switch)', () => {
+  assert.deepEqual(ENGINE_ANCHORS, []);
   const engine = (bundle) =>
     checkAnchors(bundle, tours).filter((result) => result.tour === 'engine');
-  assert.deepEqual(
-    engine(`${tourIds},"data-testid":"theme-toggle"`).map((r) => r.ok),
-    [true]
-  );
-  // Negative control: the header switch renamed in a new build.
-  assert.deepEqual(
-    engine(`${tourIds},"data-testid":"theme-switch"`).map((r) => r.ok),
-    [false]
-  );
+  // Negative control: a build without the header switch still passes, because tours follow the visitor's theme.
+  assert.deepEqual(engine('"data-testid":"theme-switch"'), []);
+});
+
+test('a data-testid inside a css: target is checked statically too', () => {
+  const tour = { id: 't', steps: [{ prompts: [{ target: 'css:[data-testid="a-b"] [data-testid^="c-"]:not(:checked)' }] }] };
+  const results = checkAnchors('"a-b",`c-${x}`', [tour]);
+  assert.deepEqual(results.filter((r) => r.kind !== 'css').map((r) => [r.value, r.ok]), [['a-b', true], ['c-', true]]);
+  // Negative control: the id renamed in the build turns the css target's id red.
+  const renamed = checkAnchors('"a-z",`c-${x}`', [tour]);
+  assert.deepEqual(blockingResults(renamed).map((r) => r.value), ['a-b']);
 });
 
 test('tour text is escaped, with ** as the only formatting', () => {
@@ -345,6 +349,9 @@ const normalised = (target) => {
 // submits, assigns or applies something cannot slip in.
 const PAGE_TOUR_CLICKS = new Set([
   'exact:rail-left-open',
+  // Route Planning (16 Dec 2026, design v3): Edit region opens the edit view, Cancel leaves it with nothing saved.
+  'exact:rp-edit-region',
+  'exact:rp-cancel',
   'exact:rail-right-open',
   'css:[data-testid="om-view-toggle"] button[data-value="list"]',
   'prefix:om-overview-',
@@ -470,7 +477,7 @@ test('a missing main control, skipWhen target or engine control always blocks', 
   for (const [value, use] of [
     ['pending-section-toggle', 'prompt 1'],
     ['changes-rail', 'skipWhen'],
-    ['theme-toggle', 'switches the demo to light mode'],
+    ['om-map-col', 'unavailable.when (in css)'],
   ]) {
     const blocking = blockingResults(checkAnchors(without(value), [tour]));
     assert.ok(
@@ -648,12 +655,12 @@ test('Route Planning teaches Delivery shifts, the timeline, Shift rules, map col
   const tour = tours.find((item) => item.id === 'route-planning');
   assert.deepEqual(tour.locales, ['en', 'zh-TW']);
   const targets = tour.steps.flatMap((step) => step.prompts.map((prompt) => prompt.target));
-  for (const target of ['rp-region-reg-west','rp-area-box','rp-map-colour','rp-shift-new','rp-shift-name','css:[data-testid="rp-shift-editor"][data-shift="new"] [data-testid="rp-day-5"]','rp-times','rp-shift-rules','rp-shift-cancel','rp-footer'])
+  for (const target of ['rp-edit-region','rp-area-box','rp-map-colour','rp-shift-new','rp-shift-name','css:[data-testid="rp-shift-editor"][data-shift="new"] [data-testid="rp-day-5"]','css:[data-testid="rp-shift-editor"][data-shift="new"] [data-testid="rp-times"]','rp-shift-staged-note','rp-shift-cancel','rp-footer','rp-cancel'])
     assert.ok(targets.includes(target), target);
   // The retired anchors of Days and times and Create Shift are gone.
   assert.ok(!targets.includes('create-shift-save'));
   assert.deepEqual(validateTours([tour]), []);
-  assert.deepEqual(tour.steps.filter(step => step.advanceOn === 'click').map(step => step.prompts[0].target), ['rp-region-reg-west','rp-shift-new','css:[data-testid="rp-shift-editor"][data-shift="new"] [data-testid="rp-day-5"]','rp-shift-cancel']);
+  assert.deepEqual(tour.steps.filter(step => step.advanceOn === 'click').map(step => step.prompts[0].target), ['rp-edit-region','rp-shift-new','css:[data-testid="rp-shift-editor"][data-shift="new"] [data-testid="rp-day-5"]','rp-shift-cancel','rp-cancel']);
 });
 
 // OM, Order Status and Run Sheets (11 Dec 2026): bilingual, the order-action words of the Demo, and never a retired one.
@@ -687,7 +694,7 @@ test('the OM, Order Status and Run Sheets guides are bilingual and keep Delay De
   assert.equal(omTour.steps[om.indexOf('exact:route-change-apply')].advanceOn, 'next', 'the final review is only pointed at');
   // It leaves through Back and Cancel, so a restart finds the board as it was.
   assert.deepEqual(om.slice(-2), ['exact:route-change-back', 'exact:reorder-discard']);
-  assert.equal(byId['run-sheets'].steps.some((step) => step.prompts[0].target === 'rs-reorder'), !readOnlyRunSheets);
+  assert.equal(byId['run-sheets'].steps.some((step) => step.prompts[0].target === 'rs-reorder'), false);
   // Order Status uses one fixture per lifecycle: awaiting pickup, delivered, unallocated.
   const routes = byId['order-status'].steps.map((step) => step.route);
   for (const id of ['S0170024', 'S0170017', 'S0170101']) assert.ok(routes.includes(`/run-management/order-status/${id}`), id);
@@ -739,12 +746,11 @@ test('Run Sheets only views and links to Order Status; Order Status teaches Repo
   // The original Reorder Stops workflow: Reorder Stops, drag in the draft, Simulate (explained), then Cancel to leave.
   // calibration: deleting the rs-reorder-simulate step turned this red; restored byte-identical (cmp).
   const reorder = rs.steps.map((step) => normalised(step.prompts[0].target)).filter((t) => /rs-reorder|^exact:rs-stops$/.test(t));
-  if (readOnlyRunSheets) {
-    assert.deepEqual(reorder, []);
-    assert.equal(rs.steps[3].prompts.length, 1);
-    assert.ok(!JSON.stringify(rs).includes('rs-reorder'));
-    assert.ok(rs.steps.some(step => step.prompts[0].target === 'rs-open-order-S0170044'));
-  } else assert.deepEqual(reorder, ['exact:rs-reorder', 'exact:rs-stops', 'exact:rs-reorder-simulate', 'exact:rs-reorder-cancel']);
+  // Run Sheets are for following a run (design v3): no change controls in its tour.
+  assert.deepEqual(reorder, []);
+  assert.equal(rs.steps[3].prompts.length, 1);
+  assert.ok(!JSON.stringify(rs).includes('rs-reorder'));
+  assert.ok(rs.steps.some(step => step.prompts[0].target === 'rs-open-order-S0170044'));
   const os = byId['order-status'];
   const clicks = clickTargets(os).map(normalised);
   for (const target of ['exact:os-quick-report', 'prefix:re-sku-', 'exact:re-close']) assert.ok(clicks.includes(target), target);
