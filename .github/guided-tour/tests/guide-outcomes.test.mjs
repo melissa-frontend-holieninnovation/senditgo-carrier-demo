@@ -18,9 +18,9 @@ test('OM guides distinguish new assignments from transfers, delayed delivery and
   assert.equal(cue(id,11).target,'stop-actions-48214-s2');
   both(id,11,/ticked Orders.*Change Driver.*Remove Order/,/已勾選的訂單.*改派司機.*移除訂單/);
   assert.doesNotMatch(JSON.stringify(cue(id,11)),/S0170025|Cancel Order/);
-  // No Select Orders mode on the map (stop-card ticks instead), and Reorder Stops leaves through Discard.
+  // No Select Orders mode on the map (stop-card ticks instead), and Reorder Stops on the map leaves through Cancel.
   assert.doesNotMatch(JSON.stringify(tour(id)),/om-map-select-toggle|om-select-all|\*\*Select Orders\*\*/);
-  assert.equal(tour(id).steps.at(-1).prompts[0].label,'Discard');
+  assert.equal(tour(id).steps.at(-1).prompts[0].label,'Cancel', 'the map reorder dock leaves through Cancel');
 });
 
 test('informational tour steps must not ask for a blocked action',()=>{

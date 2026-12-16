@@ -13,14 +13,14 @@
 //
 // 16 Dec 2026 (design v3): tickets for scheduled Orders sit in each stop's card and in List (no
 // Select Orders mode); Select remaining Orders ticks what can still change; a stop due in 10 minutes
-// or less is locked; Reorder Stops leaves through Discard.
+// or less is locked; Reorder Stops on the map leaves through Cancel.
 //
 // 11 Dec 2026: the order-action words (Change Driver, Delay Delivery,
 // Remove Order, Set Delivery Date, Assign Unallocated Orders, Reorder Stops). Evening: Reorder Stops
 // map-first. The tour opens Run Sheet 48214 (Scheduled, so its stops can move), switches to the
 // Map, starts Reorder Stops, selects Stop 5, selects Stop 2, moves it before, explains why the
 // markers keep their numbers, simulates and shows Original, Proposed and Compare, points at the
-// final review without opening it, then goes Back and leaves through Discard: nothing is saved.
+// final review without opening it, then goes Back and leaves through Cancel: nothing is saved.
 
 // Both targets are visible markers of a legitimate queue state.
 const mapUnavailable = {
@@ -426,8 +426,8 @@ export const orderManagement = {
           labelZh: 'Undo（復原）',
           kind: 'callout',
           side: 'top',
-          text: '**Undo** takes back the last move. **Discard** leaves the draft and keeps the saved order.',
-          textZh: '**Undo**（復原）會撤回上一步移動。**Discard**（捨棄）會離開草稿，保留已儲存的順序。',
+          text: '**Undo** takes back the last move. **Cancel** leaves the draft and keeps the saved order.',
+          textZh: '**Undo**（復原）會撤回上一步移動。**Cancel**（取消）會離開草稿，保留已儲存的順序。',
         },
       ],
     },
@@ -514,12 +514,12 @@ export const orderManagement = {
       prompts: [
         {
           target: 'reorder-discard',
-          label: 'Discard',
-          labelZh: 'Discard（捨棄）',
+          label: 'Cancel',
+          labelZh: 'Cancel（取消）',
           kind: 'hotspot',
           side: 'top',
-          text: "Select **Discard** to drop the draft and keep the original stop order.",
-          textZh: "點選 **Discard**（捨棄），放棄草稿並保留原本的站點順序。",
+          text: "Select **Cancel** to drop the draft and keep the original stop order.",
+          textZh: "點選 **Cancel**（取消），放棄草稿並保留原本的站點順序。",
         },
       ],
     },
