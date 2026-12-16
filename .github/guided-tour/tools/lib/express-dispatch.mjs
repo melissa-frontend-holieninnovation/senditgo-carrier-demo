@@ -1,3 +1,4 @@
+import {patchSplit,splitBridge} from './split-board.mjs';
 import {patchReplan} from './replan-orders.mjs';
 // A scanned order keeps its original warehouse record. Leave it out of
 // batch transfer and send the dispatcher to the native per-order controls.
@@ -41,7 +42,7 @@ export function patchExpressDispatch(source) {
   }
   const title='title:"Express Dispatch"';
   if (source.split(title).length!==3) throw Error('Check Change Driver titles');
-  source=source.replaceAll(title,'title:edText("Split scheduled orders","分派已排程訂單")');
+  source=source.replaceAll(title,'title:edText("Split orders across drivers","跨司機分派訂單")');
   once('function Ct(){',canArrangeHandover.toString()+
     ';function Ct(){const tw=(new URLSearchParams(location.search).get("lang")||document.documentElement.lang).startsWith("zh"),edText=(en,zh)=>tw?zh:en;');
   once('title:"Express Dispatch isn’t open to your role"','title:edText("Change Driver isn’t open to your role","你的角色無法改派司機")');
@@ -118,7 +119,7 @@ export function patchExpressDispatch(source) {
   once('t.jsx(J,{tone:"warning",what:pe.join(" "),testId:"ed-warn"})',
     't.jsx("span",{role:"status","data-testid":"ed-warn",children:edText(pe.join(" "),I.unmapped.length?"請為所選訂單選擇接手司機。":"請選擇接手司機的班別。")})');
   once('"Tick a driver on the right to move Orders to."','"Choose a receiving driver."');
-  once('"On the road, so their Orders stay: "', 'edText("Already on the road · ","已出車 · ")');
+  once(section('Te.length>0&&t.jsxs(A,','Me.length>0&&t.jsxs(A,'),'');
   once('e.movable.length," can move",e.kept.length?` · ${e.kept.length} kept`:""',
     'e.movable.length,edText(" eligible"," 筆可改派"),e.kept.length?edText(` · ${e.kept.length} kept`,` · ${e.kept.length} 筆保留`):""');
   once('s?`Can’t take Orders: ${e.unavailable}`','s?edText(e.unavailable.startsWith("Already on")?"Already on the road":e.unavailable,({"Driver inactive":"已停用","On leave today":"今天休假","On leave on this date":"當日休假"})[e.unavailable]||(e.unavailable.startsWith("Already on")?"已出車":e.unavailable))');
@@ -126,18 +127,24 @@ export function patchExpressDispatch(source) {
   once('e.name," · Run Sheet ",e.runSheetId','e.name,edText(" · Run Sheet "," · 運送計劃 "),e.runSheetId');
   source=source.replaceAll('children:["Run Sheet ",e.runSheetId','children:[edText("Run Sheet ","運送計劃 "),e.runSheetId')
     .replaceAll('children:["· ",$e(n)]','children:["· ",edText($e(n),n.items.reduce((count,item)=>count+item.quantity,0)+" 件")]');
+  source=source.replaceAll('B(e.existing.length)','edText(B(e.existing.length),e.existing.length+" 筆訂單")');
+  once('"Already with ",e.name','edText("Already with ","已指派給 "),e.name');
+  once('n.id," · ",$e(n)','n.id," · ",edText($e(n),n.items.reduce((count,item)=>count+item.quantity,0)+" 件")');
+  once('"Nothing left that can move: "','edText("Nothing left that can move: ","沒有可改派的訂單 • ")');
+  once('p.done(`${B(W.length)} moved`)','p.done(edText(`${B(W.length)} moved`,"已改派 "+W.length+" 筆訂單"))');
   once('label:"Operation date"','label:edText("Operation date","作業日期")');
   once('I.moves.length?`${B(I.moves.length)} to move`:"Nothing to move yet"',
     'edText(K.length+" selected","已選 "+K.length+" 筆")');
   const shell=section('dt=U?r.orders[U]:void 0;return t.jsxs(Ee,','t.jsx(ft,{noChips');
   once(shell,`dt=U?r.orders[U]:void 0;return t.jsx(DriverModal,{
-    open:true,title:edText("Split scheduled orders","分派已排程訂單"),"data-testid":"ed-driver-dialog",
+    open:true,title:edText("Split orders across drivers","跨司機分派訂單"),"data-testid":"ed-driver-dialog",
     width:1060,centered:true,footer:null,closable:false,keyboard:!ce,maskClosable:false,
-    afterOpenChange:open=>{if(open)document.querySelector('[data-testid="ed-cancel"]')?.focus({preventScroll:true})},
+    afterOpenChange:open=>{if(open&&!document.querySelector('[data-senditgo-tour-root]'))document.querySelector('[data-testid="ed-cancel"]')?.focus({preventScroll:true})},
     onCancel:()=>{if(!X.current)(dismiss?dismiss():h("/run-management/run-sheets"))},
     children:t.jsxs("section",{"data-testid":"page-express-dispatch",children:[`);
   once(']})}export{Ct as ExpressDispatchPage}',']})})}export{Ct as ExpressDispatchPage}');
   once('box-shadow: ${$("shadow-card")};','border: 1px solid ${$("color-border-subtle")};');
+  patchSplit(once);
   return verify(source.replaceAll(',P("pick")',''));
 }
 
@@ -149,7 +156,8 @@ function driverWorkspace(code) {
     if (code.split(before).length!==2) throw Error('Driver dialog anchor drift '+before);
     code=code.replace(before,()=>after);
   };
-  once('function Uje(){', `const DriverContext=m.createContext(null);
+  once('function Uje(){', `${splitBridge()}
+    const DriverContext=m.createContext(null);
     export {DriverContext,Xh as DriverModal};
     function LegacyDriverEntry(){
       const access=kt(state=>state.can);kt(state=>state.role);
@@ -158,10 +166,11 @@ function driverWorkspace(code) {
     }
     function Uje({legacyDriver=false}={}){
       const [driverOpen,setDriverOpen]=m.useState(legacyDriver);
-      const driverButton=m.useRef(null);
+      const driverButton=m.useRef(null),routePicker=m.useRef(null);
+      const [seed,setSeed]=m.useState(null);
       const [splitOrders,setSplitOrders]=m.useState(legacyDriver&&new URLSearchParams(location.search).get("tour")==="express-dispatch");
       const closeDriver=()=>{
-        setDriverOpen(false);setSplitOrders(false);
+        setDriverOpen(false);setSplitOrders(false);setSeed(null);
         if(legacyDriver){
           const params=new URLSearchParams(location.search);
           params.delete("tour");
@@ -181,12 +190,16 @@ function driverWorkspace(code) {
   once('return u.jsxs(Mje,{"data-testid":"page-order-management","data-mode":C,"data-view":k,children:[',
     `return u.jsxs(Mje,{"data-testid":"page-order-management","data-mode":C,"data-view":k,children:[
       driverOpen&&ye.can("drv_sched_chg")&&(splitOrders||!ye.can("ord_mgt_replace_ord")||C!=="direct"
-        ?u.jsx(DriverContext.Provider,{value:closeDriver,children:ZNe})
+        ?u.jsx(DriverContext.Provider,{value:{close:closeDriver,source:seed?.source,ids:seed?.ids,map:k==="map",picker:routePicker,
+           access:{gaps:wx,stops:Zw,lock:ss,blocked:zg,conflict:ge.queue.conflict},record:ge.queue.recordSplit},children:ZNe})
         :u.jsx(ReplanOrders,{m,u,Modal:Xh,Dock:R8e,world:v,rows:$0(v,_),selected:T,placement:ge,
-           close:closeDriver,split:()=>setSplitOrders(true),label:ls,say:orderText,
+           close:closeDriver,split:(source,ids)=>{setSeed({source:source?.slice(5),ids});ge.cancel();setSplitOrders(true)},label:ls,say:orderText,
            check:(id,key)=>FS(v,id,_,key,Zg(v,id),true)})),`);
   once('onChange:We=>Ze&&Pe?R(We):dt(()=>R(We))',
     'onChange:We=>Ze&&Pe?R(We):dt(()=>{if(Ze&&We==="list"&&!T)Ee("left",false);R(We)})');
+  once('ho=We=>{if(se(!1),We.kind===','ho=We=>{if(routePicker.current)return routePicker.current(We.routeKey);if(se(!1),We.kind===');
+  once('bn=We=>dt(()=>{O(We),','bn=We=>routePicker.current?routePicker.current(We):dt(()=>{O(We),');
+  once('onDriverClick:We=>T!==We.routeKey&&bn(We.routeKey)','onDriverClick:We=>(routePicker.current||T!==We.routeKey)&&bn(We.routeKey)');
   patchReplan(once,code.includes("om-stage"));
   const dock='we?u.jsx(R8e,{p:ge}):C==="direct"&&ge.queue.review';
   if(code.includes('om-stage')&&code.split(dock).length!==3)throw Error('Check placement dock ownership');

@@ -19,8 +19,8 @@ export const expressDispatch = {
   ...common, id:'express-dispatch', title:'Replan Orders', titleZh:'重新規劃訂單',
   steps:[
     read('ed-from','Replan Orders','重新規劃訂單',
-      'In Order Management, open **Replan Orders** and choose **Split scheduled orders across drivers**. Only S0170024 needs to go to Noah this afternoon.',
-      '在訂單管理開啟**重新規劃訂單**，再選擇**將已排程訂單分派給多位司機**。今天下午只需將 S0170024 改派給 Noah。'),
+      'In Order Management, open **Replan Orders** and choose **Split orders across drivers**. Only S0170024 needs to go to Noah this afternoon.',
+      '在訂單管理開啟**重新規劃訂單**，再選擇**跨司機分派訂單**。今天下午只需將 S0170024 改派給 Noah。'),
     act('ed-from-check-drv-04','Sophie Taylor','Sophie Taylor',
       'Choose **Sophie Taylor** to see run 48214. No orders are selected yet.',
       '選擇 **Sophie Taylor** 查看運送計劃 48214。系統不會自動勾選訂單。',{unavailable:startOver}),

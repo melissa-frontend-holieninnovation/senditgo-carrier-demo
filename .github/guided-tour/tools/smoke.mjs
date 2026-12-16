@@ -1,5 +1,5 @@
 import {fileURLToPath} from 'node:url';
-import {checkExpressMove,checkScannedMove,checkMovingRuns} from './express-check.mjs';
+import {checkExpressMove,checkScannedMove,checkMovingRuns,checkOnRouteSplit} from './express-check.mjs';
 import {checkCoverage} from './coverage-check.mjs';
 import {checkEdits} from './edit-check.mjs';
 import {checkActive} from './active-check.mjs';
@@ -961,6 +961,7 @@ try {
   const errors=additional.filter(r=>r.status==='rejected').map(r=>r.reason);
   if(errors.length)throw new AggregateError(errors,'Carrier practice checks failed');
   await checkExpressMove(browser,base,options);
+  for(const active of [false,true])await checkOnRouteSplit(browser,base,options,active);
   for(const again of [true,false])await checkMovingRuns(browser,base,options,again);
   for(const zh of [false,true]) for(const active of [true,false]) await checkScannedMove(browser,base,options,zh,active);
   await checkBookmarks(false);

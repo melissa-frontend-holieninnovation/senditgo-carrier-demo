@@ -61,8 +61,8 @@ function ReplanOrders({m,u,Modal,Dock,world,rows,selected,placement:p,close,spli
               u.jsx('div',{children:order?.address||stop.address}),
               reason&&u.jsx('small',{children:reason})]})]},id)
         })}),
-        !ids.length&&split&&u.jsx('button',{className:'om-placement-link','data-testid':'om-split-orders',onClick:split,
-          children:say('Split scheduled orders across drivers','將已排程訂單分派給多位司機')})
+        !p.draft?.to&&split&&u.jsx('button',{className:'om-placement-link','data-testid':'om-split-orders',disabled:p.busy,onClick:()=>split(key,ids),
+          children:say('Split orders across drivers','跨司機分派訂單')})
       ]}),
       p.draft?u.jsx(Dock,{p:dock}):
         u.jsxs('section',{className:'om-replan-empty',children:[

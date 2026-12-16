@@ -150,3 +150,52 @@ export async function checkMovingRuns(browser,base,options,again) {
     console.log('Replan Orders',view,policy);
   } finally {await page.close()}
 }
+
+export async function checkOnRouteSplit(browser,base,options,fromActive) {
+  const page=await browser.newPage(options);
+  const id=key=>page.getByTestId(key);
+  const order=fromActive?'S0170022':'S0170024';
+  page.setDefaultTimeout(10000);
+  try {
+    await page.goto(new URL('run-management/order-management/?lang=en',base).href,{waitUntil:'domcontentloaded'});
+    await id('om-view-toggle').locator('button[data-value="'+(fromActive?'map':'list')+'"]').click();
+    await id('om-change-driver').click();
+    if(fromActive){
+      await id('om-source-run').selectOption('plan-48213');
+      await id('replan-'+order).click();
+    }
+    await id('om-split-orders').click();
+    if(fromActive){
+      assert(await id('ed-order-check-'+order).locator('input').isChecked());
+      assert(await id('ed-kept-S0170019').isVisible());
+      await id('ed-pick-to-map').click();
+      await id('ed-route-picker').waitFor();
+      assert.equal(await id('ed-route-picker').evaluate(el=>getComputedStyle(el).position),'fixed');
+      await page.keyboard.press('Escape');
+    }else{
+      await id('ed-from-check-drv-04').click();
+      await id('ed-order-check-'+order).click();
+    }
+    await id('ed-to-check-drv-01').click();
+    assert(await id('ed-keep-stops').isChecked());
+    if(fromActive){
+      assert(await id('ed-move').isDisabled());
+      const choices=id('ed-scan-'+order).locator('input');
+      await choices.last().check();
+      await id('ed-to-check-drv-02').click();
+      assert(await choices.last().isChecked());
+      await id('ed-to-check-drv-02').click();
+    }
+    await id('ed-move').click();
+    await page.waitForFunction(key=>JSON.parse(localStorage.getItem('sg-public-au-v1:operations:v1')||'null')?.orders?.[key]?.runSheetId===48211,order,{timeout:17000});
+    await page.reload({waitUntil:'domcontentloaded'});
+    await id('om-board').waitFor();
+    const data=await page.evaluate(()=>JSON.parse(localStorage.getItem('sg-public-au-v1:operations:v1')));
+    assert.equal(data.orders[order].runSheetId,48211);
+    for(const [key,run] of [['S0170019',48213],['S0170007',48211],['S0170021',48213],['S0170025',48214]])assert.equal(data.orders[key].runSheetId,run);
+    const stops=data.runSheets[48211].stops.map(stop=>stop.id);
+    assert.deepEqual(stops.filter(key=>key.startsWith('48211-s')),Array.from({length:6},(_,i)=>'48211-s'+(i+1)));
+    if(fromActive)assert.equal(await id('om-handover-policy').textContent(),'No new scan required · Handover pending');
+    console.log('Split to on-route driver',order,'→ 48211');
+  } finally {await page.close()}
+}

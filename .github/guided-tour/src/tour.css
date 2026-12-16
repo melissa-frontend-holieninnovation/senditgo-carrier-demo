@@ -700,3 +700,48 @@
   .om-replan-grid .om-placement-body { overflow: visible; }
   .om-replan-grid .om-placement-footer { position: sticky; bottom: 0; background: var(--color-bg-container); }
 }
+
+[data-testid="ed-board"] .ed-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ed-scan, .ed-policy, .ed-route-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 14px;
+}
+.ed-policy {
+  padding: 8px 16px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+.ed-scan {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 0 8px;
+  border: 0;
+}
+.ed-scan label, .ed-policy label { display: inline-flex; align-items: center; gap: 6px; }
+.ed-scan input, .ed-policy input { accent-color: var(--color-action); }
+.ed-route-picker {
+  position: fixed;
+  z-index: 950;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-surface);
+  padding: 12px 16px;
+}
+@media (min-width: 901px) {
+  [data-testid="ed-board"]:has([data-testid="ed-pick-from-map"]) .ed-h { min-height: 54px; }
+}

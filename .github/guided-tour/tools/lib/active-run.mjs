@@ -143,9 +143,7 @@ function useRunDrafts(world,fleet,open,clear,reset,selection){
   function stage(draft,active,previews){
     const list=read().filter(row=>!draft.resumeKey||row.status!=='draft'||row.draft.ids.join(',')!==draft.resumeKey);
     if(!active?.runSheet||!draft.gap||needsScanReview(draft)||a7(tr.getWorld(),draft,fleet))return;
-    const conflict=list.some(row=>row.status!=='confirmed'&&
-      (row.draft.ids.some(id=>draft.ids.includes(id))||
-      [draft.from,draft.to].filter(Boolean).some(k=>[row.draft.from,row.draft.to].includes(k))));
+    const conflict=hasConflict(list,draft);
     if(conflict){warn(say('Review the draft for this order or run first.','請先檢查這筆訂單或這趟車的草稿。'));return}
     const entry={draft:{...draft,review:reviewStamp(tr.getWorld(),draft)},label:ls(active.driver.name)+' · '+active.runSheet.id,
       impact:previews.map(p=>p.label+' '+l7(p.distance)+say(' km / ',' 公里 / ')+l7(p.minutes)+say(' min',' 分鐘')).join(' · '),
@@ -198,7 +196,29 @@ function useRunDrafts(world,fleet,open,clear,reset,selection){
     if(status==='sending'&&!rows.some(row=>row.status==='draft'&&row.draft.ids.join(',')===d.resumeKey))return false;
     return write(trackResume(rows,d,status));
   }
-  return {review,stage,warning,busy,track,clearWarning:()=>warn('')};
+  function hasConflict(list,draft){
+    return list.some(row=>row.status!=='confirmed'&&
+      (row.draft.ids.some(id=>draft.ids.includes(id))||
+      [draft.from,draft.to].filter(Boolean).some(k=>[row.draft.from,row.draft.to].includes(k))));
+  }
+  function conflict(change){
+    return hasConflict(read(),{ids:change.orderIds,from:change.fromKey,to:change.toKey});
+  }
+  function recordSplit(moves,after,policies,keep){
+    const receipts=[];
+    for(const {orderId,to} of moves){
+      const target=after.runSheets[after.orders[orderId]?.runSheetId];
+      const choice=policies.find(item=>item.orderId===orderId&&item.to===to);
+      if(!target||(!choice&&!target.planStartTime))continue;
+      const driver=after.drivers.find(d=>d.uid===to);
+      const draft={ids:[orderId],to:'plan-'+target.id,scanOverride:!!choice,scanAgain:choice?.again};
+      const route=keep?say('Stop order kept','保留站點順序'):say('Remaining stops replanned','已重新規劃剩餘站點');
+      receipts.push({draft,label:ls(driver.name)+' · '+target.id,status:'confirmed',checked:false,
+        impact:choice?route:route+say(' · Handover pending',' · 待交接')});
+    }
+    if(receipts.length)write([...read(),...receipts]);
+  }
+  return {review,stage,warning,busy,track,conflict,recordSplit,clearWarning:()=>warn('')};
 }
 
 // The demo persists one operations snapshot per scenario across tabs. A
