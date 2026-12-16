@@ -94,7 +94,9 @@ async function savedData(page) {
       Object.entries(localStorage).filter(
         ([key]) =>
           /^(?:sg-public-au-v1|sg-v3-proto):/.test(key) &&
-          !/:(clock|ui|nav|prefs?|theme|seen|tour|session)(:|$)/.test(key)
+          !/:(clock|ui|nav|prefs?|theme|seen|tour|session)(:|$)/.test(key) &&
+          // Layout preferences (a panel left open or folded), which a visitor's Escape may change, are not demo data.
+          !/:[\w-]+-(open|folded|collapsed|hidden)(:|$)/.test(key)
       )
     )
   );
@@ -267,11 +269,9 @@ async function walk(browser, tour, lang, theme) {
     const clockAtEnd = await page.evaluate(() => (window.__clock ? window.__clock.now() : null));
     result.clock = clockAtStart === null ? 'no clock hook in this build' : clockAtStart === clockAtEnd ? 'frozen' : `moved ${clockAtStart}→${clockAtEnd}`;
     if (clockAtStart !== null && clockAtStart !== clockAtEnd) fail(key, `the demo clock moved during the tour (${result.clock})`);
-    try {
-      assert.deepEqual(await savedData(page), before);
-    } catch {
-      fail(key, 'the tour changed saved demo data');
-    }
+    const after = await savedData(page);
+    const changed = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((name) => before[name] !== after[name]);
+    if (changed.length) fail(key, `the tour changed saved demo data: ${changed.join(', ')}`);
     if (writes.length) fail(key, `write requests: ${writes.join(', ')}`);
     // Escape never ends a tour: it belongs to the demo's own layers. Twice, as a visitor closing things would.
     for (let i = 0; i < 2; i += 1) await page.keyboard.press('Escape');
