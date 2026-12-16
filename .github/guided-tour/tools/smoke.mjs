@@ -110,6 +110,17 @@ async function verifyCues(active, step, zh, key) {
   assert.equal(result, '', key+' '+result);
 }
 
+// The modal can take focus during its opening transition, before the guide restores it.
+async function waitForSplitGuide(page) {
+  const dialog = page.getByTestId('ed-driver-dialog').getByRole('dialog');
+  await dialog.waitFor({ state: 'visible' });
+  await dialog.evaluate(async node => {
+    await Promise.allSettled(node.getAnimations().map(animation => animation.finished));
+  });
+  const first = page.locator(`${rootSelector}[data-tour="express-dispatch"][data-step="1"][data-state="step"]`);
+  await first.locator('.sgt-tip--main [data-sgt="next"]:focus').waitFor({ timeout: 3000 });
+}
+
 async function walk(tour, zh = false) {
   const language = zh ? 'zh-TW' : 'en';
   console.log('Checking', tour.id, language);
@@ -329,6 +340,7 @@ async function walk(tour, zh = false) {
       }
       const action = step.advanceOn === 'click' ? target : main.locator('[data-sgt="next"]');
       // A ringed checkbox row hands the focus to its checkbox, which Space toggles (Enter does not).
+      if (tour.id === 'express-dispatch' && number === 1) await waitForSplitGuide(page);
       assert.equal(await action.evaluate((element) => element === document.activeElement || element.contains(document.activeElement)), true, tour.id + ' keyboard focus at step ' + number);
       const box = await page.evaluate(() => document.activeElement.matches('input[type="checkbox"], input[type="radio"]'));
       if (step.waitForChoice) {
@@ -348,6 +360,7 @@ async function walk(tour, zh = false) {
     if (tour.id === 'order-management') assert(factsSeen, 'OM must demonstrate inspection without selecting an order for dispatch');
     await root.getByRole('button', { name: zh ? '重新開始' : 'Start again' }).click();
     await root.locator('.sgt-tip--main:visible').waitFor();
+    if (tour.id === 'express-dispatch') await waitForSplitGuide(page);
     await page.keyboard.press('Escape');
     await root.waitFor({ state: 'detached' });
     console.log('Aligned rings, visible copy and screen-reader text: '+tour.id+' '+language+' '+tour.steps.length);
