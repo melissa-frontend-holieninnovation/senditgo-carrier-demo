@@ -5,7 +5,6 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { describeAnchor } from '../../src/anchors.js';
-import { THEME_TOGGLE_TESTID } from '../../src/engine.js';
 
 const SIDES = ['bottom', 'top', 'left', 'right'];
 const KINDS = ['callout', 'hotspot'];
@@ -24,6 +23,15 @@ const INTERNAL_COPY = [
   { pattern: /data-testid|testid/i, reason: 'implementation detail' },
   // Taiwan Chinese for a fleet manager: never the honorific 您 (house rule).
   { pattern: /您/, reason: 'honorific 您' },
+];
+
+// Settled product words (Carrier demo, 16 Dec 2026). A tour must use the words the demo uses.
+const SETTLED_COPY = [
+  { pattern: /simulat/i, reason: 'retired word "Simulate" (the demo has no simulation step)' },
+  { pattern: /模擬/, reason: 'retired word 模擬' },
+  { pattern: /Cancel Order/i, reason: 'retired label "Cancel Order" (the action is Remove Order)' },
+  { pattern: /(ten minutes|less than 10 minutes|under 10 minutes)/i, reason: 'protection wording (say "10 minutes or less")' },
+  { pattern: /Replan Orders|重新規劃訂單/, reason: 'retired name "Replan Orders" (it is Change Driver)' },
 ];
 
 /** A Chinese twin: one or two short sentences, the same ** labels as the English. */
@@ -56,6 +64,15 @@ export function validateTours(tours) {
       fail(name, 'id must be lower-case words joined by "-"');
     if (ids.has(tour.id)) fail(name, 'id is used twice');
     ids.add(tour.id);
+    if (tour.aliases !== undefined) {
+      if (!Array.isArray(tour.aliases) || tour.aliases.some((alias) => typeof alias !== 'string' || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(alias)))
+        fail(name, 'aliases must be a list of old tour ids');
+      else
+        for (const alias of tour.aliases) {
+          if (ids.has(alias)) fail(name, `alias "${alias}" is used twice`);
+          ids.add(alias);
+        }
+    }
     if (!tour.title) fail(name, 'title is missing');
     if (
       tour.minWidth !== undefined &&
@@ -157,6 +174,8 @@ export function validateTours(tours) {
           );
         }
       }
+      if (step.allow !== undefined && (typeof step.allow !== 'string' || !step.allow.trim()))
+        fail(where, 'allow must be a CSS selector');
       if (!step.page) fail(where, 'page name is missing');
       else twin(where, step, 'page');
       if (step.advanceOn !== 'next' && step.advanceOn !== 'click')
@@ -213,7 +232,7 @@ export function validateTours(tours) {
     });
 
     for (const text of copy.filter(Boolean)) {
-      for (const rule of INTERNAL_COPY) {
+      for (const rule of [...INTERNAL_COPY, ...SETTLED_COPY]) {
         if (rule.pattern.test(plain(text)))
           fail(name, `copy contains a ${rule.reason}: ${JSON.stringify(text)}`);
       }
@@ -222,13 +241,30 @@ export function validateTours(tours) {
   return problems;
 }
 
-/** Every control the tours rely on: prompt targets and skipWhen targets. */
+/**
+ * The data-testid names inside a css: target (`[data-testid="x"]` and `[data-testid^="x-"]`), so the static check
+ * covers them too instead of skipping the whole selector.
+ */
+export function testidsInCss(selector) {
+  const found = [];
+  for (const match of String(selector).matchAll(/\[data-testid(\^?)=["']([^"']+)["']\]/g))
+    found.push({ kind: match[1] ? 'prefix' : 'exact', value: match[2] });
+  return found;
+}
+
+/** Every control the tours rely on: prompt targets, skipWhen and unavailable targets (and the ids inside a css: one). */
 export function collectAnchors(tours) {
   const anchors = [];
+  const add = (anchor) => {
+    anchors.push(anchor);
+    if (anchor.kind === 'css')
+      for (const part of testidsInCss(anchor.value))
+        anchors.push({ ...anchor, ...part, use: `${anchor.use} (in css)` });
+  };
   for (const tour of tours) {
     tour.steps.forEach((step, index) => {
       step.prompts.forEach((prompt, position) => {
-        anchors.push({
+        add({
           tour: tour.id,
           step: index + 1,
           use: `prompt ${position + 1}`,
@@ -237,14 +273,14 @@ export function collectAnchors(tours) {
         });
       });
       if (step.unavailable)
-        anchors.push({
+        add({
           tour: tour.id,
           step: index + 1,
           use: 'unavailable.when',
           ...describeAnchor(step.unavailable.when),
         });
       if (step.skipWhen !== undefined)
-        anchors.push({
+        add({
           tour: tour.id,
           step: index + 1,
           use: 'skipWhen',
@@ -312,16 +348,11 @@ export function checkAnchor(
   return { ok: false, how: 'not found in the build' };
 }
 
-/** Controls the tour engine itself relies on, besides the ones the tours point at. */
-export const ENGINE_ANCHORS = [
-  {
-    tour: 'engine',
-    step: '-',
-    use: 'switches the demo to light mode',
-    kind: 'exact',
-    value: THEME_TOGGLE_TESTID,
-  },
-];
+/**
+ * Controls the tour engine itself relies on, besides the ones the tours point at. None: the engine no longer presses
+ * the demo's theme switch (tours follow the visitor's theme).
+ */
+export const ENGINE_ANCHORS = [];
 
 /**
  * Results that must stop a deployment: anything missing except an optional note, which

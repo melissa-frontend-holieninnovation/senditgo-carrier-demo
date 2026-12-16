@@ -5,6 +5,10 @@
 // them, and moves on when the user clicks the highlighted control or the Next
 // button. Only the required action and supported practice paths are active,
 // and leaving the tour removes everything it added.
+//
+// A tour never clicks for the visitor, never changes the theme the visitor chose,
+// and never ends on Escape (Escape belongs to the demo's own layers). While a tour
+// runs it asks the demo to stand its clock still (see freezeDemoClock).
 
 import { runExample } from './run-example.js';
 import { installGuard } from './guard.js';
@@ -24,9 +28,6 @@ const WRONG_PAGE_AFTER_MS = 1200;
 const REOPEN_AFTER_MS = 600;
 // How long after a step first takes the focus it takes it back from the page (see tick).
 const REFOCUS_WITHIN_MS = 1500;
-const THEME_WAIT_MS = 5000;
-/** The demo's own light/dark switch in the header. */
-export const THEME_TOGGLE_TESTID = 'theme-toggle';
 // Ancestors that have no box of their own to clip with, whatever their overflow says.
 const BOXLESS =
   /^(contents|inline|table-row|table-row-group|table-header-group|table-footer-group|table-column|table-column-group)$/;
@@ -137,14 +138,52 @@ export function syncSpeech(live, words) {
 
 let maskSequence = 0;
 
+/** A tour by its id, or by an old id it still answers to (`aliases`), so old links keep working. */
+export function findTour(tours, id) {
+  return (
+    tours.find((item) => item.id === id) ||
+    tours.find((item) => (item.aliases || []).includes(id)) ||
+    null
+  );
+}
+
 /**
- * `theme`, when given ('light' or 'dark'), is the theme the demo is shown in while a tour runs.
+ * Stand the demo clock still while a tour runs, so a stop does not lock half way through a step (and let it run again
+ * when the tour ends). The demo exposes `window.__clock.freeze(on)` (setClockFrozen) where it allows it; the tour also
+ * announces itself with the `senditgo-tour` start and stop events, which a build can listen to instead.
+ * Returns true when the demo took the request.
+ */
+export function freezeDemoClock(win, on) {
+  const clock = win && win.__clock;
+  if (!clock || typeof clock.freeze !== 'function') return false;
+  try {
+    clock.freeze(Boolean(on));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The tour keeps the page in the reader's language. The demo reads its own `lang` link parameter, and some in-app
+ * links drop it; put it back (without a reload, keeping router state) when the tour has a language to keep.
+ */
+export function keepPageLanguage(win, wanted) {
+  if (!wanted) return false;
+  const asked = new win.URLSearchParams(win.location.search).get('lang');
+  if (asked && localeOf(asked) === localeOf(wanted)) return false;
+  setPageLanguage(win, wanted);
+  return true;
+}
+
+/**
+ * The tour shows the demo in whatever theme the visitor has; it never presses the theme switch.
+ * `setProfileLanguage`, when given, also stores a language choice in the demo's Profile.
  */
 export function createTourRunner({
   tours,
   win = window,
   basePath = '/',
-  theme = null,
   setProfileLanguage,
 }) {
   const doc = win.document;
@@ -425,8 +464,6 @@ export function createTourRunner({
   }
 
   function instruction(step) {
-    if (state?.tour.id === 'on-road' && state.index === 2)
-      return locale() === 'zh-TW' ? '修改後才能儲存。' : 'Save Changes is enabled after an edit.';
     if (step.untick) return locale() === 'zh-TW' ? '取消勾選這筆訂單，繼續下一步。' : 'Clear the highlighted tick to continue.';
     const label = say(step.prompts[0], 'label');
     if (!label) return T().clickHint;
@@ -566,11 +603,8 @@ export function createTourRunner({
     state.ended = false;
     state.index = index;
     const step = state.tour.steps[index];
-    // Use Save Changes for an actual edit and Cancel for a read-only walk.
-    const save = state.tour.id === 'on-road' && index === 2 &&
-      doc.querySelector('[data-testid="os-edit-save"]:not(:disabled)');
     state.prompts = step.prompts.map((prompt, position) =>
-      buildPrompt(save && !position ? {...prompt,target:'os-edit-save'} : prompt, position, step, index + 1, total)
+      buildPrompt(prompt, position, step, index + 1, total)
     );
     state.phase = null;
     setPhase('waiting');
@@ -608,13 +642,6 @@ export function createTourRunner({
     return element.matches(focusable)
       ? element
       : element.querySelector(focusable) || element;
-  }
-
-  // The dialog can finish opening after the initial focus window. Its hidden
-  // focus sentinel must not take the first cue away from a keyboard user.
-  function splitDialogTookFocus(active) {
-    return state.tour.id === 'express-dispatch' && state.index === 0 &&
-      !state.visitorActed && active?.matches?.('[data-testid="ed-driver-dialog"] div[tabindex="0"]');
   }
 
   function focusStep(step, mainElement) {
@@ -817,13 +844,9 @@ export function createTourRunner({
     if (!state || state.ended || state.index === 0) return;
     const summary = runOverview(state.tour.steps, state.index);
     if (summary !== null) {
-      const close = onRoute(state.tour.steps[summary]) && find('[data-testid="rs-stop-back"]');
-      if (!close || close.disabled) {
-        win.location.assign(urlFor(state.tour, summary + 1));
-        return;
-      }
-      close.click();
-      show(summary, { stay: true });
+      // The run summary is behind the stop the visitor opened. The tour does not press the demo's own Back for
+      // them: it reopens the summary step from its link.
+      win.location.assign(urlFor(state.tour, summary + 1));
       return;
     }
     let index = state.index - 1;
@@ -831,37 +854,13 @@ export function createTourRunner({
     show(index, { stay: true });
   }
 
-  /**
-   * Shows the demo in the tour's theme, once per start of a tour. It presses the demo's own
-   * header switch, so the page, the switch and the saved setting stay in step. A visitor who
-   * switches back afterwards is left alone.
-   */
-  function applyTheme(now) {
-    if (!theme || state.themeSettled) return;
-    const current = doc.documentElement.getAttribute('data-theme');
-    if (current === theme) {
-      state.themeSettled = true;
-      return;
-    }
-    if (!state.themeSince) state.themeSince = now;
-    const toggle = current && find(`[data-testid="${THEME_TOGGLE_TESTID}"]`);
-    if (toggle) {
-      state.themeSettled = true;
-      toggle.click();
-    } else if (now - state.themeSince > THEME_WAIT_MS) {
-      // No switch on this page: the tour reads well in either theme.
-      state.themeSettled = true;
-    }
-  }
-
   function tick(now) {
     if (!state) return;
     state.frame = win.requestAnimationFrame(tick);
-    applyTheme(now);
+    keepPageLanguage(win, state.readIn || state.asked);
     // An optional, real assignment takes priority over the teaching overlay.
     // Return to this exact step after Cancel or the demo's own response.
-    const editing = (state.tour.id === 'dispatcher-day' || state.tour.id === 'on-road' || state.tour.id === 'order-management') &&
-      !!doc.querySelector('[data-testid="om-placement-bar"], [data-testid="om-assignment-blocked"]');
+    const editing = !!doc.querySelector('[data-testid="om-placement-bar"]');
     if (editing) {
       if (!state.root.hasAttribute('data-editing-assignment')) {
         // The native draft status is now the only instruction.
@@ -875,14 +874,6 @@ export function createTourRunner({
     state.root.removeAttribute('data-editing-assignment');
     const step = currentStep();
     if (!step) return;
-    // A failed save leaves the editor open. Only advance when it really closed.
-    if (state.tour.id === 'on-road' && state.index === 2 && state.savingOrder &&
-        !doc.querySelector('[data-testid="os-edit-save"]') &&
-        doc.querySelector('[data-testid="os-edit-order"]')) {
-      state.savingOrder = false;
-      next();
-      return;
-    }
     const view = viewport();
 
     // Below this width the pages are laid out differently and some of the controls are not there.
@@ -929,22 +920,7 @@ export function createTourRunner({
         height: item.tip.offsetHeight,
       };
       // What the prompt must keep clear of: the other controls of this step and the prompts placed before it.
-      // A shift menu opens in a portal above or below the field. Keep it clear
-      // and reveal only the available afternoon option through the dim layer.
       let menu;
-      if (step.waitForChoice && position === 0) {
-        const option = [...doc.querySelectorAll('.ant-select-dropdown .ant-select-item-option:not(.ant-select-item-option-disabled)')]
-          .find(el => el.getClientRects().length && el.textContent.includes('NSW PM'));
-        if (option && hit.element.querySelector('[aria-expanded="true"]')) {
-          menu = option.closest('.ant-select-dropdown').getBoundingClientRect();
-          const rect = option.getBoundingClientRect();
-          if (!item.choiceHole) {
-            item.choiceHole = item.hole.cloneNode(false);
-            state.mask.appendChild(item.choiceHole);
-          }
-          for (const attr of ['x','y','width','height']) item.choiceHole.setAttribute(attr, String(rect[attr]));
-        } else if (item.choiceHole) item.choiceHole.setAttribute('width','0');
-      }
       const avoid = [
         ...(menu ? [padded(menu, 6)] : []),
         ...found
@@ -1036,7 +1012,7 @@ export function createTourRunner({
       if (
         state.focused &&
         !state.visitorActed &&
-        (Date.now() - state.focusedAt < REFOCUS_WITHIN_MS || splitDialogTookFocus(active)) &&
+        Date.now() - state.focusedAt < REFOCUS_WITHIN_MS &&
         active !== state.focusTarget &&
         !(active && state.root.contains(active))
       )
@@ -1089,12 +1065,7 @@ export function createTourRunner({
       win.setTimeout(relocalise, 0);
     }
     const step = currentStep();
-    if (state?.tour.id === 'on-road' && state.index === 2 &&
-        event.target.closest?.('[data-testid="os-edit-save"]')) {
-      state.savingOrder = true;
-      return;
-    }
-    if (!step || step.advanceOn !== 'click' || step.waitForChoice) return;
+    if (!step || step.advanceOn !== 'click') return;
     const element = find(state.prompts[0].selector);
     if (!element || !element.contains(event.target)) return;
     // Let the app handle the click first; the next step then waits for whatever it opens.
@@ -1108,24 +1079,10 @@ export function createTourRunner({
     if (state) state.visitorActed = true;
   }
 
-  function onKeydown(event) {
-    const openingSplit = event.key === 'Escape' && state && splitDialogTookFocus(doc.activeElement);
+  // Escape belongs to the demo: it closes one of the demo's layers (a tooltip, a menu, a card, a panel) and never
+  // ends the tour. The tour is left with its own Leave tour button, or Close on the end page.
+  function onKeydown() {
     onVisitorInput();
-    if (event.key !== 'Escape' || !state || doc.querySelector('[data-testid="om-assignment-blocked"]') || state.root.hasAttribute('data-editing-assignment')) return;
-    const active = doc.activeElement;
-    const step = currentStep();
-    if (step?.waitForChoice && doc.querySelector('[role="combobox"][aria-expanded="true"]')) return;
-    const mainElement = step ? find(state.prompts[0].selector) : null;
-    // Escape leaves the tour only when the tour (or the control it handed focus to) has the focus,
-    // so it does not also close the tour when the user is closing one of the app's own menus.
-    if (
-      openingSplit || state.root.contains(active) ||
-      active === doc.body ||
-      (mainElement && mainElement === active)
-    ) {
-      event.stopPropagation();
-      stop();
-    }
   }
 
   function stop() {
@@ -1139,6 +1096,7 @@ export function createTourRunner({
     doc.removeEventListener('pointerdown', onVisitorInput, true);
     finished.unguard();
     finished.root.remove();
+    freezeDemoClock(win, false);
     win.dispatchEvent(
       new win.CustomEvent('senditgo-tour', {
         detail: { type: 'stop', tourId: finished.tour.id, step: null },
@@ -1151,7 +1109,7 @@ export function createTourRunner({
    * there with the tour in the address, and the tour starts once that page has loaded.
    */
   function start(id, { step = 1 } = {}) {
-    const tour = tours.find((item) => item.id === id);
+    const tour = findTour(tours, id);
     if (!tour) return false;
     const stepNumber = Math.min(
       Math.max(1, Math.floor(Number(step)) || 1),
@@ -1177,9 +1135,13 @@ export function createTourRunner({
       scrolled: false,
       focused: false,
       phase: null,
-      themeSettled: false,
-      themeSince: 0,
     };
+    freezeDemoClock(win, true);
+    win.dispatchEvent(
+      new win.CustomEvent('senditgo-tour', {
+        detail: { type: 'start', tourId: tour.id, step: stepNumber },
+      })
+    );
     mount();
     show(stepNumber - 1);
     return true;
@@ -1196,7 +1158,7 @@ export function createTourRunner({
         steps: tour.steps.length,
       })),
     linkFor: (id) => {
-      const tour = tours.find((item) => item.id === id);
+      const tour = findTour(tours, id);
       return tour ? urlFor(tour, 1) : null;
     },
     current: () =>
