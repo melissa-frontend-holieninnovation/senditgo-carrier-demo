@@ -13,7 +13,10 @@ const OM = '/run-management/order-management';
 const OS = '/run-management/order-status';
 export const ZH_UI_LABELS_ON = {
   [OM]: { Undo: '復原', Cancel: '取消', 'Preview route': '預覽路線', 'Use This Route': '使用此路線', Back: '返回',
-    'Move Before Stop 2': '移到第 2 站之前', 'Move After': '移到第 2 站之後' },
+    'Move Before Stop 2': '移到第 2 站之前', 'Move After': '移到第 2 站之後',
+    // Replan Orders on the map (design v4, prototype 18ec321).
+    Suggested: '建議', 'Split by nearest': '依最近分配', 'Free drivers': '空閒司機', Review: '檢視', Discard: '捨棄',
+    'Save for later': '稍後處理', 'Keep editing': '繼續編輯', Takes: '接手', Gives: '轉出', 'Where to meet': '會合地點' },
   [OS]: { 'Awaiting Pickup': '等待取件', 'In Transit': '運送中', Delivered: '已送達', Exception: '異常', Unallocated: '未分配',
     'Edit Order': '編輯訂單', 'Report Exception': '回報異常', 'Save Changes': '儲存變更', Cancel: '取消', Remaining: '剩餘',
     Missing: '遺失', Damaged: '損毀', 'Wrong Delivery': '送錯貨', 'Add to List': '加入清單', Close: '關閉',
@@ -22,7 +25,9 @@ export const ZH_UI_LABELS_ON = {
     Weekends: '週末', 'Shift Assignments': '班別指派', 'Assign Shifts': '指派班別', 'Assign All': '全部指派',
     'Clear All': '全部取消', Cancel: '取消', 'Driver Leave': '司機請假', 'Create Leave': '新增請假',
     'Weekly Allocation': '每週排班', 'Auto-Assign': '自動指派', 'Release Position': '釋出名額',
-    'Review And Confirm': '檢視並確認', Confirm: '確認', Back: '返回', 'Discard Changes': '捨棄變更' },
+    'Review And Confirm': '檢視並確認', Confirm: '確認', Back: '返回', 'Discard Changes': '捨棄變更',
+    // By driver Auto-Assign (design v4, prototype 18ec321).
+    Adds: '加入', Skipped: '略過', 'Fills an open position': '補上空缺名額', 'Sample answer': '範例結果' },
 };
 
 // English label → the zh-TW page's label, on every page (read from the zh-TW pages of prototype 7073990).
@@ -37,16 +42,16 @@ export const ZH_UI_LABELS = {
   Map: '地圖',
   List: '清單',
   Changes: '變更',
+  // Change Driver stays the Run Sheets word for swapping a whole run's driver; on Order Management it is Replan Orders.
   'Change Driver': '改派司機',
+  'Replan Orders': '重新安排訂單',
   'Remove Order': '移除訂單',
   'Clear selection': '清除選取',
   'Reorder Stops': '調整站點順序',
   'Select remaining Orders': '選取剩餘訂單',
-  'Receiving drivers': '接手司機',
   'Keep existing scan': '沿用原掃描',
   'Rescan at handover': '交接時重新掃描',
   'Keep existing stop order': '保留原本的站點順序',
-  'Assign Orders': '指派訂單',
   'Edit region': '編輯區域',
   'Add shift': '新增班別',
   'Save changes': '儲存變更',

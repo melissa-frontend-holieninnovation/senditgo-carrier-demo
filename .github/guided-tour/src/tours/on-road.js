@@ -28,8 +28,8 @@ export const onRoad = {
       'S0170022 is on Liam’s Run Sheet 48213, a stop still ahead. Liam is already on the road.',
       'S0170022 在 Liam 的運送計劃 48213 上，是尚未抵達的站點。Liam 已經出車。'),
     step(order, 'os-quick-actions', 'Order actions', '訂單操作',
-      'An Order on the road offers fewer actions. Driver changes are made in Order Management.',
-      '配送中的訂單可用的操作較少。改派司機請到訂單管理處理。'),
+      'An Order on the road offers fewer actions. Replan Orders in Order Management moves it to another driver.',
+      '配送中的訂單可用的操作較少。要改給其他司機，請到訂單管理使用「重新安排訂單」。'),
     step(order, 'tab-order-management', 'Order Management', '訂單管理',
       'Open **Order Management** to see what can still change on Liam’s run.',
       '開啟 **訂單管理**，查看 Liam 的運送計劃還能調整哪些部分。', true, { side: 'bottom' }),
@@ -53,7 +53,7 @@ export const onRoad = {
   end: {
     title: 'Run in progress',
     titleZh: '配送中的運送計劃',
-    text: 'Nothing changed. To move Liam’s remaining Orders, tick them and use Change Driver.',
-    textZh: '沒有任何變更。若要移動 Liam 剩餘的訂單，請勾選後使用「改派司機」。',
+    text: 'Nothing changed. To move Liam’s remaining Orders, select them on the map and use Replan Orders.',
+    textZh: '沒有任何變更。若要移動 Liam 剩餘的訂單，請在地圖上選取後使用「重新安排訂單」。',
   },
 };

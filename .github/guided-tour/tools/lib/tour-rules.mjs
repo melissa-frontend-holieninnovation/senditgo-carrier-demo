@@ -27,11 +27,14 @@ const INTERNAL_COPY = [
 
 // Settled product words (Carrier demo, 16 Dec 2026). A tour must use the words the demo uses.
 const SETTLED_COPY = [
-  { pattern: /simulat/i, reason: 'retired word "Simulate" (the demo has no simulation step)' },
+  { pattern: /\bsimulat/i, reason: 'retired word "Simulate" (the demo has no simulation step)' },
   { pattern: /模擬/, reason: 'retired word 模擬' },
-  { pattern: /Cancel Order/i, reason: 'retired label "Cancel Order" (the action is Remove Order)' },
-  { pattern: /(ten minutes|less than 10 minutes|under 10 minutes)/i, reason: 'protection wording (say "10 minutes or less")' },
-  { pattern: /Replan Orders|重新規劃訂單/, reason: 'retired name "Replan Orders" (it is Change Driver)' },
+  { pattern: /\bCancel Order/i, reason: 'retired label "Cancel Order" (the action is Remove Order)' },
+  { pattern: /\b(ten minutes|less than 10 minutes|under 10 minutes)\b/i, reason: 'protection wording (say "10 minutes or less")' },
+  // Replan Orders is the settled name again (design v4, 16 Dec 2026); only the older Chinese wording stays retired.
+  { pattern: /重新規劃訂單/, reason: 'retired Chinese name 重新規劃訂單 (the page says 重新安排訂單)' },
+  // The Change Driver panel is gone (design v4): its receiver list no longer exists on any page.
+  { pattern: /\bReceiving drivers\b|接手司機/, reason: 'retired Change Driver panel wording' },
 ];
 
 /** A Chinese twin: one or two short sentences, the same ** labels as the English. */

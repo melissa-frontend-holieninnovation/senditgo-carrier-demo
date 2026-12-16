@@ -365,6 +365,13 @@ const PAGE_TOUR_CLICKS = new Set([
   'css:[data-testid^="roster-shift-block-"]:has([data-testid^="roster-shift-all-"] input[aria-checked="true"]):has([role="group"] > :nth-child(2)) [data-testid^="roster-shift-chip-"][aria-checked="true"]:not(:disabled)',
   'exact:roster-shifts-cancel',
   'exact:unsaved-discard',
+  // By driver Auto-Assign (16 Dec 2026, design v4): tick two drivers, Auto-Assign (a draft, a sample answer), Discard
+  // Changes and Clear selection. Confirm is never clicked.
+  'css:[data-testid^="roster-select-"][data-testid$="-drv-03"]',
+  'css:[data-testid^="roster-select-"][data-testid$="-drv-05"]',
+  'exact:roster-auto-driver-run',
+  'exact:roster-auto-driver-discard',
+  'css:[data-testid="roster-selection-bar"] [data-testid$="-clear"]',
   // Insight (11 Dec 2026): open Hours Worked, Operational Exceptions and two tabs; nothing is saved, exported or filtered.
   'exact:insight-card-hoursWorked',
   'exact:insight-card-distanceDriven',
@@ -449,6 +456,7 @@ test('the three page tours start on their own page and only explain', () => {
   for (const target of [
     'rp-submit',
     'roster-shifts-save',
+    'roster-auto-driver-confirm',
     'css:[data-testid="rp-submit"]',
     { testid: 'pending-order-add-', match: 'prefix' },
     `css:[data-testid="om-view-toggle"] button[data-value="list"], [data-testid='rp-submit']`,
@@ -673,7 +681,7 @@ test('the OM, Order Status and Run Sheets guides are bilingual and keep Delay De
     assert.deepEqual(validateTours([byId[id]]), [], id);
   }
   const words = JSON.stringify([byId['order-management'], byId['order-status'], byId['run-sheets']]);
-  for (const word of ['Change Driver', 'Delay Delivery', 'Remove Order', 'Set Delivery Date', 'Reorder Stops', 'Edit Order', 'Report Exception', 'Open in Order Status'])
+  for (const word of ['Replan Orders', 'Delay Delivery', 'Remove Order', 'Set Delivery Date', 'Reorder Stops', 'Edit Order', 'Report Exception', 'Open in Order Status'])
     assert.ok(words.includes(word), word);
   assert.doesNotMatch(words, /Return to Unallocated|Reassign|Reschedul|Cancel Order|Reorder Stops On Map|Pending Orders/i);
   // Reorder Stops on the OM Map is map-first (11 Dec 2026, evening): enter, select the stop, select the target, Move
@@ -759,4 +767,44 @@ test('Run Sheets only views and links to Order Status; Order Status teaches Repo
   // The recorded outcome on its own fixture, and the delivered Order keeps Report Exception.
   assert.ok(os.steps.some((step) => step.route === '/run-management/order-status/S0170044' && normalised(step.prompts[0].target) === 'exact:os-exceptions'));
   assert.ok(os.steps.some((step) => step.route === '/run-management/order-status/S0170017' && step.prompts.some((prompt) => normalised(prompt.target) === 'exact:os-quick-report')));
+});
+
+// Design v4 (16 Dec 2026): on Order Management, moving ticked Orders to another driver is Replan Orders. Change Driver
+// stays the Run Sheets word for swapping a whole run's driver, so the check is scoped to the Order Management page.
+// calibration: putting "**Change Driver**" back in the OM stop-actions step turned this red; restored byte-identical (cmp).
+test('no Order Management step calls moving Orders Change Driver', () => {
+  const OM = '/run-management/order-management';
+  for (const tour of tours)
+    tour.steps.forEach((step, index) => {
+      if (step.route !== OM) return;
+      for (const prompt of step.prompts)
+        for (const key of ['text', 'textZh', 'label', 'labelZh'])
+          assert.doesNotMatch(String(prompt[key] || ''), /Change Driver|改派司機/, `${tour.id} step ${index + 1} ${key}`);
+    });
+  const om = tours.filter((tour) => tour.steps.some((step) => step.route === OM));
+  assert.ok(om.some((tour) => JSON.stringify(tour).includes('**Replan Orders**')));
+  assert.ok(om.some((tour) => JSON.stringify(tour).includes('**重新安排訂單**')));
+});
+
+// The settled-words rules in tools/lib/tour-rules.mjs held raw backspace bytes where `\b` was meant, so "Simulate",
+// "Cancel Order" and "under 10 minutes" passed validateTours unnoticed until 16 Dec 2026. Each word must fail now, and
+// Replan Orders (the settled name again in design v4) must pass.
+// calibration: putting the backspace byte back in front of `simulat` turned this red; restored byte-identical (cmp).
+test('validateTours refuses every retired word and accepts Replan Orders (negative controls)', () => {
+  const sample = (text, textZh = '這是一段說明。') => ({
+    id: 'sample', title: 'Sample', titleZh: '範例', locales: ['en', 'zh-TW'],
+    end: { title: 'Done', titleZh: '完成', text: 'Done.', textZh: '完成。' },
+    steps: [{ route: '/', page: 'Home', pageZh: '首頁', advanceOn: 'next',
+      prompts: [{ target: 'x', label: 'X', labelZh: 'X', kind: 'callout', text, textZh }] }],
+  });
+  assert.deepEqual(validateTours([sample('Select **Replan Orders** to move them.', '點選**重新安排訂單**。')]), []);
+  for (const [text, textZh] of [
+    ['Select Simulate to check it.', undefined],
+    ['Cancel Order removes it.', undefined],
+    ['A stop due in under 10 minutes is locked.', undefined],
+    ['Pick one under Receiving drivers.', undefined],
+    ['Read this.', '點選重新規劃訂單。'],
+    ['Read this.', '在接手司機中選擇。'],
+  ])
+    assert.ok(validateTours([sample(text, textZh)]).some((p) => /retired|protection wording/.test(p)), `${text} ${textZh || ''}`);
 });

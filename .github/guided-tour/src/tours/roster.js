@@ -26,6 +26,149 @@ const DAY_TO_UNTICK =
 
 const page = { route: '/roster', page: 'Roster', pageZh: 'Roster（排班表）' };
 
+// By driver Auto-Assign (design v4, 16 Dec 2026): tick two drivers on the week board, run Auto-Assign, read the review
+// (Adds: "Fills an open position"; Skipped days with their reason), then Discard Changes and Clear selection. Auto-Assign
+// is a sample answer worked out in the browser; Confirm (never clicked here) would save the roster. The sample data
+// frees Liam Wilson (drv-03) on Wednesday and Friday and Noah Campbell (drv-05) on Thursday and Friday. A tick is
+// driver-wide: the first day column that shows the driver is enough. A role that may not assign shifts has no
+// Auto-Assign: the step says so and continues to Clear selection. A role with no tick boxes at all (neither Assign
+// Shifts nor Change Working Days) skips the block: it continues to `after`, or the tour finishes when there is none.
+const pick = (uid) => `css:[data-testid^="roster-select-"][data-testid$="-${uid}"]`;
+const picked = (uid) => `${pick(uid)}:has(input[aria-checked="true"])`;
+export function byDriverAutoAssign(at, { clearId = 'auto-driver-clear', after } = {}) {
+  const noTicks = after
+    ? { action: 'continue', nextStep: after,
+        message: 'This role cannot select drivers on the week board, so By driver Auto-Assign is not here. Continue to the next step.',
+        messageZh: '這個角色無法在週班表上選取司機，所以沒有依司機的自動指派。請繼續下一步。' }
+    : { action: 'finish',
+        message: 'This role cannot select drivers on the week board, so By driver Auto-Assign is not here. The roster has not changed.',
+        messageZh: '這個角色無法在週班表上選取司機，所以沒有依司機的自動指派。班表沒有變更。' };
+  return [
+    {
+      ...at,
+      advanceOn: 'click',
+      skipWhen: picked('drv-03'),
+      unavailable: { when: 'css:[data-testid="roster-week-board"]:not(:has([data-testid^="roster-select-"]))', ...noTicks },
+      prompts: [
+        {
+          target: pick('drv-03'),
+          label: 'Liam Wilson',
+          labelZh: 'Liam Wilson',
+          kind: 'hotspot',
+          side: 'top', // above the box, so the driver's name beside it stays readable
+          text: 'Tick Liam Wilson to select him for the week. Auto-Assign in By driver works on the drivers you tick.',
+          textZh: '勾選 Liam Wilson，選取他這一週的班表。依司機檢視的自動指派只處理你勾選的司機。',
+        },
+      ],
+    },
+    {
+      ...at,
+      advanceOn: 'click',
+      skipWhen: picked('drv-05'),
+      prompts: [
+        {
+          target: pick('drv-05'),
+          label: 'Noah Campbell',
+          labelZh: 'Noah Campbell',
+          kind: 'hotspot',
+          side: 'top', // above the box, so the driver's name beside it stays readable
+          text: 'Tick Noah Campbell too. The bar above the week shows how many drivers are selected.',
+          textZh: '再勾選 Noah Campbell。班表上方的工具列會顯示已選取幾位司機。',
+        },
+      ],
+    },
+    {
+      ...at,
+      advanceOn: 'click',
+      skipWhen: 'roster-auto-driver-confirm-panel',
+      unavailable: {
+        when: 'css:[data-testid="roster-selection-bar"]:not(:has([data-testid="roster-auto-driver-run"]))',
+        message: 'This role cannot assign shifts, so there is no Auto-Assign here. Continue to clear the selection.',
+        messageZh: '這個角色不能指派班別，所以這裡沒有「自動指派」。請繼續清除選取。',
+        action: 'continue',
+        nextStep: clearId,
+      },
+      prompts: [
+        {
+          target: 'roster-auto-driver-run',
+          label: 'Auto-Assign',
+          labelZh: '自動指派',
+          kind: 'hotspot',
+          side: 'bottom',
+          text: 'Select **Auto-Assign**. It drafts shifts for these drivers’ free days where a shift still needs people.',
+          textZh: '點選**自動指派**，系統會把這兩位司機的空閒日排進仍缺人的班別，先產生草稿。',
+        },
+      ],
+    },
+    {
+      ...at,
+      advanceOn: 'next',
+      prompts: [
+        {
+          target: 'roster-auto-driver-added-drv-03',
+          label: 'Adds',
+          labelZh: '加入',
+          kind: 'callout',
+          side: 'left',
+          text: '**Adds** lists each free day it filled, marked **Fills an open position**. Nothing is saved yet.',
+          textZh: '**加入** 列出排進的每個空閒日，並標示**補上空缺名額**。目前還沒有儲存。',
+        },
+        {
+          target: 'roster-auto-driver-skipped-drv-03',
+          label: 'Skipped',
+          labelZh: '略過',
+          kind: 'callout',
+          side: 'left',
+          text: '**Skipped** days say why, for example a shift the driver already has.',
+          textZh: '**略過** 的日期會說明原因，例如司機當天已有班別。',
+        },
+        {
+          target: 'roster-auto-driver-lead',
+          label: 'Sample answer',
+          labelZh: '範例結果',
+          kind: 'callout',
+          side: 'left',
+          text: 'This is a sample answer worked out from the demo’s own data, not by a live planning service.',
+          textZh: '這是示範站用自身資料算出的範例結果，不是即時排班服務的結果。',
+        },
+      ],
+    },
+    {
+      ...at,
+      advanceOn: 'click',
+      prompts: [
+        {
+          target: 'roster-auto-driver-discard',
+          label: 'Discard Changes',
+          labelZh: '捨棄變更',
+          kind: 'hotspot',
+          side: 'left',
+          text: 'Select **Discard Changes** to close the review without saving. **Confirm** would save the roster.',
+          textZh: '點選**捨棄變更**，不儲存並關閉檢視。按**確認**才會儲存班表。',
+        },
+      ],
+    },
+    {
+      ...at,
+      id: clearId,
+      advanceOn: 'click',
+      skipWhen: 'css:[data-testid="roster-week-board"]:not(:has(input[aria-checked="true"]))',
+      prompts: [
+        {
+          // `roster-selection-clear` is made from the bar's id at run time: found inside the bar instead.
+          target: 'css:[data-testid="roster-selection-bar"] [data-testid$="-clear"]',
+          label: 'Clear selection',
+          labelZh: '清除選取',
+          kind: 'hotspot',
+          side: 'bottom',
+          text: 'Select **Clear selection** to untick both drivers. The roster has not changed.',
+          textZh: '點選**清除選取**，取消勾選兩位司機。班表沒有任何變更。',
+        },
+      ],
+    },
+  ];
+}
+
 export const roster = {
   id: 'roster',
   title: 'Who works when: the Roster',
@@ -67,7 +210,7 @@ export const roster = {
           labelZh: 'Roster view（排班檢視）',
           kind: 'callout',
           text: "Select Next for **By driver**, or open the Auto-Assign guide below for **By shift**.",
-          textZh: "點選「下一步」練習 **依司機**排班，或開啟下方的 **依班別**自動排班導覽。",
+          textZh: "點選「下一步」練習 **依司機**排班，或開啟下方的 **依班別**自動指派導覽。",
         },
       ],
     },
@@ -94,8 +237,11 @@ export const roster = {
         },
       ],
     },
+    // By driver Auto-Assign for two ticked drivers, then the selection is cleared before a name is opened.
+    ...byDriverAutoAssign(page, { after: 'open-driver' }),
     {
       ...page,
+      id: 'open-driver',
       advanceOn: 'click',
       skipWhen: 'roster-panel',
       prompts: [
@@ -421,7 +567,7 @@ export const roster = {
   end: {
     title: "That's the Roster",
     titleZh: '排班表介紹完畢',
-    text: "You’ve reviewed a driver’s week, shift assignments and leave. To plan the whole team’s week, use Auto-Assign in By shift.",
-    textZh: '你已看過個別司機的一週班表、班次和請假紀錄。要安排整個車隊的班表，請切換到 By shift（依班次），使用 Auto-Assign（自動排班）。',
+    text: "You’ve reviewed Auto-Assign for two drivers, a driver’s week, shift assignments and leave. For the whole team’s week, use Auto-Assign in By shift.",
+    textZh: '你已看過兩位司機的自動指派、個別司機的一週班表、班次和請假紀錄。要安排整個車隊的班表，請切換到依班別，使用自動指派。',
   },
 };

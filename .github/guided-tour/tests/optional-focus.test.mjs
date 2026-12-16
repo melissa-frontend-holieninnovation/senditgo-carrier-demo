@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installGuard } from '../src/guard.js';
-import { changeDriver } from '../src/tours/change-driver.js';
+import { replanOrders } from '../src/tours/replan-orders.js';
 import { onRoad } from '../src/tours/on-road.js';
 
 // Drive the actual capture handler. The DOM fixture treats the queue as a
 // label with a native checkbox, and the toolbar changes as selection changes.
-function fixture(step, tour = changeDriver) {
+function fixture(step, tour = replanOrders) {
   const listeners = {};
   const win = {
     addEventListener: (name, fn) => { listeners[name] = fn; },
@@ -49,33 +49,33 @@ function fixture(step, tour = changeDriver) {
   return {node,state,send,click};
 }
 
-const at = id => changeDriver.steps.findIndex(step => step.id === id) + 1;
+const at = id => replanOrders.steps.findIndex(step => step.id === id) + 1;
 
-test('a step that asks for a choice lets Tab reach only its own select, and Shift+Tab back to the guide',()=>{
-  const {node,send}=fixture(at('choose-shift'));
-  node('Other shift','[data-testid="cd-shift-idle-drv-06"]');
-  node('Shift','[data-testid="cd-shift-idle-drv-05"]');
-  node('Assign','[data-testid="cd-assign"]');
-  assert.deepEqual(send(),['Shift',true]);
-  assert.deepEqual(send('ArrowDown'),['Shift',false]);
+// Replan Orders (design v4): a step that asks for a Cmd or Ctrl-click lets only its own marker take the press.
+test('a Cmd or Ctrl-click step lets Tab reach only its own marker, and Shift+Tab back to the guide',()=>{
+  const {node,send}=fixture(at('select-route'));
+  node('Other van','[data-testid="map-driver"][data-driver-uid="drv-04"]');
+  node('Van','[data-testid="map-driver"][data-driver-uid="drv-03"]');
+  node('Assign','[data-testid="om-replan-assign"]');
+  assert.deepEqual(send(),['Van',true]);
   assert.deepEqual(send('Tab',true),['Next',true]);
-  assert.deepEqual(send(),['Shift',true]);
+  assert.deepEqual(send(),['Van',true]);
   assert.deepEqual(send(),['Language',true]);
 });
 
-test('a click on the step’s own select passes; Assign Orders and other controls are held',()=>{
-  const {node,click}=fixture(at('choose-where'));
-  const where=node('Where','[data-testid^="cd-where-"]');
-  const assign=node('Assign','[data-testid="cd-assign"]');
+test('a click on the step’s own marker passes; Assign and other controls are held',()=>{
+  const {node,click}=fixture(at('add-target'));
+  const stop=node('Olivia','[data-testid="map-stop"][data-stop-id="48212-s6"]');
+  const assign=node('Assign','[data-testid="om-replan-assign"]');
   const tab=node('Other navigation','[data-testid="tab-order-status"]');
-  assert.equal(click(where),false);
+  assert.equal(click(stop),false);
   assert.equal(click(assign),true);
   assert.equal(click(tab),true);
 });
 
-test('the same select is held on a step that does not ask for it (negative control)',()=>{
-  const {node,click}=fixture(at('choose-shift')+3);
-  assert.equal(click(node('Shift','[data-testid="cd-shift-idle-drv-05"]')),true);
+test('the same marker is held on a step that does not ask for it (negative control)',()=>{
+  const {node,click}=fixture(at('add-target')+2);
+  assert.equal(click(node('Olivia','[data-testid="map-stop"][data-stop-id="48212-s6"]')),true);
 });
 
 test('on-road only reads: no step asks to edit, save, tick or assign',()=>{

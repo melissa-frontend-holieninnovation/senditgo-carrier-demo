@@ -16,7 +16,8 @@ test('OM guides distinguish new assignments from transfers, delayed delivery and
   both(id,7,/saved drafts/i,/已儲存的草稿/);
   assert.equal(tour(id).steps[10].practiceTask,'transfer');
   assert.equal(cue(id,11).target,'stop-actions-48214-s2');
-  both(id,11,/ticked Orders.*Change Driver.*Remove Order/,/已勾選的訂單.*改派司機.*移除訂單/);
+  // design v4: moving ticked Orders to another driver is Replan Orders.
+  both(id,11,/ticked Orders.*Replan Orders.*Remove Order/,/已勾選的訂單.*重新安排訂單.*移除訂單/);
   assert.doesNotMatch(JSON.stringify(cue(id,11)),/S0170025|Cancel Order/);
   // No Select Orders mode on the map (stop-card ticks instead), and Reorder Stops on the map leaves through Cancel.
   assert.doesNotMatch(JSON.stringify(tour(id)),/om-map-select-toggle|om-select-all|\*\*Select Orders\*\*/);

@@ -53,20 +53,14 @@ const launchOptions =
  * The tour itself never does these; the walk does them as a visitor would.
  */
 const VISITOR = {
-  'change-driver': {
-    'choose-shift': async (page) => {
-      const shift = page.getByTestId('cd-shift-idle-drv-05');
-      const value = await shift.evaluate((select) =>
-        [...select.options].find((option) => !option.disabled && option.value)?.value
-      );
-      await shift.selectOption(value);
+  // Replan Orders (design v4): the two steps that ask for Cmd or Ctrl held. A keyboard press cannot hold the
+  // modifier on a map marker, so the walk clicks with Meta (Cmd) as a Mac visitor would; the step moves on by itself.
+  'replan-orders': {
+    'select-route': async (page) => {
+      await page.locator('[data-testid="map-driver"][data-driver-uid="drv-03"]').click({ modifiers: ['Meta'] });
     },
-    'choose-where': async (page) => {
-      const where = page.locator('[data-testid^="cd-where-"]').first();
-      const value = await where.evaluate((select) =>
-        [...select.options].find((option) => /stop/i.test(option.textContent) || /站/.test(option.textContent))?.value
-      );
-      await where.selectOption(value);
+    'add-target': async (page) => {
+      await page.locator('[data-testid="map-stop"][data-stop-id="48212-s6"]').click({ modifiers: ['Meta'] });
     },
   },
 };
@@ -270,6 +264,10 @@ async function walk(browser, tour, lang, theme) {
       if (missingLabels.length) fail(at, `bold label not on the page: ${missingLabels.join('; ')}`);
       const pageTheme = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
       if (pageTheme && pageTheme !== theme) fail(at, `the page theme changed to ${pageTheme}`);
+      // The demo's Flag button (design v4 §2) is for the team, never for a tour: the showcase build hides it unless the
+      // link asks for ?flag=1, which no tour link does.
+      // calibration (16 Dec 2026): adding flag=1 to tourUrl turned every step red; restored byte-identical (cmp).
+      if (await page.locator('[data-testid="flag-button"]').isVisible().catch(() => false)) fail(at, 'the Flag button is on screen');
       const pageText = await page.evaluate(() => document.body.innerText);
       if (RETIRED_ON_SCREEN.test(pageText)) fail(at, `retired word on screen: ${pageText.match(RETIRED_ON_SCREEN)[0]}`);
       // Escape never ends a tour, even with the focus on the step's own control (design v3 C8). It may close one
@@ -342,6 +340,55 @@ async function walk(browser, tour, lang, theme) {
   return result;
 }
 
+/**
+ * The Replan Orders paths a visitor takes when they press Next instead of a Cmd or Ctrl-click (design v4): Select
+ * remaining Orders ticks Liam's run instead, and with one target Split by nearest says so and continues to Review.
+ * Walked once, in English with a light system, after the main walks.
+ * calibration (16 Dec 2026): pointing the Split by nearest fallback back at `retarget` turned this red (1 of 2
+ * branches); restored byte-identical (cmp).
+ */
+async function replanBranches(browser) {
+  const tour = tours.find((t) => t.id === 'replan-orders');
+  const key = 'replan-orders branches';
+  const context = await browser.newContext({ viewport: { width, height }, locale: 'en-AU', timezoneId: 'Australia/Sydney', colorScheme: 'light' });
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  const root = page.locator(`${rootSelector}[data-tour="${tour.id}"]`);
+  const at = (n) => page.waitForFunction(([sel, n]) => document.querySelector(sel)?.getAttribute('data-step') === String(n) &&
+    ['step', 'unavailable'].includes(document.querySelector(sel)?.getAttribute('data-state')), [`${rootSelector}[data-tour="${tour.id}"]`, n], { timeout: 15000 });
+  const number = (id) => tour.steps.findIndex((s) => s.id === id) + 1;
+  const next = () => root.locator('.sgt-tip--main [data-sgt="next"]').click();
+  const done = [];
+  try {
+    await page.goto(tourUrl(tour, false), { waitUntil: 'domcontentloaded' });
+    await at(number('select-route'));
+    await next(); // no Cmd or Ctrl-click
+    await at(number('select-route') + 1);
+    await page.locator('[data-testid="map-driver"][data-driver-uid="drv-03"]').click();
+    await at(number('select-remaining'));
+    await page.locator('[data-testid="om-replan-run-card"] [data-testid="om-select-remaining"]').click();
+    await at(number('untick-order'));
+    done.push('Next instead of Cmd or Ctrl-click: Select remaining Orders');
+    await page.locator('[data-testid="om-replan-run-card"] [data-testid="om-pick-S0170023"]').click();
+    await page.getByTestId('om-bar-reassign').click();
+    await page.locator('[data-testid="map-stop"][data-stop-id="48214-s3"]').click();
+    await at(number('add-target'));
+    await next(); // no second target
+    await page.waitForFunction((sel) => document.querySelector(sel)?.getAttribute('data-state') === 'unavailable', `${rootSelector}[data-tour="${tour.id}"]`, { timeout: 15000 });
+    await root.locator('.sgt-card [data-sgt="continue"]').click();
+    await at(number('review'));
+    done.push('one target: nothing to split, on to Review');
+    console.log(`ok   ${key}: ${done.join('; ')}`);
+    passes.push(key);
+  } catch (error) {
+    fail(key, `${done.length} of 2 branches, then ${String(error).split('\n')[0]}`);
+    if (shots) await page.screenshot({ path: join(shots, 'replan-orders-branches-FAIL.png') }).catch(() => {});
+  } finally {
+    await context.close();
+  }
+  return { key, ok: done.length === 2, reached: done.length, steps: 2, branches: done };
+}
+
 const browser = await browsers[engine].launch(launchOptions);
 console.log(`Browser: ${engine} ${browser.version()} · ${base.href} · ${width}x${height}`);
 if (shots) await mkdir(shots, { recursive: true });
@@ -349,6 +396,8 @@ const results = [];
 try {
   for (const tour of tours.filter((t) => !only || only.includes(t.id) || (t.aliases || []).some((a) => only.includes(a))))
     for (const lang of langs) for (const theme of themes) results.push(await walk(browser, tour, lang, theme));
+  if (width >= 1024 && (!only || ['replan-orders', 'change-driver', 'express-dispatch'].some((id) => only.includes(id))))
+    results.push(await replanBranches(browser));
 } finally {
   await browser.close();
 }

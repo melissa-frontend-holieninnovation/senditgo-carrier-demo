@@ -15,7 +15,10 @@
 // Select Orders mode); Select remaining Orders ticks what can still change; a stop due in 10 minutes
 // or less is locked; Reorder Stops on the map leaves through Cancel.
 //
-// 11 Dec 2026: the order-action words (Change Driver, Delay Delivery,
+// 16 Dec 2026 (design v4): moving ticked Orders to another driver is Replan Orders, map first (its own tour,
+// replan-orders.js); Cmd or Ctrl-click on the map selects without opening a card.
+//
+// 11 Dec 2026: the order-action words (Change Driver, since renamed Replan Orders; Delay Delivery,
 // Remove Order, Set Delivery Date, Assign Unallocated Orders, Reorder Stops). Evening: Reorder Stops
 // map-first. The tour opens Run Sheet 48214 (Scheduled, so its stops can move), switches to the
 // Map, starts Reorder Stops, selects Stop 5, selects Stop 2, moves it before, explains why the
@@ -164,8 +167,8 @@ export const orderManagement = {
           labelZh: '地圖／清單',
           kind: 'callout',
           side: 'right',
-          text: "**Map** and **List** show the same work. On the map, open a stop to tick its Orders.",
-          textZh: "**地圖**和 **清單**顯示同一批工作。在地圖上開啟站點，即可勾選該站的訂單。",
+          text: "**Map** and **List** show the same work. On the map, open a stop to tick its Orders, or Cmd or Ctrl-click it to select them.",
+          textZh: "**地圖**和 **清單**顯示同一批工作。在地圖上開啟站點即可勾選該站的訂單，也可以按住 Cmd 或 Ctrl 點選站點直接選取。",
         },
         {
           target: 'om-next-stop-legend',
@@ -298,8 +301,8 @@ export const orderManagement = {
           label: 'Order actions',
           labelZh: '訂單操作',
           kind: 'callout',
-          text: "A stop's actions work on its ticked Orders. **Change Driver** moves them to another driver and **Remove Order** ends their delivery.",
-          textZh: "站點的操作只處理已勾選的訂單。**改派司機**把訂單改給另一位司機，**移除訂單**則是不再配送。",
+          text: "A stop's actions work on its ticked Orders. **Replan Orders** moves them to another driver and **Remove Order** ends their delivery.",
+          textZh: "站點的操作只處理已勾選的訂單。**重新安排訂單**把訂單改給其他司機，**移除訂單**則是不再配送。",
         },
       ],
     },
