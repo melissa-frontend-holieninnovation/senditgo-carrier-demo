@@ -610,6 +610,13 @@ export function createTourRunner({
       : element.querySelector(focusable) || element;
   }
 
+  // The dialog can finish opening after the initial focus window. Its hidden
+  // focus sentinel must not take the first cue away from a keyboard user.
+  function splitDialogTookFocus(active) {
+    return state.tour.id === 'express-dispatch' && state.index === 0 &&
+      !state.visitorActed && active?.matches?.('[data-testid="ed-driver-dialog"] div[tabindex="0"]');
+  }
+
   function focusStep(step, mainElement) {
     if (state.focused) return;
     state.focused = true;
@@ -1029,7 +1036,7 @@ export function createTourRunner({
       if (
         state.focused &&
         !state.visitorActed &&
-        Date.now() - state.focusedAt < REFOCUS_WITHIN_MS &&
+        (Date.now() - state.focusedAt < REFOCUS_WITHIN_MS || splitDialogTookFocus(active)) &&
         active !== state.focusTarget &&
         !(active && state.root.contains(active))
       )
@@ -1102,6 +1109,7 @@ export function createTourRunner({
   }
 
   function onKeydown(event) {
+    const openingSplit = event.key === 'Escape' && state && splitDialogTookFocus(doc.activeElement);
     onVisitorInput();
     if (event.key !== 'Escape' || !state || doc.querySelector('[data-testid="om-assignment-blocked"]') || state.root.hasAttribute('data-editing-assignment')) return;
     const active = doc.activeElement;
@@ -1111,7 +1119,7 @@ export function createTourRunner({
     // Escape leaves the tour only when the tour (or the control it handed focus to) has the focus,
     // so it does not also close the tour when the user is closing one of the app's own menus.
     if (
-      state.root.contains(active) ||
+      openingSplit || state.root.contains(active) ||
       active === doc.body ||
       (mainElement && mainElement === active)
     ) {

@@ -340,7 +340,15 @@ async function walk(tour, zh = false) {
       }
       const action = step.advanceOn === 'click' ? target : main.locator('[data-sgt="next"]');
       // A ringed checkbox row hands the focus to its checkbox, which Space toggles (Enter does not).
-      if (tour.id === 'express-dispatch' && number === 1) await waitForSplitGuide(page);
+      if (tour.id === 'express-dispatch' && number === 1) {
+        await waitForSplitGuide(page);
+        if (zh) {
+          // Reproduce a delayed modal focus handoff after the ordinary 1.5 s grace period.
+          await page.waitForTimeout(1650);
+          await page.getByTestId('ed-driver-dialog').locator('div[tabindex="0"]').first().focus();
+          await waitForSplitGuide(page);
+        }
+      }
       assert.equal(await action.evaluate((element) => element === document.activeElement || element.contains(document.activeElement)), true, tour.id + ' keyboard focus at step ' + number);
       const box = await page.evaluate(() => document.activeElement.matches('input[type="checkbox"], input[type="radio"]'));
       if (step.waitForChoice) {
