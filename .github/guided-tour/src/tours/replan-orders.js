@@ -7,8 +7,9 @@
 // Liam Wilson (Run Sheet 48213) is on the road and running late. The visitor Cmd or Ctrl-clicks his van to select
 // every Order that can still move, opens his Run Sheet card on the map and unticks S0170023 (stop 6), then starts
 // Replan Orders from the bar. Sophie Taylor's route is the Suggested target; Olivia Parker is added with Cmd or
-// Ctrl-click; Split by nearest shares the Orders out; Liam's stop 5 is sent to Olivia from its ring. Review shows one
-// summary per Run Sheet and the handover (Keep existing scan). The visitor then leaves through Cancel and Discard and
+// Ctrl-click; Split by nearest shares the Orders out; Liam's stop 5 is sent to Olivia from its ring. Review opens with
+// the Handovers (17 Dec: first in the card, a heading per pair, Where to meet, one shared scan choice with Keep existing
+// scan as the default), then one summary per Run Sheet. The visitor then leaves through Cancel and Discard and
 // clears the selection: Assign is only pointed at, never clicked, and nothing is sent or saved.
 //
 // A step that needs Cmd or Ctrl held (select-route, add-target) moves on by itself once the result is on screen
@@ -298,22 +299,22 @@ export const replanOrders = {
       guide: 'replan',
       prompts: [
         {
-          target: 'om-replan-review-title',
-          label: 'Review',
-          labelZh: '檢視',
+          target: 'om-replan-handovers',
+          label: 'Handovers',
+          labelZh: '交接',
           kind: 'callout',
           side: 'left',
-          text: 'Review has one summary per Run Sheet: distance and time before and after, the finish time and when the shift ends.',
-          textZh: '檢視會為每份運送計劃列出一份摘要：變更前後的距離和時間、預計完成時間，以及班別結束時間。',
+          text: 'Liam already has these parcels, so Review starts with the **Handovers**: one line per driver who takes some, and how many still need a place to meet.',
+          textZh: '這些包裹已在 Liam 手上，所以檢視會先列出**交接**：每位接手訂單的司機一行，並顯示還有幾筆尚未選擇會合地點。',
         },
         {
-          target: { testid: 'om-replan-takes-', match: 'prefix' },
-          label: 'Takes',
-          labelZh: '接手',
+          target: { testid: 'om-replan-where-', match: 'prefix' },
+          label: 'Where to meet',
+          labelZh: '會合地點',
           kind: 'callout',
-          side: 'top',
-          text: '**Takes** and **Gives** count the Orders each Run Sheet gains or hands over.',
-          textZh: '**接手**和**轉出**是每份運送計劃增加或交出的訂單筆數。',
+          side: 'left',
+          text: 'Choose **Where to meet** for each handover: the warehouse, or one of Liam\'s stops still ahead with its time.',
+          textZh: '為每筆交接選擇**會合地點**：倉庫，或 Liam 尚未抵達的站點（附預計時間）。',
         },
       ],
     },
@@ -323,12 +324,36 @@ export const replanOrders = {
       prompts: [
         {
           target: { testid: 'om-replan-scan-', match: 'prefix' },
-          label: 'Scans',
-          labelZh: '掃描紀錄',
+          label: 'Scanning',
+          labelZh: '掃描',
           kind: 'callout',
           side: 'left',
-          text: 'Liam already has these parcels, so each handover asks **Where to meet**: the depot or a stop still ahead. **Keep existing scan** is the default.',
-          textZh: '這些包裹已在 Liam 手上，每筆交接都要選**會合地點**：倉庫或他尚未抵達的站點。預設為**沿用原掃描**。',
+          text: 'One scan choice covers every handover. **Keep existing scan** is the default; **Rescan at handover** asks the receiving driver to scan them again.',
+          textZh: '所有交接共用一個掃描選項。預設為**沿用原掃描**；選**交接時重新掃描**，接手的司機就要重新掃描。',
+        },
+      ],
+    },
+    {
+      ...page,
+      advanceOn: 'next',
+      prompts: [
+        {
+          target: 'om-replan-review-title',
+          label: 'Review',
+          labelZh: '檢視',
+          kind: 'callout',
+          side: 'left',
+          text: 'Below the handovers, one summary per Run Sheet: distance and time before and after, the finish time and when the shift ends.',
+          textZh: '交接下方是每份運送計劃的摘要：變更前後的距離和時間、預計完成時間，以及班別結束時間。',
+        },
+        {
+          target: { testid: 'om-replan-takes-', match: 'prefix' },
+          label: 'Takes',
+          labelZh: '接手',
+          kind: 'callout',
+          side: 'top',
+          text: '**Takes** and **Gives** count the Orders each Run Sheet gains or hands over.',
+          textZh: '**接手**和**轉出**是每份運送計劃增加或交出的訂單筆數。',
         },
       ],
     },
@@ -352,8 +377,8 @@ export const replanOrders = {
           labelZh: '指派',
           kind: 'callout',
           side: 'top',
-          text: 'Assign stays off until each handover has a place to meet.',
-          textZh: '每筆交接都選好會合地點後，才能按指派。',
+          text: 'Assign stays off until each handover has a place to meet; the bar names the one still missing.',
+          textZh: '每筆交接都選好會合地點後，才能按指派；下方列會指出還缺哪一筆。',
         },
       ],
     },
