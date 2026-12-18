@@ -281,7 +281,7 @@ const STYLE = `
 .sgn-btn[aria-pressed="true"],.sgn-btn[aria-expanded="true"]{border-color:var(--sgn-action);box-shadow:inset 0 0 0 1px var(--sgn-action)}
 .sgn-btn--solid{background:var(--sgn-action);color:var(--sgn-on-action)}
 .sgn-root :focus-visible{outline:2px solid var(--sgn-focus);outline-offset:2px}
-.sgn-panel{position:fixed;width:320px;max-width:calc(100vw - 32px);max-height:calc(100vh - 72px);overflow:auto;
+.sgn-panel{position:fixed;width:340px;max-width:calc(100vw - 32px);max-height:calc(100vh - 72px);overflow:auto;
   padding:14px 16px;border:1px solid var(--sgn-border);border-radius:10px;background:var(--sgn-surface);
   box-shadow:var(--shadow-popover,0 12px 32px -8px rgba(3,8,16,.6));z-index:2147482900}
 .sgn-panel h2{margin:0 0 10px;font-size:15px;font-weight:700}
@@ -454,6 +454,8 @@ export function mount(win) {
   const SPOTS = ['bottom-left', 'top-left', 'bottom-right', 'top-right', 'top-centre', 'bottom-centre'];
   const GAP = 8;
   const MIN_HEIGHT = 120;
+  /** The narrower panel, tried only when the usual width has no spot clear of the tour and the page's keep-clear areas. */
+  const NARROW_WIDTH = 260;
   const shown = (selector) => [...doc.querySelectorAll(selector)]
     .map((node) => node.getBoundingClientRect())
     .filter((r) => r.width > 0 && r.height > 0);
@@ -511,18 +513,23 @@ export function mount(win) {
     const keepScroll = panel.scrollTop;
     panel.style.maxHeight = '';
     let choice = null;
-    let roomiest = null;
-    for (const compact of [false, true]) {
-      panel.classList.toggle('sgn-panel--compact', compact);
-      const box = panel.getBoundingClientRect();
-      for (const spot of order) {
-        const r = room(spot, box.width, obstacles);
-        if (!choice && r.free >= box.height) choice = { spot, compact, r, height: box.height };
-        if (compact && (!roomiest || r.free > roomiest.r.free)) roomiest = { spot, compact, r, height: Math.min(box.height, r.free) };
+    // The usual width first; where nothing fits beside an area to keep clear (a narrow window), a narrower panel next.
+    for (const narrow of [false, true]) {
+      panel.style.width = narrow ? `${NARROW_WIDTH}px` : '';
+      let roomiest = null;
+      for (const compact of [false, true]) {
+        panel.classList.toggle('sgn-panel--compact', compact);
+        const box = panel.getBoundingClientRect();
+        for (const spot of order) {
+          const r = room(spot, box.width, obstacles);
+          if (!choice && r.free >= box.height) choice = { spot, compact, narrow, r, height: box.height };
+          if (compact && (!roomiest || r.free > roomiest.r.free)) roomiest = { spot, compact, narrow, r, height: Math.min(box.height, r.free) };
+        }
+        if (choice) break;
       }
+      if (!choice && roomiest && roomiest.r.free >= MIN_HEIGHT) choice = roomiest;
       if (choice) break;
     }
-    if (!choice && roomiest && roomiest.r.free >= MIN_HEIGHT) choice = roomiest;
     if (!choice) {
       // Nowhere to stand without covering the tour: fold away and hand the keyboard back to the tab.
       const hadFocus = panel.contains(doc.activeElement);
@@ -531,6 +538,7 @@ export function mount(win) {
       return;
     }
     panel.classList.toggle('sgn-panel--compact', choice.compact);
+    panel.style.width = choice.narrow ? `${NARROW_WIDTH}px` : '';
     s.side = choice.spot;
     panel.style.maxHeight = `${Math.floor(Math.min(choice.height, choice.r.free))}px`;
     panel.style.left = `${choice.r.left}px`;

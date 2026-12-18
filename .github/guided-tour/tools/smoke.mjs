@@ -460,10 +460,40 @@ async function optionalToolKeepsClear(browser) {
       await context.close();
     }
   }
+  // Route Planning at a 1024 px window (the editor marks itself keep-clear): the open panel stays usable, narrower if it
+  // must, and never covers the editor. Red on the 340 px-only panel, which folded there when no map took the space.
+  {
+    const context = await browser.newContext({ viewport: { width: 1024, height: 768 }, locale: 'en-AU', timezoneId: 'Australia/Sydney', colorScheme: 'dark' });
+    const page = await context.newPage();
+    try {
+      const link = new URL('run-management/route-planning/', base);
+      link.searchParams.set('ink', 'true');
+      link.searchParams.set('lang', 'zh-TW');
+      await page.goto(link.href, { waitUntil: 'load' });
+      await page.waitForSelector('[data-testid="rp-edit-region"]', { timeout: 30000 });
+      await page.click('[data-testid="rp-edit-region"]');
+      await page.waitForSelector('[data-ink-root] .sgn-bar button', { timeout: 15000 });
+      await page.locator('[data-ink-root] .sgn-bar button').first().click();
+      await page.waitForTimeout(1200);
+      const r = await page.evaluate(() => {
+        const panel = document.querySelector('[data-ink-root] .sgn-panel');
+        if (!panel || panel.hidden) return { folded: true };
+        const p = panel.getBoundingClientRect();
+        const covered = [...document.querySelectorAll('[data-keep-clear]')].map((n) => n.getBoundingClientRect()).reduce((s, k) => s + Math.max(0, Math.min(p.right, k.right) - Math.max(p.left, k.left)) * Math.max(0, Math.min(p.bottom, k.bottom) - Math.max(p.top, k.top)), 0);
+        return { folded: false, covered: Math.round(covered), width: Math.round(p.width) };
+      });
+      if (r.folded) problems.push('route planning 1024: the panel folded instead of standing beside the editor');
+      else if (r.covered) problems.push(`route planning 1024: the panel covers the editor (${r.covered} px²)`);
+    } catch (error) {
+      problems.push(`route planning 1024: ${String(error).split('\n')[0]}`);
+    } finally {
+      await context.close();
+    }
+  }
   if (problems.length) fail(key, problems.join('; '));
   else {
     passes.push(key);
-    console.log(`ok   ${key}: panel and tab stay clear of a moving tour (Order Status 1 to 2, Roster 2 to 3, Roster 5)`);
+    console.log(`ok   ${key}: panel and tab stay clear of a moving tour (Order Status 1 to 2, Roster 2 to 3, Roster 5) and stand beside the Route Planning editor at 1024 px`);
   }
   return { key, ok: !problems.length, reached: problems.length ? 0 : 3, steps: 3, branches: ['panel on a step change', 'tab under a prompt'] };
 }
