@@ -516,6 +516,22 @@ async function publicLanguage(browser) {
       if (seen.choice) problems.push(`${path} offers a language choice`);
       if (seen.chinese) problems.push(`${path} shows Chinese in the side rail or headings`);
     }
+    // Navigation from an old link: the address loses lang but keeps its other parts, and neither a tab nor a reload
+    // brings lang back (the app must drop it before its router starts).
+    await page.goto(new URL('run-management/order-status/?lang=zh-TW&x=1#keep', base).href, { waitUntil: 'load' });
+    await page.waitForSelector('[data-testid="tab-run-sheets"]', { timeout: 30000 });
+    const start = new URL(page.url());
+    if (start.searchParams.has('lang')) problems.push('order status keeps lang in the address');
+    if (start.searchParams.get('x') !== '1' || start.hash !== '#keep') problems.push(`order status lost its other parts (${start.search}${start.hash})`);
+    const href = await page.getAttribute('[data-testid="tab-run-sheets"]', 'href');
+    if (/[?&]lang=/.test(href || '')) problems.push(`the Run Sheets tab links to ${href}`);
+    await page.click('[data-testid="tab-run-sheets"]');
+    await page.waitForURL(/run-sheets/, { timeout: 15000 });
+    if (new URL(page.url()).searchParams.has('lang')) problems.push('following a tab brings lang back');
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForSelector('[data-testid="rail"]', { timeout: 30000 });
+    if (new URL(page.url()).searchParams.has('lang') || !/^en\b/.test(await page.evaluate(() => document.documentElement.lang)))
+      problems.push('after a reload the page is not English without lang');
   } catch (error) {
     problems.push(String(error).split('\n')[0]);
   } finally {
