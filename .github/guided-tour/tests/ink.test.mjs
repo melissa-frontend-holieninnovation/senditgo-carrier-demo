@@ -450,3 +450,27 @@ test('focus: the tour can tell when the keyboard is in the tool', () => {
     setToolRoot(null);
   }
 });
+
+// ---------------------------------------------------------------- what leaves the page
+
+test('outbound: no network call in the tool; the only way out is a save function the opening window hands the page', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../src/ink.js', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  for (const word of ['fetch(', 'XMLHttpRequest', 'sendBeacon', 'WebSocket', 'EventSource', 'importScripts', 'http://', 'https://', 'localStorage'])
+    assert.ok(!source.includes(word), `ink.js mentions ${word}`);
+  const uses = source.match(/__sgtSave/g) || [];
+  assert.equal(uses.length, 2, 'read once to test it, once to keep it');
+  assert.match(source, /typeof win\.__sgtSave === 'function' \? win\.__sgtSave : null/);
+});
+
+test('words: the save lines read plainly in both languages and carry the receipt or the reason', () => {
+  for (const locale of ['en', 'zh-TW']) {
+    const W = WORDS[locale];
+    assert.ok(W.saved('a1b2').includes('a1b2'));
+    assert.ok(W.kept('c3d4').includes('c3d4'));
+    assert.ok(W.unsaved('too long').includes('too long'));
+    assert.ok(!W.unsaved('').includes('undefined'));
+    assert.equal(typeof W.save, 'string');
+    assert.equal(typeof W.quietSave, 'string');
+  }
+});

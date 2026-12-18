@@ -46,6 +46,12 @@ export const WORDS = {
     markedSpot: (m) => `Marked: spot ${m.x}, ${m.y}`,
     markedArea: (m) => `Marked: area ${m.x}, ${m.y} · ${m.w} × ${m.h} px`,
     fallback: 'Note to copy',
+    save: 'Save flag',
+    saving: 'Saving…',
+    saved: (id) => `Saved · ${id}`,
+    kept: (id) => `Kept on this computer · ${id}. It is sent when the connection is back.`,
+    unsaved: (why) => `Not saved${why ? `: ${why}` : '.'} Copy note still works.`,
+    quietSave: 'Save flag saves this note. Copy note only copies it.',
   },
   'zh-TW': {
     flag: '標記問題',
@@ -71,6 +77,12 @@ export const WORDS = {
     markedSpot: (m) => `已標記：位置 ${m.x}, ${m.y}`,
     markedArea: (m) => `已標記：範圍 ${m.x}, ${m.y} · ${m.w} × ${m.h} px`,
     fallback: '要複製的內容',
+    save: '儲存標記',
+    saving: '儲存中…',
+    saved: (id) => `已儲存 · ${id}`,
+    kept: (id) => `已存在這台電腦 · ${id}，連線恢復後會送出。`,
+    unsaved: (why) => `未儲存${why ? `：${why}` : '。'}仍可使用「複製備註」。`,
+    quietSave: '「儲存標記」會儲存這則備註；「複製備註」只會複製。',
   },
 };
 
@@ -352,9 +364,13 @@ export function mount(win) {
   const label = el(doc, 'label', { htmlFor: 'sgn-note' });
   const note = el(doc, 'textarea', { id: 'sgn-note', maxLength: NOTE_MAX, rows: 4 }, { autocomplete: 'off' });
   const actions = el(doc, 'div', { className: 'sgn-actions' });
-  const copyBtn = el(doc, 'button', { type: 'button', className: 'sgn-btn sgn-btn--solid' });
+  // Save flag exists only in a window that hands the page a save function before it loads. The public site
+  // has none, so there the tool copies and nothing else.
+  const saver = typeof win.__sgtSave === 'function' ? win.__sgtSave : null;
+  const saveBtn = saver ? el(doc, 'button', { type: 'button', className: 'sgn-btn sgn-btn--solid' }) : null;
+  const copyBtn = el(doc, 'button', { type: 'button', className: saver ? 'sgn-btn' : 'sgn-btn sgn-btn--solid' });
   const closeBtn = el(doc, 'button', { type: 'button', className: 'sgn-btn' });
-  actions.append(copyBtn, closeBtn);
+  actions.append(...(saveBtn ? [saveBtn] : []), copyBtn, closeBtn);
   const status = el(doc, 'p', { className: 'sgn-status' }, { role: 'status', 'aria-live': 'polite' });
   const fallback = el(doc, 'textarea', { className: 'sgn-fallback', readOnly: true, hidden: true }, { autocomplete: 'off' });
   const quiet = el(doc, 'p', { className: 'sgn-quiet' });
@@ -384,14 +400,16 @@ export function mount(win) {
     wholeBtn.textContent = W.whole;
     label.textContent = W.note;
     copyBtn.textContent = W.copy;
+    if (saveBtn) saveBtn.textContent = W.save;
     closeBtn.textContent = W.close;
-    quiet.textContent = W.quiet;
+    quiet.textContent = saver ? W.quietSave : W.quiet;
     layer.setAttribute('aria-label', W.layer);
     fallback.setAttribute('aria-label', W.fallback);
     hint.textContent = W[s.hintKey];
     showMarked();
-    if (status.dataset.key) status.textContent = W[status.dataset.key];
+    if (status.dataset.key) status.textContent = wordFor(W, status.dataset.key, status.dataset.arg);
   }
+  const wordFor = (W, key, arg) => (typeof W[key] === 'function' ? W[key](arg || '') : W[key]);
   /** Scrolls only the panel (never the page) so a line that just changed is in its visible part. */
   function reveal(node, below = node) {
     if (panel.hidden || node.hidden) return;
@@ -400,9 +418,10 @@ export function mount(win) {
     if (top < panel.scrollTop) panel.scrollTop = top;
     else if (bottom > panel.scrollTop + panel.clientHeight) panel.scrollTop = Math.min(top, bottom - panel.clientHeight);
   }
-  function say(key) {
+  function say(key, arg = '') {
     status.dataset.key = key || '';
-    status.textContent = key ? words()[key] : '';
+    status.dataset.arg = arg;
+    status.textContent = key ? wordFor(words(), key, arg) : '';
     placePanel(); // the panel's height changed
     if (key) reveal(status);
   }
@@ -713,6 +732,37 @@ export function mount(win) {
       fallback.hidden = true;
       say('copied');
     }, refused);
+  });
+  saveBtn?.addEventListener('click', () => {
+    if (!note.value.trim()) {
+      say('empty');
+      note.focus({ preventScroll: true });
+      return;
+    }
+    if (saveBtn.getAttribute('aria-busy') === 'true') return;
+    const text = snapshot(win, s.mark, s.component, note.value);
+    const attempt = (s.copies += 1);
+    const stillCurrent = () => attempt === s.copies && current?.root === root;
+    const nonce = win.crypto?.randomUUID ? win.crypto.randomUUID() : '';
+    const mark = s.mark ? { x: s.mark.x, y: s.mark.y, w: s.mark.w || 1, h: s.mark.h || 1 } : null;
+    saveBtn.setAttribute('aria-busy', 'true');
+    fallback.hidden = true;
+    say('saving');
+    const done = (key, arg) => {
+      saveBtn.removeAttribute('aria-busy');
+      if (stillCurrent()) say(key, String(arg || '').slice(0, 160));
+    };
+    let pending;
+    try {
+      pending = Promise.resolve(saver({ note: text, nonce, mark }));
+    } catch {
+      pending = Promise.reject(new Error('refused'));
+    }
+    pending.then((result) => {
+      if (result && typeof result.receipt === 'string' && result.receipt) done('saved', result.receipt);
+      else if (result && typeof result.id === 'string' && result.id) done('kept', result.id);
+      else done('unsaved', result && typeof result.error === 'string' ? result.error : '');
+    }, () => done('unsaved', ''));
   });
   off.addEventListener('click', () => unmount(win, true));
 

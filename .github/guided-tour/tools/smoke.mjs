@@ -469,6 +469,63 @@ async function optionalToolKeepsClear(browser) {
 }
 
 /**
+ * Save flag appears only where the opening window hands the page a save function before it loads. Without one the panel
+ * has Copy note and Close only; with a stand-in function the button appears, saving shows the receipt it returns, and
+ * the text it was given is exactly what Copy note puts on the clipboard.
+ */
+async function optionalToolSave(browser) {
+  const key = 'optional tool save';
+  const problems = [];
+  const link = new URL('', base);
+  link.searchParams.set('ink', 'true');
+  for (const withSaver of [false, true]) {
+    const context = await browser.newContext({ viewport: { width, height }, locale: 'en-AU', timezoneId: 'Australia/Sydney', colorScheme: 'light' });
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.origin });
+    if (withSaver)
+      await context.addInitScript(() => {
+        window.__savedNotes = [];
+        window.__sgtSave = (data) => { window.__savedNotes.push(data); return Promise.resolve({ receipt: 'smoke-receipt' }); };
+      });
+    const page = await context.newPage();
+    try {
+      await page.goto(link.href, { waitUntil: 'load' });
+      await page.waitForSelector('[data-ink-root] .sgn-bar button', { timeout: 30000 });
+      await page.locator('[data-ink-root] .sgn-bar button').first().click();
+      const labels = await page.locator('[data-ink-root] .sgn-actions button').allTextContents();
+      const expected = withSaver ? ['Save flag', 'Copy note', 'Close'] : ['Copy note', 'Close'];
+      if (labels.join('|') !== expected.join('|')) {
+        problems.push(`${withSaver ? 'with' : 'without'} a save function the buttons are ${labels.join(', ') || 'missing'}`);
+        continue;
+      }
+      if (!withSaver) continue;
+      await page.locator('#sgn-note').fill('smoke check note');
+      await page.locator('[data-ink-root] .sgn-actions button', { hasText: 'Save flag' }).click();
+      await page.waitForFunction(() => document.querySelector('[data-ink-root] .sgn-status')?.textContent === 'Saved · smoke-receipt', null, { timeout: 5000 });
+      const saved = await page.evaluate(() => window.__savedNotes);
+      await page.locator('[data-ink-root] .sgn-actions button', { hasText: 'Copy note' }).click();
+      await page.waitForFunction(() => document.querySelector('[data-ink-root] .sgn-status')?.textContent === 'Copied.', null, { timeout: 5000 });
+      const copied = await page.evaluate(() => navigator.clipboard.readText());
+      if (saved.length !== 1) problems.push(`the save function was called ${saved.length} times`);
+      else {
+        if (saved[0].note !== copied) problems.push('the saved text differs from the copied text');
+        if (!/^[0-9a-f-]{36}$/.test(saved[0].nonce || '')) problems.push('no one-time id with the save');
+        if (!copied.includes('smoke check note')) problems.push('the note text is missing');
+      }
+    } catch (error) {
+      problems.push(String(error).split('\n')[0]);
+    } finally {
+      await context.close();
+    }
+  }
+  if (problems.length) fail(key, problems.join('; '));
+  else {
+    passes.push(key);
+    console.log(`ok   ${key}: no Save flag without a save function; with one it saves exactly the copied text and shows the receipt`);
+  }
+  return { key, ok: !problems.length, reached: problems.length ? 0 : 2, steps: 2, branches: ['without a save function', 'with a save function'] };
+}
+
+/**
  * The Replan Orders paths a visitor takes when they press Next instead of a Cmd or Ctrl-click (design v4): Select
  * remaining Orders ticks Liam's run instead, and with one target Split by nearest says so and continues to Review.
  * Walked once, in English with a light system, after the main walks.
@@ -527,6 +584,7 @@ try {
   if (width >= 1024 && (!only || ['replan-orders', 'change-driver', 'express-dispatch'].some((id) => only.includes(id))))
     results.push(await replanBranches(browser));
   results.push(await optionalToolOff(browser));
+  results.push(await optionalToolSave(browser));
   if (!only || ['order-status', 'roster'].some((id) => only.includes(id))) results.push(await optionalToolKeepsClear(browser));
 } finally {
   await browser.close();
