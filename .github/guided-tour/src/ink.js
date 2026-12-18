@@ -281,7 +281,7 @@ const STYLE = `
 .sgn-btn[aria-pressed="true"],.sgn-btn[aria-expanded="true"]{border-color:var(--sgn-action);box-shadow:inset 0 0 0 1px var(--sgn-action)}
 .sgn-btn--solid{background:var(--sgn-action);color:var(--sgn-on-action)}
 .sgn-root :focus-visible{outline:2px solid var(--sgn-focus);outline-offset:2px}
-.sgn-panel{position:fixed;width:340px;max-width:calc(100vw - 32px);max-height:calc(100vh - 72px);overflow:auto;
+.sgn-panel{position:fixed;width:320px;max-width:calc(100vw - 32px);max-height:calc(100vh - 72px);overflow:auto;
   padding:14px 16px;border:1px solid var(--sgn-border);border-radius:10px;background:var(--sgn-surface);
   box-shadow:var(--shadow-popover,0 12px 32px -8px rgba(3,8,16,.6));z-index:2147482900}
 .sgn-panel h2{margin:0 0 10px;font-size:15px;font-weight:700}
@@ -473,7 +473,8 @@ export function mount(win) {
     const limit = across.filter((o) => o.top < bottom + GAP).reduce((m, o) => Math.max(m, o.bottom + GAP), 56);
     return { left, bottom, free: Math.max(0, bottom - limit) };
   }
-  const tourBoxes = () => shown('.sgt-root .sgt-ring, .sgt-root .sgt-tip[data-placed], .sgt-root .sgt-card');
+  // The tour's rings, prompts and cards, and any area the page asks to keep clear (a form being edited and its actions).
+  const tourBoxes = () => shown('.sgt-root .sgt-ring, .sgt-root .sgt-tip[data-placed], .sgt-root .sgt-card, [data-keep-clear]');
   // The tab keeps its place above Settings unless a prompt, ring or card of the tour covers it; then it moves up
   // its own rail to the nearest free stretch, and back down once the way is clear. With no free stretch it stays.
   const TAB_BOTTOM = 64;
