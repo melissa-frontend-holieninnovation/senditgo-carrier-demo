@@ -38,6 +38,8 @@ const shots = flag('shots', '');
 const reportFile = flag('report', '');
 
 const rootSelector = '[data-senditgo-tour-root]';
+// The optional note tool is loaded on demand only; a visitor who did not ask for it gets neither its file nor its root.
+const OPTIONAL_TOOL = `${base.pathname}tour/ink.js`;
 const browsers = { chrome: chromium, chromium, firefox, webkit };
 const engine = process.env.TOUR_BROWSER || 'chrome';
 assert(Object.hasOwn(browsers, engine), 'Choose chrome, chromium, firefox or webkit.');
@@ -161,6 +163,7 @@ async function walk(browser, tour, lang, theme) {
     const url = new URL(request.url());
     if (url.origin === base.origin && !['GET', 'HEAD', 'OPTIONS'].includes(request.method()))
       writes.push(`${request.method()} ${url.pathname}`);
+    if (url.pathname === OPTIONAL_TOOL) fail(key, 'the optional tool loaded although nobody asked for it');
   });
   const result = { key, steps: tour.steps.length, reached: 0, branches: [], ok: false };
   try {
@@ -341,6 +344,42 @@ async function walk(browser, tour, lang, theme) {
 }
 
 /**
+ * Without being asked for, the optional tool adds nothing: no request for its file and no root element, on the home
+ * page and on a tour link. calibration (18 Dec 2026): an index.js that always imported the tool turned this red;
+ * restored byte-identical (cmp).
+ */
+async function optionalToolOff(browser) {
+  const key = 'optional tool';
+  const context = await browser.newContext({ viewport: { width, height }, locale: 'en-AU', timezoneId: 'Australia/Sydney', colorScheme: 'light' });
+  const page = await context.newPage();
+  const asked = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === OPTIONAL_TOOL) asked.push(request.url());
+  });
+  const problems = [];
+  try {
+    for (const link of [new URL('', base).href, tourUrl(tours[0], false)]) {
+      // Not networkidle: the published map keeps streaming tiles. The app shell and a short settle are enough.
+      await page.goto(link, { waitUntil: 'load' });
+      await page.waitForSelector('[data-testid="rail"]', { timeout: 30000 });
+      await page.waitForTimeout(1500);
+      if (await page.locator('[data-ink-root]').count()) problems.push(`root element on ${new URL(link).pathname}`);
+    }
+    if (asked.length) problems.push(`${asked.length} request(s) for its file`);
+  } catch (error) {
+    problems.push(String(error).split('\n')[0]);
+  } finally {
+    await context.close();
+  }
+  if (problems.length) fail(key, `not asked for, yet: ${problems.join('; ')}`);
+  else {
+    passes.push(key);
+    console.log(`ok   ${key}: stays off when not asked for (home page and a tour link)`);
+  }
+  return { key, ok: !problems.length, reached: problems.length ? 0 : 2, steps: 2, branches: ['home page', 'tour link'] };
+}
+
+/**
  * The Replan Orders paths a visitor takes when they press Next instead of a Cmd or Ctrl-click (design v4): Select
  * remaining Orders ticks Liam's run instead, and with one target Split by nearest says so and continues to Review.
  * Walked once, in English with a light system, after the main walks.
@@ -398,6 +437,7 @@ try {
     for (const lang of langs) for (const theme of themes) results.push(await walk(browser, tour, lang, theme));
   if (width >= 1024 && (!only || ['replan-orders', 'change-driver', 'express-dispatch'].some((id) => only.includes(id))))
     results.push(await replanBranches(browser));
+  results.push(await optionalToolOff(browser));
 } finally {
   await browser.close();
 }

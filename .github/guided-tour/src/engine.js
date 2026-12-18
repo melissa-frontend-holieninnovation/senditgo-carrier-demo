@@ -11,7 +11,7 @@
 // runs it asks the demo to stand its clock still (see freezeDemoClock).
 
 import { runExample } from './run-example.js';
-import { installGuard } from './guard.js';
+import { installGuard, toolBoxes, toolHasFocus } from './guard.js';
 import { toSelector } from './anchors.js';
 import { clipTo, computePlacement, showsEnough } from './placement.js';
 
@@ -661,6 +661,8 @@ export function createTourRunner({
     const target =
       step.advanceOn === 'click' ? focusableIn(mainElement) : nextButton;
     state.focusTarget = target;
+    // Someone typing in the note tool keeps their place; the step's control still answers Tab and a click.
+    if (toolHasFocus(doc)) return;
     try {
       target.focus({ preventScroll: true });
       if (doc.activeElement !== target)
@@ -796,7 +798,7 @@ export function createTourRunner({
           if (action === 'finish') showEnd();
           else show(state.tour.steps.findIndex((item) => item.id === nextStep));
         });
-        button.focus({ preventScroll: true });
+        if (!toolHasFocus(doc)) button.focus({ preventScroll: true });
       }
     );
     setPhase('unavailable', message);
@@ -824,7 +826,7 @@ export function createTourRunner({
         card
           .querySelector('[data-sgt="restart"]')
           .addEventListener('click', () => restart());
-        card.querySelector('[data-sgt="close"]').focus({ preventScroll: true });
+        if (!toolHasFocus(doc)) card.querySelector('[data-sgt="close"]').focus({ preventScroll: true });
       }
     );
     setPhase('end', `${end.title}. ${end.text}`);
@@ -860,9 +862,30 @@ export function createTourRunner({
     show(index, { stay: true });
   }
 
+  // A note tool someone has open stays readable: its boxes are cut out of the dimming, the prompts stay on top.
+  function clearToolBoxes() {
+    const boxes = toolBoxes();
+    const holes = state.toolHoles || (state.toolHoles = []);
+    while (holes.length < boxes.length) {
+      const hole = doc.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      hole.setAttribute('fill', '#000');
+      hole.setAttribute('rx', '8');
+      state.mask.appendChild(hole);
+      holes.push(hole);
+    }
+    holes.forEach((hole, index) => {
+      const box = boxes[index] || { left: 0, top: 0, width: 0, height: 0 };
+      hole.setAttribute('x', String(box.left));
+      hole.setAttribute('y', String(box.top));
+      hole.setAttribute('width', String(box.width));
+      hole.setAttribute('height', String(box.height));
+    });
+  }
+
   function tick(now) {
     if (!state) return;
     state.frame = win.requestAnimationFrame(tick);
+    clearToolBoxes();
     keepPageLanguage(win, state.readIn || state.asked);
     // An optional, real assignment takes priority over the teaching overlay.
     // Return to this exact step after Cancel or the demo's own response.

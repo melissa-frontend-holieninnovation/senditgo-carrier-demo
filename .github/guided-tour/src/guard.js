@@ -8,11 +8,55 @@ export function optionalControl(step, target) {
   return target.closest?.(preference) || (step?.allow && target.closest?.(step.allow));
 }
 
+// The optional note tool registers its own root here while it is mounted (and null when it goes). Only that exact
+// element is let through below, never any element that merely carries the same attribute. With no tool mounted
+// nothing changes.
+let toolRoot = null;
+export function setToolRoot(node) {
+  toolRoot = node || null;
+}
+export function inToolRoot(node) {
+  return Boolean(toolRoot && toolRoot.isConnected && node && typeof node.nodeType === 'number' && toolRoot.contains(node));
+}
+/** True while the keyboard focus is inside the note tool: the tour then leaves the focus where it is. */
+export function toolHasFocus(doc) {
+  return inToolRoot(doc.activeElement);
+}
+/** The note tool's visible boxes that the tour's dimming leaves clear (none when no tool is mounted). */
+export function toolBoxes() {
+  if (!toolRoot || !toolRoot.isConnected) return [];
+  return [...toolRoot.querySelectorAll('[data-undim]')]
+    .map((node) => node.getBoundingClientRect())
+    .filter((box) => box.width > 0 && box.height > 0);
+}
+
+/**
+ * Splits a raw query string into the value of one parameter (keys compared decoded, so %69nk is ink) and the other
+ * parts exactly as written. Shared by the loader in index.js and by the note tool's Turn off.
+ */
+export function splitParam(search, name) {
+  let value = null;
+  const kept = [];
+  for (const part of String(search || '').replace(/^\?/, '').split('&')) {
+    if (!part) continue;
+    let key = part.split('=')[0];
+    try {
+      key = decodeURIComponent(key.replace(/\+/g, ' '));
+    } catch {
+      /* keep the raw key */
+    }
+    if (key === name) value = part.includes('=') ? part.slice(part.indexOf('=') + 1) : '';
+    else kept.push(part);
+  }
+  return { value, query: kept.length ? `?${kept.join('&')}` : '' };
+}
+
 // Capture before native menus, links, assignment handlers and delegated
 // events. Scroll, hover, browser shortcuts and programmatic UI recovery are
 // not activation. Never copy a click to the suggested action.
 export function installGuard(win, doc, getState, control, remind) {
   function guard(event) {
+    if (inToolRoot(event.target)) return;
     const s = getState();
     if (!s || !event.isTrusted || event.defaultPrevented) return;
     const el = event.target;

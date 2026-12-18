@@ -11,6 +11,7 @@
 
 import { createTourRunner } from './engine.js';
 import { tours } from './tours/index.js';
+import { splitParam } from './guard.js';
 
 const here = new URL(import.meta.url);
 // This file is served from <base>tour/index.js, so the site base is one folder up.
@@ -36,3 +37,42 @@ if (requested) {
     document.addEventListener('DOMContentLoaded', begin, { once: true });
   else begin();
 }
+
+// An optional, copy-only note tool for one browser tab. It is off unless the address asks for it: then nothing
+// is loaded, nothing is added to the page and no listener is installed. The on/off choice is remembered for this
+// tab only, and the switch is taken out of the address so a reload or a shared link does not carry it.
+const NOTE_SWITCH = 'ink';
+const NOTE_KEY = 'sg-ink';
+
+/** Reads and consumes the switch; returns true when the tool should run in this tab. */
+export function noteToolOn(win) {
+  let split;
+  try {
+    split = splitParam(win.location.search, NOTE_SWITCH);
+  } catch {
+    return false;
+  }
+  const asked = split.value;
+  let on = false;
+  try {
+    const store = win.sessionStorage;
+    const reload = win.performance?.getEntriesByType?.('navigation')?.[0]?.type === 'reload';
+    // A reload after Turn off keeps it off even if an old address still carries the switch.
+    if (asked === 'true' && !(reload && store.getItem(NOTE_KEY) === 'off')) store.setItem(NOTE_KEY, 'on');
+    else if (asked === 'false') store.removeItem(NOTE_KEY);
+    on = store.getItem(NOTE_KEY) === 'on';
+  } catch {
+    on = false;
+  }
+  if (asked !== null) {
+    try {
+      win.history.replaceState(win.history.state, '', `${win.location.pathname}${split.query}${win.location.hash}`);
+    } catch {
+      /* the address keeps the switch; the tab flag still decides */
+    }
+  }
+  return on;
+}
+
+if (noteToolOn(window))
+  import('./ink.js').then((tool) => tool.mount(window)).catch(() => {});
