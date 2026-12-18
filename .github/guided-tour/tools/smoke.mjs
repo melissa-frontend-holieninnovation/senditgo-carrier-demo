@@ -380,6 +380,95 @@ async function optionalToolOff(browser) {
 }
 
 /**
+ * With the optional tool turned on in its own browser context, the tool keeps out of the tour's way as the tour moves:
+ * the open panel never takes a click meant for a new step's highlighted control, not even for a frame, and a prompt
+ * that lands on the tool's tab moves the tab up its rail instead of hiding it. Small window, dark system.
+ * calibration (19 Dec 2026): with the panel placed only by its 400 ms timer the two step changes intercepted 13
+ * frames each and the tab stayed under the prompt on Roster step 5; the observer version reads 0 and clear.
+ */
+async function optionalToolKeepsClear(browser) {
+  const key = 'optional tool on';
+  const problems = [];
+  const cases = [['order-status', 1], ['roster', 2]];
+  for (const [id, from] of cases) {
+    const tour = tours.find((t) => t.id === id);
+    if (!tour) continue;
+    const context = await browser.newContext({ viewport: { width: 1280, height: 600 }, locale: 'en-AU', timezoneId: 'Australia/Sydney', colorScheme: 'dark' });
+    const page = await context.newPage();
+    try {
+      const link = new URL(tourUrl(tour, false));
+      link.searchParams.set('step', String(from));
+      link.searchParams.set('ink', 'true');
+      await page.goto(link.href, { waitUntil: 'load' });
+      await page.waitForSelector(`${rootSelector}[data-state="step"] .sgt-tip[data-placed]`, { timeout: 30000 });
+      await page.waitForSelector('[data-ink-root] .sgn-bar button', { timeout: 15000 });
+      await page.waitForTimeout(800);
+      const startedAt = await page.getAttribute(rootSelector, 'data-step');
+      if (startedAt !== String(from)) throw new Error(`opened at step ${startedAt}, not ${from}`);
+      await page.locator('[data-ink-root] .sgn-bar button').first().click();
+      await page.waitForTimeout(500);
+      await page.evaluate((previous) => {
+        const frames = [];
+        window.__toolFrames = frames;
+        const start = performance.now();
+        const sample = () => {
+          const root = document.querySelector('[data-senditgo-tour-root]');
+          const panel = document.querySelector('[data-ink-root] .sgn-panel');
+          if (root?.dataset.state === 'step' && Number(root.dataset.step) !== previous && panel && !panel.hidden) {
+            const a = panel.getBoundingClientRect();
+            const hit = [...root.querySelectorAll('.sgt-ring')].map((n) => n.getBoundingClientRect()).some((r) => {
+              const x = Math.max(a.left, r.left), y = Math.max(a.top, r.top);
+              const w = Math.min(a.right, r.right) - x, h = Math.min(a.bottom, r.bottom) - y;
+              return w > 8 && h > 8 && Boolean(document.elementFromPoint(x + w / 2, y + h / 2)?.closest('[data-ink-root]'));
+            });
+            frames.push(hit);
+          }
+          if (performance.now() - start < 1500) requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+      }, from);
+      await page.locator(`${rootSelector} .sgt-tip[data-placed] [data-sgt="next"]`).first().click();
+      await page.waitForTimeout(1600);
+      const frames = await page.evaluate(() => window.__toolFrames);
+      if (!frames.length) problems.push(`${id} ${from} to ${from + 1}: the next step was not drawn`);
+      const hits = frames.filter(Boolean).length;
+      if (hits) problems.push(`${id} ${from} to ${from + 1}: the open panel took the highlighted control's clicks for ${hits} frame(s)`);
+      if (id === 'roster') {
+        // Step 5 of Roster puts its prompt over the tab's usual place at this size.
+        link.searchParams.set('step', '5');
+        await page.goto(link.href, { waitUntil: 'load' });
+        await page.waitForSelector(`${rootSelector}[data-state="step"] .sgt-tip[data-placed]`, { timeout: 30000 });
+        await page.waitForTimeout(1200);
+        const tab = await page.evaluate(() => {
+          const buttons = [...document.querySelectorAll('[data-ink-root] .sgn-bar button')].filter((n) => n.getClientRects().length);
+          return {
+            step: document.querySelector('[data-senditgo-tour-root]')?.getAttribute('data-step'),
+            buttons: buttons.length,
+            hidden: buttons.filter((n) => {
+              const b = n.getBoundingClientRect();
+              return !document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('[data-ink-root]');
+            }).map((n) => n.textContent),
+          };
+        });
+        if (tab.step !== '5') problems.push(`roster 5: opened at step ${tab.step}`);
+        else if (tab.buttons !== 2) problems.push(`roster 5: the tab shows ${tab.buttons} of its 2 buttons`);
+        else if (tab.hidden.length) problems.push(`roster 5: a prompt hides the tab (${tab.hidden.join(', ')})`);
+      }
+    } catch (error) {
+      problems.push(`${id}: ${String(error).split('\n')[0]}`);
+    } finally {
+      await context.close();
+    }
+  }
+  if (problems.length) fail(key, problems.join('; '));
+  else {
+    passes.push(key);
+    console.log(`ok   ${key}: panel and tab stay clear of a moving tour (Order Status 1 to 2, Roster 2 to 3, Roster 5)`);
+  }
+  return { key, ok: !problems.length, reached: problems.length ? 0 : 3, steps: 3, branches: ['panel on a step change', 'tab under a prompt'] };
+}
+
+/**
  * The Replan Orders paths a visitor takes when they press Next instead of a Cmd or Ctrl-click (design v4): Select
  * remaining Orders ticks Liam's run instead, and with one target Split by nearest says so and continues to Review.
  * Walked once, in English with a light system, after the main walks.
@@ -438,6 +527,7 @@ try {
   if (width >= 1024 && (!only || ['replan-orders', 'change-driver', 'express-dispatch'].some((id) => only.includes(id))))
     results.push(await replanBranches(browser));
   results.push(await optionalToolOff(browser));
+  if (!only || ['order-status', 'roster'].some((id) => only.includes(id))) results.push(await optionalToolKeepsClear(browser));
 } finally {
   await browser.close();
 }

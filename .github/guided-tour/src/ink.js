@@ -454,9 +454,39 @@ export function mount(win) {
     const limit = across.filter((o) => o.top < bottom + GAP).reduce((m, o) => Math.max(m, o.bottom + GAP), 56);
     return { left, bottom, free: Math.max(0, bottom - limit) };
   }
+  const tourBoxes = () => shown('.sgt-root .sgt-ring, .sgt-root .sgt-tip[data-placed], .sgt-root .sgt-card');
+  // The tab keeps its place above Settings unless a prompt, ring or card of the tour covers it; then it moves up
+  // its own rail to the nearest free stretch, and back down once the way is clear. With no free stretch it stays.
+  const TAB_BOTTOM = 64;
+  function placeBar() {
+    bar.style.bottom = '';
+    const obstacles = tourBoxes();
+    const box = bar.getBoundingClientRect();
+    const clearAt = (bottom) => {
+      const top = win.innerHeight - bottom - box.height;
+      return !obstacles.some((o) => o.left < box.right + GAP && o.right > box.left - GAP && o.top < top + box.height + GAP && o.bottom > top - GAP);
+    };
+    if (!obstacles.length || clearAt(TAB_BOTTOM)) return;
+    for (let bottom = TAB_BOTTOM + GAP; win.innerHeight - bottom - box.height >= 56; bottom += GAP)
+      if (clearAt(bottom)) {
+        bar.style.bottom = `${bottom}px`;
+        return;
+      }
+  }
+  // Follow the tour as it draws: called after each change to the tour's layer, before that frame is painted.
+  let layoutKey = '';
+  function follow() {
+    const key = [win.innerWidth, win.innerHeight, panel.hidden,
+      ...tourBoxes().map((r) => [r.left, r.top, r.width, r.height].map(Math.round).join(','))].join('|');
+    if (key === layoutKey) return;
+    layoutKey = key;
+    placeBar();
+    placePanel();
+  }
+
   function placePanel() {
     if (panel.hidden) return;
-    const obstacles = shown('.sgt-root .sgt-ring, .sgt-root .sgt-tip[data-placed], .sgt-root .sgt-card');
+    const obstacles = tourBoxes();
     const order = [s.side, ...SPOTS.filter((spot) => spot !== s.side)];
     const keepScroll = panel.scrollTop;
     panel.style.maxHeight = '';
@@ -686,21 +716,40 @@ export function mount(win) {
   });
   off.addEventListener('click', () => unmount(win, true));
 
-  const onResize = () => placePanel();
+  const onResize = () => follow();
   win.addEventListener('resize', onResize);
   const langWatch = win.MutationObserver ? new win.MutationObserver(relabel) : null;
   langWatch?.observe(doc.documentElement, { attributes: true, attributeFilter: ['lang'] });
-  const ringWatch = win.setInterval(placePanel, 400);
+  // The tour's layer is watched for what moves its rings and prompts; a new layer is picked up when one is added.
+  const tourWatch = win.MutationObserver ? new win.MutationObserver(follow) : null;
+  let watched = null;
+  function watchTour() {
+    const layer = doc.querySelector('.sgt-root');
+    if (layer !== watched) {
+      tourWatch?.disconnect();
+      watched = layer;
+      if (layer) tourWatch?.observe(layer, { subtree: true, childList: true, attributes: true,
+        attributeFilter: ['style', 'class', 'hidden', 'data-placed', 'data-state', 'data-step'] });
+    }
+    follow();
+  }
+  const layerWatch = win.MutationObserver ? new win.MutationObserver(watchTour) : null;
+  layerWatch?.observe(doc.body, { childList: true });
+  // Fallback for anything the observers miss.
+  const ringWatch = win.setInterval(() => { placeBar(); placePanel(); }, 400);
 
   relabel();
   doc.body.appendChild(root);
   setToolRoot(root);
+  watchTour();
   current = {
     root,
     teardown() {
       s.copies += 1;
       win.removeEventListener('resize', onResize);
       langWatch?.disconnect();
+      tourWatch?.disconnect();
+      layerWatch?.disconnect();
       win.clearInterval(ringWatch);
     },
   };
