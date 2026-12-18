@@ -79,6 +79,15 @@ export const TEXT_ZH = {
   back: '上一步',
 };
 
+/**
+ * The languages the public demo shows. English only since 18 Dec 2026: the demo app's public build is English, so the
+ * tours speak English too, offer no language button and never carry or set a page language. The tours' Chinese words
+ * (`textZh`, `labelZh`, TEXT_ZH) stay in the files for a later bilingual release; add 'zh-TW' here to bring them back.
+ */
+export const PUBLIC_LOCALES = ['en'];
+/** Whether a tour is shown in Traditional Chinese at all: the tour has the words and the demo shows the language. */
+export const speaksChinese = (tour) => PUBLIC_LOCALES.includes('zh-TW') && (tour?.locales || []).includes('zh-TW');
+
 /** 'zh-TW' when the page's language is Chinese, else 'en'. */
 export const localeOf = (lang) => (/^zh\b/i.test(String(lang || '')) ? 'zh-TW' : 'en');
 
@@ -197,7 +206,7 @@ export function createTourRunner({
   // Navigation rewrites <html lang> from the profile and strips the query.
   // That is not a user language choice. Keep the tour link's locale in memory.
   const locale = () => {
-    if (!state || !(state.tour.locales || []).includes('zh-TW')) return 'en';
+    if (!state || !speaksChinese(state.tour)) return 'en';
     if (state.readIn) return state.readIn;
     return localeFrom(doc.documentElement.lang, win.location.search, state.asked);
   };
@@ -344,6 +353,7 @@ export function createTourRunner({
     // A page reload loses the demo's in-memory language, so a Chinese page carries it in the link (the demo's own
     // `lang` parameter): the reader stays in the language they chose.
     // The address wins (the page may not have applied it yet when the tour redirects), then the page's language.
+    if (!PUBLIC_LOCALES.includes('zh-TW')) return `${basePath}${route}${query}`;
     const asked = state?.readIn || new win.URLSearchParams(win.location.search).get('lang');
     const lang = asked
       ? `&lang=${encodeURIComponent(asked)}`
@@ -514,7 +524,7 @@ export function createTourRunner({
       tip.tabIndex = -1;
       tip.innerHTML =
         `<div class="sgt-tip__head"><span class="sgt-tip__count">${W.count(stepNumber, total)}</span>` +
-        ((state.tour.locales || []).includes('zh-TW') ?
+        (speaksChinese(state.tour) ?
           `<button type="button" class="sgt-language" data-sgt="language" lang="${state.locale==='zh-TW'?'en':'zh-TW'}" aria-label="${state.locale==='zh-TW'?'Switch page and guide to English':'將畫面和導覽切換為繁體中文'}">${state.locale==='zh-TW'?'English':'繁體中文'}</button>` : '') +
         `<button type="button" class="sgt-tip__close" data-sgt="leave" aria-label="${W.leave}"><span aria-hidden="true">×</span></button></div>` +
         `<p class="sgt-tip__text" id="${textId}">${richText(text)}</p>${
@@ -1087,7 +1097,7 @@ export function createTourRunner({
 
   function onClick(event) {
     const choice = event.target.closest?.('[data-testid="pref-language"] [data-value]')?.dataset.value;
-    if (state && (choice === 'en' || choice === 'zh-TW')) {
+    if (state && speaksChinese(state.tour) && (choice === 'en' || choice === 'zh-TW')) {
       state.asked = null;
       state.readIn = choice;
       // Also handle choosing the existing profile value (no lang mutation).
@@ -1151,7 +1161,7 @@ export function createTourRunner({
     stop();
     state = {
       tour,
-      asked: askedLocale(),
+      asked: speaksChinese(tour) ? askedLocale() : null,
       index: 0,
       ended: false,
       prompts: [],
