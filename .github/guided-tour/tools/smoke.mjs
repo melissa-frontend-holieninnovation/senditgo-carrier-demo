@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import { chromium, firefox, webkit } from 'playwright-core';
 
 import { toSelector } from '../src/anchors.js';
-import { TEXT, TEXT_ZH } from '../src/engine.js';
+import { PUBLIC_LOCALES, speaksChinese, TEXT, TEXT_ZH } from '../src/engine.js';
 import { tours } from '../src/tours/index.js';
 
 const argv = process.argv.slice(2);
@@ -146,7 +146,10 @@ async function verifyCues(active, step, zh) {
 }
 
 async function walk(browser, tour, lang, theme) {
-  const zh = lang === 'zh-TW';
+  // `zh-TW` opens the tour link with lang=zh-TW. While the demo is English only (PUBLIC_LOCALES), that is an old link:
+  // the walk then expects English everywhere, a page marked English and no language button.
+  const legacyZh = lang === 'zh-TW';
+  const zh = legacyZh && speaksChinese(tour);
   const key = `${tour.id} ${lang} ${theme}`;
   const context = await browser.newContext({
     viewport: { width, height },
@@ -167,10 +170,21 @@ async function walk(browser, tour, lang, theme) {
   });
   const result = { key, steps: tour.steps.length, reached: 0, branches: [], ok: false };
   try {
-    const response = await page.goto(tourUrl(tour, zh), { waitUntil: 'domcontentloaded' });
+    const response = await page.goto(tourUrl(tour, legacyZh), { waitUntil: 'domcontentloaded' });
     assert.equal(response?.status(), 200, 'tour link');
     const root = page.locator(`${rootSelector}[data-tour="${tour.id}"]`);
     await root.waitFor({ state: 'attached' });
+    if (legacyZh && !zh) {
+      await page.waitForFunction((sel) => document.querySelector(`${sel} .sgt-tip--main, ${sel} .sgt-card`), rootSelector, { timeout: 15000 }).catch(() => {});
+      const seen = await page.evaluate((sel) => ({
+        lang: document.documentElement.lang,
+        button: document.querySelectorAll(`${sel} [data-sgt="language"]`).length,
+        address: new URL(location.href).searchParams.get('lang'),
+      }), rootSelector);
+      if (!/^en\b/.test(seen.lang)) fail(key, `an old lang=zh-TW link leaves the page marked "${seen.lang}"`);
+      if (seen.button) fail(key, 'the tour offers a language button');
+      if (seen.address) fail(key, `the address still carries lang=${seen.address}`);
+    }
     // Narrower than the tour is written for: the tour shows the "wider window" notice instead of pointing at controls
     // the page folds away, and Leave tour still works.
     if (tour.minWidth && width < tour.minWidth) {
@@ -468,7 +482,8 @@ async function optionalToolKeepsClear(browser) {
     try {
       const link = new URL('run-management/route-planning/', base);
       link.searchParams.set('ink', 'true');
-      link.searchParams.set('lang', 'zh-TW');
+      // The longer Traditional Chinese labels while the demo offers them; English otherwise (PUBLIC_LOCALES).
+      if (PUBLIC_LOCALES.includes('zh-TW')) link.searchParams.set('lang', 'zh-TW');
       await page.goto(link.href, { waitUntil: 'load' });
       await page.waitForSelector('[data-testid="rp-edit-region"]', { timeout: 30000 });
       await page.click('[data-testid="rp-edit-region"]');
@@ -562,6 +577,62 @@ async function optionalToolSave(browser) {
  * calibration (16 Dec 2026): pointing the Split by nearest fallback back at `retarget` turned this red (1 of 2
  * branches); restored byte-identical (cmp).
  */
+/**
+ * The tours are English only because the demo app is: this binds the two, so a release never pairs English tours with
+ * an app that still offers Traditional Chinese. An old lang=zh-TW link and Profile must both show English.
+ * calibration (18 Dec 2026): run against the bilingual app (published 8f2497e8) it fails; against the English build it
+ * passes.
+ */
+async function publicLanguage(browser) {
+  const key = 'public language';
+  const context = await browser.newContext({ viewport: { width, height }, locale: 'en-AU', timezoneId: 'Australia/Sydney', colorScheme: 'light' });
+  const page = await context.newPage();
+  const problems = [];
+  try {
+    for (const path of ['?lang=zh-TW', 'roster/?lang=zh-TW', 'profile/?lang=zh-TW']) {
+      await page.goto(new URL(path, base).href, { waitUntil: 'load' });
+      await page.waitForSelector('[data-testid="rail"]', { timeout: 30000 });
+      await page.waitForTimeout(1200);
+      const seen = await page.evaluate(() => ({
+        lang: document.documentElement.lang,
+        address: new URL(location.href).searchParams.get('lang'),
+        choice: document.querySelectorAll('[data-testid="pref-language"]').length,
+        chinese: [...document.querySelectorAll('[data-testid="rail"] *, h1, h2')].some((el) => /[\u3400-\u9fff]/.test(el.textContent || '')),
+      }));
+      if (!/^en\b/.test(seen.lang)) problems.push(`${path} marks the page "${seen.lang}"`);
+      if (seen.address) problems.push(`${path} keeps lang in the address`);
+      if (seen.choice) problems.push(`${path} offers a language choice`);
+      if (seen.chinese) problems.push(`${path} shows Chinese in the side rail or headings`);
+    }
+    // Navigation from an old link: the address loses lang but keeps its other parts, and neither a tab nor a reload
+    // brings lang back (the app must drop it before its router starts).
+    await page.goto(new URL('run-management/order-status/?lang=zh-TW&x=1#keep', base).href, { waitUntil: 'load' });
+    await page.waitForSelector('[data-testid="tab-run-sheets"]', { timeout: 30000 });
+    const start = new URL(page.url());
+    if (start.searchParams.has('lang')) problems.push('order status keeps lang in the address');
+    if (start.searchParams.get('x') !== '1' || start.hash !== '#keep') problems.push(`order status lost its other parts (${start.search}${start.hash})`);
+    const href = await page.getAttribute('[data-testid="tab-run-sheets"]', 'href');
+    if (/[?&]lang=/.test(href || '')) problems.push(`the Run Sheets tab links to ${href}`);
+    await page.click('[data-testid="tab-run-sheets"]');
+    await page.waitForURL(/run-sheets/, { timeout: 15000 });
+    if (new URL(page.url()).searchParams.has('lang')) problems.push('following a tab brings lang back');
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForSelector('[data-testid="rail"]', { timeout: 30000 });
+    if (new URL(page.url()).searchParams.has('lang') || !/^en\b/.test(await page.evaluate(() => document.documentElement.lang)))
+      problems.push('after a reload the page is not English without lang');
+  } catch (error) {
+    problems.push(String(error).split('\n')[0]);
+  } finally {
+    await context.close();
+  }
+  if (problems.length) fail(key, `the demo is not English only: ${problems.join('; ')}`);
+  else {
+    passes.push(key);
+    console.log(`ok   ${key}: English on old lang=zh-TW links and in Profile, no language choice`);
+  }
+  return { key, ok: !problems.length, reached: problems.length ? 0 : 3, steps: 3, branches: ['home', 'roster', 'profile'] };
+}
+
 async function replanBranches(browser) {
   const tour = tours.find((t) => t.id === 'replan-orders');
   const key = 'replan-orders branches';
@@ -616,6 +687,7 @@ try {
   results.push(await optionalToolOff(browser));
   results.push(await optionalToolSave(browser));
   if (!only || ['order-status', 'roster'].some((id) => only.includes(id))) results.push(await optionalToolKeepsClear(browser));
+  if (!PUBLIC_LOCALES.includes('zh-TW')) results.push(await publicLanguage(browser));
 } finally {
   await browser.close();
 }

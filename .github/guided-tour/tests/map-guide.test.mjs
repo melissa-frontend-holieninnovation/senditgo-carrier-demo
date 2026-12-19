@@ -10,7 +10,7 @@ import { tours } from '../src/tours/index.js';
 
 const html = readFileSync(new URL('../src/map-guide.html', import.meta.url), 'utf8');
 const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
-const zhStart = html.indexOf('<div id="zh" lang="zh-TW">');
+const zhStart = html.indexOf('<div id="zh" lang="zh-TW"');
 const en = html.slice(0, zhStart);
 const zh = html.slice(zhStart);
 const text = (part) => part.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
