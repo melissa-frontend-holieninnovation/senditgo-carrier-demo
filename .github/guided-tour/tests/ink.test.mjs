@@ -94,10 +94,10 @@ async function loadEntry(name, options) {
   }
 }
 
-test('loader: with no switch it imports nothing, writes nothing and leaves the address alone', async () => {
-  const { win, storage, imported } = await loadEntry('absent', { search: '?step=2&lang=en' });
-  assert.equal(imported, 0, 'ink.js must not be imported');
-  assert.equal(win.mounted, undefined);
+test('loader: a plain link mounts Feedback without writing storage or changing the address', async () => {
+  const { win, storage, imported } = await loadEntry('absent', {});
+  assert.equal(imported, 1);
+  assert.equal(win.mounted, 1);
   assert.deepEqual(storage.writes, []);
   assert.deepEqual(win.replaced, []);
 });
@@ -118,10 +118,11 @@ test('loader: the tab flag alone keeps it on after the switch has left the addre
   assert.deepEqual(win.replaced, []);
 });
 
-test('loader: ?ink=false clears the tab flag and imports nothing', async () => {
+test('loader: ?ink=false keeps Feedback off in this tab after the switch leaves the address', async () => {
   const { win, storage, imported } = await loadEntry('false', { search: '?ink=false', storage: memoryStorage({ 'sg-ink': 'on' }) });
   assert.equal(imported, 0);
-  assert.equal(storage.data.has('sg-ink'), false);
+  assert.equal(storage.data.get('sg-ink'), 'off');
+  assert.equal((await loadEntry('still-off', { storage })).imported, 0);
   assert.equal(win.replaced[0].url, '/senditgo-carrier-demo/run-management/order-status/');
 });
 

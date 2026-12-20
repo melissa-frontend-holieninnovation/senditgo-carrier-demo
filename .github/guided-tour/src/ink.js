@@ -643,6 +643,8 @@ export function mount(win, { panelOnly = false } = {}) {
   }
   function collapse() {
     panel.hidden = true;
+    s.dock = null;
+    bar.hidden = panelOnly;
     flag.setAttribute('aria-expanded', 'false');
   }
   function clearAll() {
@@ -798,15 +800,10 @@ export function mount(win, { panelOnly = false } = {}) {
   });
   closeBtn.addEventListener('click', () => {
     clearAll();
-    if (panelOnly) {
-      // Back to the tour card the panel was opened from; the tour is on the same step.
-      const back = s.dock;
-      unmount(win, false);
-      back?.querySelector?.('[data-sgt="feedback"], [data-sgt="end-feedback"]')?.focus({ preventScroll: true });
-      return;
-    }
-    collapse();
-    flag.focus({ preventScroll: true });
+    const back = s.dock?.querySelector('[data-sgt="feedback"], [data-sgt="end-feedback"]');
+    if (panelOnly) unmount(win, false);
+    else collapse();
+    (back || flag).focus({ preventScroll: true });
   });
   /** The text to copy or send, or null after saying why it cannot go as it is. */
   function ready() {
@@ -927,6 +924,7 @@ export function mount(win, { panelOnly = false } = {}) {
     /** Opens the panel beside a tour card (or where it usually stands) and puts the keyboard in the feedback box. */
     open(card) {
       s.dock = card && card.isConnected ? card : null;
+      bar.hidden = panelOnly || Boolean(s.dock);
       showAbout();
       openPanel();
       note.focus({ preventScroll: true });

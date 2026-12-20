@@ -27,8 +27,7 @@ if (!document.querySelector('link[data-senditgo-tour]')) {
   document.head.appendChild(link);
 }
 
-// Feedback inside a tour: the step card's Feedback button opens the same panel as the optional tool below, docked
-// beside the card. The panel's code loads only when it is asked for.
+// Feedback inside a tour: the step card's Feedback button opens the same panel as the edge tab, docked beside the card.
 const openFeedback = ({ anchor }) => import('./ink.js').then((tool) => tool.openFeedback(window, { anchor }));
 // Progress is kept in this browser only: done, the step and the time per tour (progress.js).
 const onProgress = ({ tourId, step, finished }) => recordProgress(window, tourId, { step, finished });
@@ -64,9 +63,7 @@ whenReady(() => {
   }
 });
 
-// An optional, copy-only note tool for one browser tab. It is off unless the address asks for it: then nothing
-// is loaded, nothing is added to the page and no listener is installed. The on/off choice is remembered for this
-// tab only, and the switch is taken out of the address so a reload or a shared link does not carry it.
+// Feedback is available by default. Done and ?ink=false hide the tab until a new ?ink=true visit.
 const NOTE_SWITCH = 'ink';
 const NOTE_KEY = 'sg-ink';
 
@@ -85,8 +82,8 @@ export function noteToolOn(win) {
     const reload = win.performance?.getEntriesByType?.('navigation')?.[0]?.type === 'reload';
     // A reload after Turn off keeps it off even if an old address still carries the switch.
     if (asked === 'true' && !(reload && store.getItem(NOTE_KEY) === 'off')) store.setItem(NOTE_KEY, 'on');
-    else if (asked === 'false') store.removeItem(NOTE_KEY);
-    on = store.getItem(NOTE_KEY) === 'on';
+    else if (asked === 'false') store.setItem(NOTE_KEY, 'off');
+    on = store.getItem(NOTE_KEY) !== 'off';
   } catch {
     on = false;
   }
