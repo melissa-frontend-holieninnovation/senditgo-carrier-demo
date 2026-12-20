@@ -1,0 +1,155 @@
+{
+  "_about": "Every demo link in the two SenditGo Fleet Web V2 decks, with its slide. tools/check-deck-links.py compares both decks with this list and fetches every link. Change a demo path here first, then in both decks.",
+  "base": "https://melissa-frontend-holieninnovation.github.io/senditgo-carrier-demo/",
+  "decks": {
+    "en": {
+      "lang": "en"
+    },
+    "zh-TW": {
+      "lang": "zh-TW"
+    }
+  },
+  "links": [
+    {
+      "slide": 2,
+      "label": "A dispatcher's day",
+      "path": "?tour=dispatcher-day"
+    },
+    {
+      "slide": 3,
+      "label": "Route Planning",
+      "path": "run-management/route-planning/?tour=route-planning"
+    },
+    {
+      "slide": 4,
+      "label": "Roster: Assign All",
+      "path": "roster/?tour=roster"
+    },
+    {
+      "slide": 4,
+      "label": "Roster: Auto-Assign",
+      "path": "roster/?tour=roster-auto-assign"
+    },
+    {
+      "slide": 5,
+      "label": "Order Management map, run 48213",
+      "path": "run-management/order-management/?runSheet=48213&view=map"
+    },
+    {
+      "slide": 5,
+      "label": "Order S0170022 on run 48213",
+      "path": "run-management/order-status/S0170022/?run=48213"
+    },
+    {
+      "slide": 6,
+      "label": "Order Management map, run 48213",
+      "path": "run-management/order-management/?runSheet=48213&view=map"
+    },
+    {
+      "slide": 9,
+      "label": "Order Status",
+      "path": "run-management/order-status/?tour=order-status"
+    },
+    {
+      "slide": 10,
+      "label": "Order Management",
+      "path": "run-management/order-management/?tour=order-management"
+    },
+    {
+      "slide": 11,
+      "label": "Order Management list, run 48214",
+      "path": "run-management/order-management/?runSheet=48214&view=list"
+    },
+    {
+      "slide": 12,
+      "label": "Order Status",
+      "path": "run-management/order-status/?tour=order-status"
+    },
+    {
+      "slide": 12,
+      "label": "Run Sheets",
+      "path": "run-management/run-sheets/48214/?tour=run-sheets"
+    },
+    {
+      "slide": 13,
+      "label": "Order Status",
+      "path": "run-management/order-status/?tour=order-status"
+    },
+    {
+      "slide": 14,
+      "label": "Insight",
+      "path": "insight/?tour=insight"
+    },
+    {
+      "slide": 15,
+      "label": "A dispatcher's day",
+      "path": "?tour=dispatcher-day"
+    },
+    {
+      "slide": 15,
+      "label": "Route Planning",
+      "path": "run-management/route-planning/?tour=route-planning"
+    },
+    {
+      "slide": 15,
+      "label": "Roster: Assign All",
+      "path": "roster/?tour=roster"
+    },
+    {
+      "slide": 15,
+      "label": "Roster: Auto-Assign",
+      "path": "roster/?tour=roster-auto-assign"
+    },
+    {
+      "slide": 15,
+      "label": "Order Management",
+      "path": "run-management/order-management/?tour=order-management"
+    },
+    {
+      "slide": 15,
+      "label": "On the road",
+      "path": "run-management/order-status/S0170022/?tour=on-road"
+    },
+    {
+      "slide": 15,
+      "label": "Change Driver: save a draft",
+      "path": "run-management/order-management/?runSheet=48213&view=map"
+    },
+    {
+      "slide": 15,
+      "label": "Change Driver: guided",
+      "path": "run-management/order-management/?tour=express-dispatch&view=map"
+    },
+    {
+      "slide": 15,
+      "label": "Scanned order handover",
+      "path": "run-management/order-management/?runSheet=48214&view=list"
+    },
+    {
+      "slide": 15,
+      "label": "Run Sheets",
+      "path": "run-management/run-sheets/48214/?tour=run-sheets"
+    },
+    {
+      "slide": 15,
+      "label": "Order Status",
+      "path": "run-management/order-status/?tour=order-status"
+    },
+    {
+      "slide": 15,
+      "label": "Insight",
+      "path": "insight/?tour=insight"
+    }
+  ],
+  "external": [
+    {
+      "slide": 16,
+      "label": "SenditGo website",
+      "url": "https://senditgo.com.au/"
+    }
+  ],
+  "never": [
+    "melissacc213.github.io",
+    "github.io/senditgo-fleet-demo"
+  ]
+}
