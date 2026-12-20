@@ -3,7 +3,8 @@
 // A step may name extra controls the visitor can use while it is shown (`allow`: a CSS selector), for example the
 // input of a field the step asks them to read, or the Profile language menu. Everything else outside the ringed
 // control is held, so a stray click cannot change the demo's data mid-tour.
-const preference = '[data-testid="theme-toggle"],[data-testid="account-button"],[data-testid="account-profile"],[data-testid="pref-language"]';
+// Guides and tours (data-sgt-guides: its button in the account card, its list and the welcome card) is the tour's own.
+const preference = '[data-testid="theme-toggle"],[data-testid="account-button"],[data-testid="account-profile"],[data-testid="pref-language"],[data-sgt-guides]';
 export function optionalControl(step, target) {
   return target.closest?.(preference) || (step?.allow && target.closest?.(step.allow));
 }

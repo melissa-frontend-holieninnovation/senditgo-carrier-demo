@@ -246,6 +246,8 @@ export function createTourRunner({
   setProfileLanguage,
   // Opens the feedback panel beside the given tour card. It never starts, advances, restarts or ends the tour.
   onFeedback,
+  // Told each step shown and the Finish card, to keep this browser's progress. Never changes the tour.
+  onProgress,
 }) {
   const doc = win.document;
   let state = null;
@@ -667,6 +669,7 @@ export function createTourRunner({
     clearStep();
     state.ended = false;
     state.index = index;
+    progress({ step: index + 1 });
     const step = state.tour.steps[index];
     state.prompts = step.prompts.map((prompt, position) =>
       buildPrompt(prompt, position, step, index + 1, total)
@@ -866,6 +869,7 @@ export function createTourRunner({
   function showEnd() {
     clearStep();
     state.ended = true;
+    progress({ finished: true }); // the only place a tour becomes done
     const TEXT = T();
     const end = { title: say(state.tour.end, 'title'), text: say(state.tour.end, 'text') };
     showCard(
@@ -891,6 +895,15 @@ export function createTourRunner({
       }
     );
     setPhase('end', `${end.title}. ${end.text}`);
+  }
+
+  function progress(detail) {
+    if (!onProgress) return;
+    try {
+      onProgress({ tourId: state.tour.id, ...detail });
+    } catch {
+      /* progress is optional; the tour carries on */
+    }
   }
 
   /** Hands the card to the feedback panel; nothing about the tour changes. */

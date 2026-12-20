@@ -1,0 +1,160 @@
+// Guides and tours (20 Dec 2026): progress kept per browser, done only on the Finish card, a changed tour reopens,
+// the list's statuses and count, Reset all, and the first-visit card that never shows on a tour link.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { createTourRunner } from '../src/engine.js';
+import { GUIDE_WORDS, guideRows, maybeWelcome, WELCOME_TOUR } from '../src/guides.js';
+import {
+  allProgress, answerWelcome, PREFIX, readProgress, recordProgress, resetAllProgress, stepsSignature, welcomeAnswered, WELCOME_KEY,
+} from '../src/progress.js';
+import { tours } from '../src/tours/index.js';
+
+function memoryStorage() {
+  const data = new Map();
+  return {
+    data,
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem: (k, v) => data.set(k, String(v)),
+    removeItem: (k) => data.delete(k),
+  };
+}
+const browser = () => ({ localStorage: memoryStorage() });
+const roster = tours.find((t) => t.id === 'roster');
+
+test('storage: one versioned key per tour holding done, step, time and fingerprint only', () => {
+  const win = browser();
+  recordProgress(win, 'roster', { step: 3 }, new Date('2026-12-20T05:07:42Z'));
+  assert.deepEqual([...win.localStorage.data.keys()], [`${PREFIX}roster`]);
+  const saved = JSON.parse(win.localStorage.data.get('sgt:v1:roster'));
+  assert.deepEqual(Object.keys(saved).sort(), ['at', 'done', 'sig', 'step']);
+  assert.deepEqual(saved, { done: false, step: 3, at: '2026-12-20T05:07Z', sig: stepsSignature(roster) });
+  assert.doesNotMatch(JSON.stringify([...win.localStorage.data]), /feedback|note|@|name/i);
+});
+
+test('progress: not started, in progress from the last step, done only after the Finish card', () => {
+  const win = browser();
+  assert.equal(readProgress(win, 'roster').status, 'not-started');
+  recordProgress(win, 'roster', { step: 1 });
+  recordProgress(win, 'roster', { step: roster.steps.length }); // the last step is not the Finish card
+  assert.deepEqual(readProgress(win, 'roster'), { tourId: 'roster', status: 'in-progress', step: roster.steps.length, total: roster.steps.length });
+  recordProgress(win, 'roster', { finished: true });
+  assert.equal(readProgress(win, 'roster').status, 'done');
+  recordProgress(win, 'roster', { step: 2 }); // going through it again keeps it done
+  assert.equal(readProgress(win, 'roster').status, 'done');
+});
+
+test('progress: an old tour id shares its tour\'s progress; anything else records nothing', () => {
+  const win = browser();
+  recordProgress(win, 'express-dispatch', { step: 4 });
+  assert.equal(readProgress(win, 'replan-orders').step, 4);
+  assert.equal(readProgress(win, 'change-driver').step, 4);
+  assert.equal(recordProgress(win, 'S0170022', { step: 1 }), false);
+  assert.equal(recordProgress(win, '__proto__', { step: 1 }), false);
+  assert.deepEqual([...win.localStorage.data.keys()], ['sgt:v1:replan-orders']);
+});
+
+test('progress: a tour whose steps changed in a release reads as not done and keeps its last step', () => {
+  const win = browser();
+  win.localStorage.setItem('sgt:v1:roster', JSON.stringify({ done: true, step: 23, at: 'x', sig: '22-deadbeef' }));
+  assert.deepEqual(readProgress(win, 'roster'), { tourId: 'roster', status: 'in-progress', step: Math.min(23, roster.steps.length), total: roster.steps.length });
+  win.localStorage.setItem('sgt:v1:roster', '{not json');
+  assert.equal(readProgress(win, 'roster').status, 'not-started', 'a damaged entry is not trusted');
+});
+
+test('progress: blocked storage means nothing is kept and nothing breaks', () => {
+  const blocked = { get localStorage() { throw new Error('SecurityError'); } };
+  assert.equal(recordProgress(blocked, 'roster', { step: 1 }), false);
+  assert.equal(readProgress(blocked, 'roster').status, 'not-started');
+  assert.equal(resetAllProgress(blocked), 0);
+  assert.equal(welcomeAnswered(blocked), true, 'no storage: the welcome never nags');
+});
+
+test('engine: each step shown is reported, and done is reported only from the Finish card', () => {
+  const seen = [];
+  const element = () => ({
+    style: { setProperty() {} }, dataset: {}, attributes: {}, className: '', innerHTML: '', isConnected: true,
+    setAttribute() {}, getAttribute() { return null; }, removeAttribute() {}, hasAttribute() { return false; }, toggleAttribute() {},
+    append() {}, appendChild(n) { return n; }, remove() {}, before() {}, addEventListener() {}, contains() { return false; },
+    querySelector() { return element(); }, querySelectorAll() { return []; }, getBoundingClientRect() { return { left: 0, top: 0, width: 0, height: 0 }; },
+    getAnimations() { return []; }, focus() {},
+  });
+  const doc = { body: element(), documentElement: Object.assign(element(), { lang: 'en' }), activeElement: null,
+    createElement: element, createElementNS: () => element(), addEventListener() {}, removeEventListener() {}, querySelector: () => null, querySelectorAll: () => [] };
+  const win = { document: doc, innerWidth: 1440, innerHeight: 900, location: { href: 'http://x/base/', pathname: '/base/', search: '', assign() {} },
+    history: { state: null, replaceState() {} }, URLSearchParams, CustomEvent: class { constructor(t, i) { this.type = t; this.detail = i?.detail; } },
+    PopStateEvent: class {}, dispatchEvent() { return true; }, addEventListener() {}, removeEventListener() {}, requestAnimationFrame: () => 1,
+    cancelAnimationFrame() {}, getComputedStyle: () => ({ visibility: 'visible', display: 'block' }), setTimeout: (fn) => fn() };
+  const tour = { id: 'sample', title: 'S', steps: [
+    { route: '/', advanceOn: 'next', prompts: [{ target: 'a', text: 'A' }] },
+    { route: '/', advanceOn: 'next', prompts: [{ target: 'b', text: 'B' }] },
+  ], end: { title: 'E', text: 'E' } };
+  const runner = createTourRunner({ tours: [tour], win, basePath: '/base/', onProgress: (d) => seen.push(d) });
+  runner.start('sample');
+  runner.next();
+  runner.stop(); // Leave tour on the last step: not done
+  assert.deepEqual(seen, [{ tourId: 'sample', step: 1 }, { tourId: 'sample', step: 2 }]);
+  runner.start('sample');
+  runner.next();
+  runner.next(); // the Finish card
+  assert.deepEqual(seen.at(-1), { tourId: 'sample', finished: true });
+  assert.equal(seen.filter((d) => d.finished).length, 1);
+});
+
+test('list: ten tours with Not started, In progress (continue from step N) or Done, and the count', () => {
+  const win = browser();
+  let view = guideRows(win);
+  assert.equal(view.rows.length, 10);
+  assert.equal(view.count, '0 of 10 done');
+  assert.ok(view.rows.every((r) => r.chip === 'Not started' && r.actions.length === 1 && r.actions[0][0] === 'start'));
+  recordProgress(win, 'roster', { step: 5 });
+  recordProgress(win, 'insight', { finished: true });
+  recordProgress(win, 'change-driver', { finished: true });
+  view = guideRows(win);
+  assert.equal(view.count, '2 of 10 done');
+  const by = Object.fromEntries(view.rows.map((r) => [r.tourId, r]));
+  assert.equal(by.roster.chip, 'In progress');
+  assert.equal(by.roster.detail, 'Continue from step 5');
+  assert.deepEqual(by.roster.actions, [['resume', 5], ['again', 1]]);
+  assert.equal(by.insight.chip, 'Done');
+  assert.deepEqual(by.insight.actions, [['again', 1]]);
+  assert.equal(by['replan-orders'].chip, 'Done', 'an old id finished the tour it stands for');
+  assert.equal(allProgress(win).done, 2);
+});
+
+test('list: Reset all guides clears every tour and keeps the welcome answer', () => {
+  const win = browser();
+  answerWelcome(win);
+  for (const t of tours) recordProgress(win, t.id, { finished: true });
+  assert.equal(guideRows(win).count, '10 of 10 done');
+  assert.equal(resetAllProgress(win), 10);
+  assert.equal(guideRows(win).count, '0 of 10 done');
+  assert.deepEqual([...win.localStorage.data.keys()], [WELCOME_KEY]);
+});
+
+test('words: English and Taiwan Chinese with the same keys; neutral, never a warning', () => {
+  assert.deepEqual(Object.keys(GUIDE_WORDS['zh-TW']).sort(), Object.keys(GUIDE_WORDS.en).sort());
+  assert.equal(GUIDE_WORDS.en.open, 'Guides and tours');
+  assert.equal(GUIDE_WORDS['zh-TW'].open, '導覽與教學');
+  assert.equal(GUIDE_WORDS.en.saved, 'Saved on this browser');
+  assert.equal(GUIDE_WORDS.en.take, 'Take the tour');
+  assert.equal(GUIDE_WORDS['zh-TW'].take, '開始導覽');
+  assert.equal(GUIDE_WORDS.en.skip, 'Skip for now');
+  assert.equal(GUIDE_WORDS['zh-TW'].skip, '稍後再說');
+  assert.equal(GUIDE_WORDS.en.reset, 'Reset all guides');
+  assert.equal(GUIDE_WORDS['zh-TW'].again, '重新開始');
+  for (const value of Object.values(GUIDE_WORDS.en)) if (typeof value === 'string') assert.doesNotMatch(value, /warning|overdue|missed|!|incomplete/i);
+});
+
+test('welcome: never on a tour link, never twice, and a blocked page breaks nothing', () => {
+  const made = [];
+  const node = () => ({ append() {}, remove() {}, addEventListener() {}, setAttribute() {}, style: {} });
+  const doc = { documentElement: { getAttribute: () => 'en' }, body: { appendChild: (n) => made.push(n) }, createElement: () => node() };
+  const win = Object.assign(browser(), { document: doc, addEventListener() {}, removeEventListener() {} });
+  assert.equal(maybeWelcome(win, { tourRequested: true }), null, 'a tour link goes straight into its tour');
+  assert.equal(made.length, 0);
+  assert.ok(maybeWelcome(win, { tourRequested: false }), 'a first plain visit sees the card');
+  answerWelcome(win);
+  assert.equal(maybeWelcome(win, { tourRequested: false }), null, 'answered once, never again');
+  assert.equal(WELCOME_TOUR, 'dispatcher-day');
+});

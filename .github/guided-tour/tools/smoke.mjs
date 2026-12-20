@@ -701,6 +701,114 @@ async function tourFeedback(browser, theme) {
 }
 
 /**
+ * Guides and tours (20 Dec 2026): the first-visit card shows once on a plain page and never on a tour link; the account
+ * card offers Guides and tours, whose list has the ten tours with this browser's status; done is recorded only by the
+ * Finish card; Reset all guides asks once and clears; Continue opens the tour at its step.
+ */
+async function guidesCheck(browser, theme) {
+  const key = `guides · ${theme}`;
+  const problems = [];
+  const fresh = () => browser.newContext({ viewport: { width, height }, locale: 'en-AU', timezoneId: 'Australia/Sydney', colorScheme: theme });
+  const shown = (page) => page.locator('[data-sgt-guides="welcome"]').isVisible().catch(() => false);
+  try {
+    // A tour link: straight into the tour, no welcome card.
+    let context = await fresh();
+    let page = await context.newPage();
+    await page.goto(tourUrl(tours.find((t) => t.id === 'roster'), false), { waitUntil: 'load' });
+    await page.locator(`${rootSelector} .sgt-tip--main[data-placed]`).waitFor({ timeout: 30000 });
+    await page.waitForTimeout(800);
+    if (await shown(page)) problems.push('the welcome card showed on a tour link');
+    await context.close();
+
+    // A first plain visit: the card once; Skip for now remembers it.
+    context = await fresh();
+    page = await context.newPage();
+    await page.goto(new URL('', base).href, { waitUntil: 'load' });
+    await page.locator('[data-sgt-guides="welcome"]').waitFor({ timeout: 15000 });
+    const words = await page.locator('[data-sgt-guides="welcome"]').innerText();
+    if (!/Take the tour/.test(words) || !/Skip for now/.test(words)) problems.push(`welcome card reads "${words.replace(/\s+/g, ' ')}"`);
+    await page.locator('[data-sgg="skip"]').click();
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForSelector('[data-testid="rail"]', { timeout: 30000 });
+    await page.waitForTimeout(1200);
+    if (await shown(page)) problems.push('the welcome card came back after Skip for now');
+
+    // The account card: Guides and tours, ten tours, nothing done yet.
+    await page.locator('[data-testid="account-button"]').click();
+    await page.locator('[data-sgt-guides="open"]').click();
+    await page.locator('.sgg-dialog').waitFor({ timeout: 10000 });
+    const rows = await page.locator('.sgg-row').count();
+    const count = await page.locator('[data-sgg="count"]').innerText();
+    if (rows !== 10 || count !== '0 of 10 done') problems.push(`the list has ${rows} rows and says "${count}"`);
+    await page.locator('[data-sgg="close"]').click();
+
+    // A tour taken to its Finish card is Done; one left part way is In progress from its step.
+    await page.goto(tourUrl(tours.find((t) => t.id === 'insight'), false), { waitUntil: 'load' });
+    await page.locator(`${rootSelector} .sgt-tip--main[data-placed]`).waitFor({ timeout: 30000 });
+    for (let i = 0; i < 40 && !(await page.evaluate(() => window.SenditGoTour.current()?.ended)); i += 1) {
+      await page.evaluate(() => window.SenditGoTour.next());
+      await page.waitForTimeout(120);
+    }
+    const ended = await page.evaluate(() => window.SenditGoTour.current()?.ended);
+    if (!ended) problems.push('the Insight tour did not reach its Finish card');
+    await page.locator(`${rootSelector} .sgt-card [data-sgt="close"]`).click();
+    await page.goto(tourUrl(tours.find((t) => t.id === 'roster'), false), { waitUntil: 'load' });
+    await page.locator(`${rootSelector} .sgt-tip--main[data-placed]`).waitFor({ timeout: 30000 });
+    await page.evaluate(() => { window.SenditGoTour.next(); window.SenditGoTour.next(); });
+    await page.waitForTimeout(400);
+    await page.locator(`${rootSelector} .sgt-tip--main[data-placed] [data-sgt="leave"]`).click();
+    await page.locator('[data-testid="account-button"]').click();
+    await page.locator('[data-sgt-guides="open"]').click();
+    await page.locator('.sgg-dialog').waitFor({ timeout: 10000 });
+    const status = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.sgg-row')].map((r) => [r.dataset.tour, r.dataset.status])));
+    const after = await page.locator('[data-sgg="count"]').innerText();
+    if (status.insight !== 'done' || status.roster !== 'in-progress' || after !== '1 of 10 done') problems.push(`statuses ${JSON.stringify(status)} · "${after}"`);
+    const stored = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('sgt:')).sort().join(','));
+    if (stored !== 'sgt:v1:insight,sgt:v1:roster,sgt:v1:welcome') problems.push(`stored keys ${stored}`);
+    const roster = await page.evaluate(() => JSON.parse(localStorage.getItem('sgt:v1:roster')));
+    if (Object.keys(roster).sort().join(',') !== 'at,done,sig,step' || roster.done !== false || roster.step !== 3) problems.push(`roster entry ${JSON.stringify(roster)}`);
+
+    // Reset all guides asks once, then clears; the welcome answer stays.
+    await page.locator('[data-sgg="reset"]').click();
+    if (!(await page.locator('[data-sgg="confirm"]').isVisible())) problems.push('Reset all guides did not ask first');
+    await page.locator('[data-sgg="reset-yes"]').click();
+    const cleared = await page.locator('[data-sgg="count"]').innerText();
+    const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('sgt:')).join(','));
+    if (cleared !== '0 of 10 done' || left !== 'sgt:v1:welcome') problems.push(`after reset: "${cleared}", keys ${left}`);
+
+    // Continue opens the tour at its step.
+    await page.locator('[data-sgg="close"]').click();
+    await page.goto(tourUrl(tours.find((t) => t.id === 'roster'), false), { waitUntil: 'load' });
+    await page.locator(`${rootSelector} .sgt-tip--main[data-placed]`).waitFor({ timeout: 30000 });
+    await page.evaluate(() => { window.SenditGoTour.next(); window.SenditGoTour.next(); window.SenditGoTour.stop(); });
+    await page.locator('[data-testid="account-button"]').click();
+    await page.locator('[data-sgt-guides="open"]').click();
+    await page.locator('.sgg-row[data-tour="roster"] [data-sgg="resume"]').click();
+    await page.waitForFunction(() => window.SenditGoTour.current()?.tourId === 'roster', null, { timeout: 30000 });
+    const at = await page.evaluate(() => window.SenditGoTour.current().step);
+    if (at !== 3) problems.push(`Continue opened step ${at}, not 3`);
+    if (shots) await page.screenshot({ path: join(shots, `guides-${theme}-${width}.png`) }).catch(() => {});
+    await context.close();
+
+    // Take the tour starts A dispatcher's day.
+    context = await fresh();
+    page = await context.newPage();
+    await page.goto(new URL('', base).href, { waitUntil: 'load' });
+    await page.locator('[data-sgg="take"]').click();
+    await page.waitForFunction(() => window.SenditGoTour.current()?.tourId === 'dispatcher-day', null, { timeout: 30000 });
+    await context.close();
+  } catch (error) {
+    problems.push(String(error).split('\n')[0]);
+  }
+  if (problems.length) fail(key, problems.join('; '));
+  else {
+    passes.push(key);
+    console.log(`ok   ${key}: welcome once and never on a tour link; ten tours with Done only after Finish; reset asks; Continue opens the step`);
+  }
+  return { key, ok: !problems.length, reached: problems.length ? 0 : 1, steps: 1, branches: ['welcome, list, done, reset, continue, take'] };
+}
+
+/**
  * The Replan Orders paths a visitor takes when they press Next instead of a Cmd or Ctrl-click (design v4): Select
  * remaining Orders ticks Liam's run instead, and with one target Split by nearest says so and continues to Review.
  * Walked once, in English with a light system, after the main walks.
@@ -817,6 +925,7 @@ try {
   results.push(await optionalToolOff(browser));
   results.push(await optionalToolSave(browser));
   for (const theme of themes) results.push(await tourFeedback(browser, theme));
+  for (const theme of themes) results.push(await guidesCheck(browser, theme));
   if (!only || ['order-status', 'roster'].some((id) => only.includes(id))) results.push(await optionalToolKeepsClear(browser));
   if (!PUBLIC_LOCALES.includes('zh-TW')) results.push(await publicLanguage(browser));
 } finally {

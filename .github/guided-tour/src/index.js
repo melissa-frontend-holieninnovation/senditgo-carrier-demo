@@ -10,6 +10,8 @@
 // own `lang` link parameter, and the theme is whatever the visitor chose.
 
 import { createTourRunner } from './engine.js';
+import { maybeWelcome, showGuides, watchAccountCard } from './guides.js';
+import { recordProgress } from './progress.js';
 import { tours } from './tours/index.js';
 import { splitParam } from './guard.js';
 
@@ -28,18 +30,30 @@ if (!document.querySelector('link[data-senditgo-tour]')) {
 // Feedback inside a tour: the step card's Feedback button opens the same panel as the optional tool below, docked
 // beside the card. The panel's code loads only when it is asked for.
 const openFeedback = ({ anchor }) => import('./ink.js').then((tool) => tool.openFeedback(window, { anchor }));
-const runner = createTourRunner({ tours, win: window, basePath, onFeedback: openFeedback });
+// Progress is kept in this browser only: done, the step and the time per tour (progress.js).
+const onProgress = ({ tourId, step, finished }) => recordProgress(window, tourId, { step, finished });
+const runner = createTourRunner({ tours, win: window, basePath, onFeedback: openFeedback, onProgress });
 window.SenditGoTour = runner;
 
 const params = new URLSearchParams(window.location.search);
 const requested = params.get('tour');
-if (requested) {
-  const begin = () =>
-    runner.start(requested, { step: params.get('step') || 1 });
-  if (document.readyState === 'loading')
-    document.addEventListener('DOMContentLoaded', begin, { once: true });
-  else begin();
-}
+const whenReady = (fn) => {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true });
+  else fn();
+};
+if (requested) whenReady(() => runner.start(requested, { step: params.get('step') || 1 }));
+
+// Guides and tours in the account card, and the first-visit welcome (never when the address starts a tour).
+const startTour = (id, step) => runner.start(id, { step });
+whenReady(() => {
+  try {
+    watchAccountCard(window, (button) =>
+      showGuides(window, { start: startTour, returnFocus: document.querySelector('[data-testid="account-button"]') || button }));
+    maybeWelcome(window, { tourRequested: Boolean(requested), start: startTour });
+  } catch {
+    /* the guides are optional; the demo and the tours work without them */
+  }
+});
 
 // An optional, copy-only note tool for one browser tab. It is off unless the address asks for it: then nothing
 // is loaded, nothing is added to the page and no listener is installed. The on/off choice is remembered for this
