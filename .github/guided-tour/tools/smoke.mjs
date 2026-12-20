@@ -720,7 +720,16 @@ async function guidesCheck(browser, theme) {
     if (await shown(page)) problems.push('the welcome card showed on a tour link');
     await context.close();
 
-    // A first plain visit: the card once; Skip for now remembers it.
+    // A first plain visit to a working page: no card (it could sit on the page's own action, as on Route Planning).
+    context = await fresh();
+    page = await context.newPage();
+    await page.goto(new URL('run-management/route-planning/', base).href, { waitUntil: 'load' });
+    await page.waitForSelector('[data-testid="rp-edit-region"]', { timeout: 30000 });
+    await page.waitForTimeout(1000);
+    if (await shown(page)) problems.push('the welcome card showed on Route Planning');
+    await context.close();
+
+    // A first plain visit to Home: the card once; Skip for now remembers it.
     context = await fresh();
     page = await context.newPage();
     await page.goto(new URL('', base).href, { waitUntil: 'load' });

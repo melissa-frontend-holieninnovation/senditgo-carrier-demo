@@ -157,6 +157,9 @@ test('welcome: never on a tour link, never twice, and a blocked page breaks noth
   answerWelcome(win);
   assert.equal(maybeWelcome(win, { tourRequested: false }), null, 'answered once, never again');
   assert.equal(WELCOME_TOUR, 'dispatcher-day');
+  const other = Object.assign(browser(), { document: doc, addEventListener() {}, removeEventListener() {} });
+  assert.equal(maybeWelcome(other, { tourRequested: false, onHome: false }), null, 'not on a working page');
+  assert.ok(maybeWelcome(other, { tourRequested: false, onHome: true }), 'on Home');
 });
 
 test('guard: only registered guide elements pass during a tour; a lookalike with the same marks does not', async () => {
@@ -210,6 +213,7 @@ test('a tour that starts on any page answers the welcome', async () => {
 test('index: any tour= in the address, even empty, keeps the welcome away', async () => {
   const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
-  assert.match(source, /maybeWelcome\(window, \{ tourRequested: params\.has\('tour'\)/);
+  assert.match(source, /maybeWelcome\(window, \{ tourRequested: params\.has\('tour'\), onHome,/);
+  assert.match(source, /const onHome = window\.location\.pathname === basePath/);
   assert.ok(source.indexOf('watchTourStarts(window)') < source.indexOf('runner.start(requested'), 'listening before a linked tour starts');
 });

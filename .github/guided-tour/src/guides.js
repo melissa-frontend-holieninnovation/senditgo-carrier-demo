@@ -6,9 +6,10 @@
 // (continue from step N) or Done — Start or Continue, Start again, "N of 10 done", Reset all guides with a one-line
 // confirm, and "Saved on this browser". Neutral styling: not done is never shown as a warning.
 //
-// A first visit (nothing answered in this browser) gets a small welcome card: Take the tour or Skip for now. Either
-// answer is remembered and the card never comes back. It is never shown when the address starts a tour (?tour=),
-// so a link from a slide goes straight into its tour; starting any tour also counts as an answer.
+// A first visit (nothing answered in this browser) gets a small welcome card on the Home page: Take the tour or Skip
+// for now. Either answer is remembered and the card never comes back. It is never shown when the address starts a tour
+// (?tour=), so a link from a slide goes straight into its tour; starting any tour also counts as an answer. Only Home:
+// on a working page a card in the corner can sit on the page's own action (Route Planning's Edit region at 1024 px).
 import { localeOf, PUBLIC_LOCALES } from './engine.js';
 import { registerGuideNode } from './guard.js';
 import { allProgress, answerWelcome, canKeepProgress, resetAllProgress, welcomeAnswered } from './progress.js';
@@ -283,9 +284,9 @@ export function watchAccountCard(win, open) {
   return () => watch?.disconnect();
 }
 
-/** The first-visit card. Shown only when nothing was answered in this browser and the address starts no tour. */
-export function maybeWelcome(win, { tourRequested, start }) {
-  if (tourRequested || welcomeAnswered(win)) return null;
+/** The first-visit card. Shown only on Home, when nothing was answered in this browser and the address starts no tour. */
+export function maybeWelcome(win, { tourRequested, onHome = true, start }) {
+  if (tourRequested || !onHome || welcomeAnswered(win)) return null;
   const doc = win.document;
   const locale = guideLocale(doc);
   const W = GUIDE_WORDS[locale];

@@ -56,7 +56,9 @@ whenReady(() => {
     watchAccountCard(window, (button) =>
       showGuides(window, { start: startTour, returnFocus: document.querySelector('[data-testid="account-button"]') || button }));
     // Any tour= in the address, even an empty or unknown one, means the visitor came for a tour: no welcome.
-    maybeWelcome(window, { tourRequested: params.has('tour'), start: startTour });
+    // Home only: on a working page the card could sit on the page's own action.
+    const onHome = window.location.pathname === basePath || window.location.pathname === `${basePath}index.html`;
+    maybeWelcome(window, { tourRequested: params.has('tour'), onHome, start: startTour });
   } catch {
     /* the guides are optional; the demo and the tours work without them */
   }
