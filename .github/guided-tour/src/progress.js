@@ -110,10 +110,24 @@ export function resetAllProgress(win) {
   return cleared;
 }
 
+/** True when this browser lets the page keep progress (reading and writing both work). */
+export function canKeepProgress(win) {
+  const store = storageOf(win);
+  if (!store) return false;
+  try {
+    store.setItem(`${PREFIX}probe`, '1');
+    store.removeItem(`${PREFIX}probe`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function welcomeAnswered(win) {
   try {
-    const store = storageOf(win);
-    return !store || Boolean(store.getItem(WELCOME_KEY)); // no storage: never nag
+    // A browser that cannot keep the answer would show the card on every visit: never nag there.
+    if (!canKeepProgress(win)) return true;
+    return Boolean(storageOf(win).getItem(WELCOME_KEY));
   } catch {
     return true; // blocked storage: never nag
   }

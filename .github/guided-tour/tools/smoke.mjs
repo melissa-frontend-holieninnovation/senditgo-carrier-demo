@@ -790,6 +790,69 @@ async function guidesCheck(browser, theme) {
     if (shots) await page.screenshot({ path: join(shots, `guides-${theme}-${width}.png`) }).catch(() => {});
     await context.close();
 
+    // An empty tour= is still a tour link; a tour started from a slide answers the welcome for later plain visits.
+    context = await fresh();
+    page = await context.newPage();
+    await page.goto(`${new URL('', base).href}?tour=`, { waitUntil: 'load' });
+    await page.waitForSelector('[data-testid="rail"]', { timeout: 30000 });
+    await page.waitForTimeout(1000);
+    if (await shown(page)) problems.push('the welcome card showed with an empty tour=');
+    await page.goto(`${new URL('roster/', base).href}?tour=roster&step=3`, { waitUntil: 'load' });
+    await page.locator(`${rootSelector} .sgt-tip--main[data-placed]`).waitFor({ timeout: 30000 });
+    await page.locator(`${rootSelector} .sgt-tip--main[data-placed] [data-sgt="leave"]`).click();
+    await page.goto(new URL('', base).href, { waitUntil: 'load' });
+    await page.waitForSelector('[data-testid="rail"]', { timeout: 30000 });
+    await page.waitForTimeout(1000);
+    if (await shown(page)) problems.push('the welcome card came back after a tour started from a slide');
+
+    // During a tour the list is on top, keeps the keyboard, and only its own button passes the tour's guard.
+    await page.goto(tourUrl(tours.find((t) => t.id === 'dispatcher-day'), false), { waitUntil: 'load' });
+    await page.locator(`${rootSelector} .sgt-tip--main[data-placed]`).waitFor({ timeout: 30000 });
+    await page.evaluate(() => {
+      window.__lookalike = 0;
+      const b = document.createElement('button');
+      b.textContent = 'lookalike';
+      b.setAttribute('data-sgt-guides', 'open');
+      b.id = 'sgt-lookalike';
+      b.style = 'position:fixed;left:60%;top:120px;z-index:100000';
+      b.addEventListener('click', () => { window.__lookalike += 1; });
+      document.body.append(b);
+    });
+    await page.locator('#sgt-lookalike').click().catch(() => {});
+    if (await page.evaluate(() => window.__lookalike)) problems.push('an app button marked like the guides passed the tour guard');
+    await page.evaluate(() => document.getElementById('sgt-lookalike').remove());
+    await page.locator('[data-testid="account-button"]').click();
+    await page.locator('[data-testid="account-card"] [data-sgt-guides="open"]').click();
+    await page.locator('.sgg-dialog').waitFor({ timeout: 10000 });
+    const covered = await page.evaluate(() => [...document.querySelectorAll('.sgg-dialog button')].filter((x) => {
+      const r = x.getBoundingClientRect();
+      if (!r.width || r.bottom < 0 || r.top > innerHeight) return false;
+      return !x.contains(document.elementFromPoint(r.x + r.width / 2, Math.min(innerHeight - 1, Math.max(0, r.y + r.height / 2))));
+    }).length);
+    if (covered) problems.push(`${covered} list buttons are covered during a tour`);
+    const focusTrail = [];
+    for (const k of ['Tab', 'Tab', 'Shift+Tab']) {
+      await page.keyboard.press(k);
+      focusTrail.push(await page.evaluate(() => [document.activeElement?.getAttribute('aria-label') || document.activeElement?.textContent, Boolean(document.activeElement?.closest('.sgg-dialog'))]));
+    }
+    if (!focusTrail.every((f) => f[1]) || focusTrail[0][0] === focusTrail[1][0]) problems.push(`keyboard in the list: ${JSON.stringify(focusTrail)}`);
+    await page.keyboard.press('Escape');
+    await context.close();
+
+    // Storage that refuses writes: no welcome nagging, and the list says progress is not saved.
+    context = await fresh();
+    await context.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+    page = await context.newPage();
+    await page.goto(new URL('', base).href, { waitUntil: 'load' });
+    await page.waitForSelector('[data-testid="rail"]', { timeout: 30000 });
+    await page.waitForTimeout(1000);
+    if (await shown(page)) problems.push('the welcome card showed where the browser cannot keep the answer');
+    await page.locator('[data-testid="account-button"]').click();
+    await page.locator('[data-sgt-guides="open"]').click();
+    const savedLine = await page.locator('[data-sgg="saved"]').innerText();
+    if (!/^Not saved/.test(savedLine)) problems.push(`with storage refused the list says "${savedLine}"`);
+    await context.close();
+
     // Take the tour starts A dispatcher's day.
     context = await fresh();
     page = await context.newPage();

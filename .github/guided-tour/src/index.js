@@ -10,7 +10,7 @@
 // own `lang` link parameter, and the theme is whatever the visitor chose.
 
 import { createTourRunner } from './engine.js';
-import { maybeWelcome, showGuides, watchAccountCard } from './guides.js';
+import { maybeWelcome, showGuides, watchAccountCard, watchTourStarts } from './guides.js';
 import { recordProgress } from './progress.js';
 import { tours } from './tours/index.js';
 import { splitParam } from './guard.js';
@@ -34,6 +34,12 @@ const openFeedback = ({ anchor }) => import('./ink.js').then((tool) => tool.open
 const onProgress = ({ tourId, step, finished }) => recordProgress(window, tourId, { step, finished });
 const runner = createTourRunner({ tours, win: window, basePath, onFeedback: openFeedback, onProgress });
 window.SenditGoTour = runner;
+// A tour that really starts answers the first-visit welcome, whichever page it starts on (before any tour starts).
+try {
+  watchTourStarts(window);
+} catch {
+  /* optional */
+}
 
 const params = new URLSearchParams(window.location.search);
 const requested = params.get('tour');
@@ -49,7 +55,8 @@ whenReady(() => {
   try {
     watchAccountCard(window, (button) =>
       showGuides(window, { start: startTour, returnFocus: document.querySelector('[data-testid="account-button"]') || button }));
-    maybeWelcome(window, { tourRequested: Boolean(requested), start: startTour });
+    // Any tour= in the address, even an empty or unknown one, means the visitor came for a tour: no welcome.
+    maybeWelcome(window, { tourRequested: params.has('tour'), start: startTour });
   } catch {
     /* the guides are optional; the demo and the tours work without them */
   }

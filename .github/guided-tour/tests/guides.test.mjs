@@ -158,3 +158,58 @@ test('welcome: never on a tour link, never twice, and a blocked page breaks noth
   assert.equal(maybeWelcome(win, { tourRequested: false }), null, 'answered once, never again');
   assert.equal(WELCOME_TOUR, 'dispatcher-day');
 });
+
+test('guard: only registered guide elements pass during a tour; a lookalike with the same marks does not', async () => {
+  const { installGuard, registerGuideNode, inGuideNode } = await import('../src/guard.js');
+  const listeners = {};
+  const win = { addEventListener: (n, fn) => { listeners[n] = fn; }, getComputedStyle: () => ({ visibility: 'visible' }) };
+  const doc = { activeElement: null, querySelector: () => null, querySelectorAll: () => [] };
+  const root = { hasAttribute: () => false, querySelector: () => null, querySelectorAll: () => [], contains: () => false };
+  installGuard(win, doc, () => ({ root, tour: { steps: [{ advanceOn: 'click' }] }, index: 0 }), () => null, () => {});
+  const node = (marked) => ({ nodeType: 1, closest: (css) => (marked && css.includes('data-sgt-guides') ? {} : null), matches: () => false });
+  const send = (target, type = 'click', key) => {
+    let held = false;
+    listeners[type]({ target, type, key, isTrusted: true, preventDefault() { held = true; }, stopImmediatePropagation() {} });
+    return held;
+  };
+  const inside = node(false);
+  const owner = { isConnected: true, contains: (n) => n === inside };
+  const unregister = registerGuideNode(owner);
+  try {
+    assert.equal(send(inside), false, 'a click in the registered list passes');
+    assert.equal(send(inside, 'keydown', 'Tab'), false, 'Tab in the list is left to the list');
+    assert.equal(send(node(true)), true, 'an app element carrying data-sgt-guides is still held');
+  } finally {
+    unregister();
+  }
+  assert.equal(inGuideNode(inside), false, 'gone once unregistered');
+  assert.equal(send(inside), true);
+});
+
+test('storage that cannot write: no welcome nagging, and the list says progress is not saved', async () => {
+  const { canKeepProgress } = await import('../src/progress.js');
+  const readonly = { localStorage: { getItem: () => null, setItem() { throw new Error('QuotaExceededError'); }, removeItem() {} } };
+  assert.equal(canKeepProgress(readonly), false);
+  assert.equal(welcomeAnswered(readonly), true);
+  assert.equal(canKeepProgress(browser()), true);
+  assert.equal(GUIDE_WORDS.en.notSaved, 'Not saved: this browser does not let the page keep it');
+  assert.ok(GUIDE_WORDS['zh-TW'].notSaved);
+});
+
+test('a tour that starts on any page answers the welcome', async () => {
+  const { watchTourStarts } = await import('../src/guides.js');
+  const handlers = [];
+  const win = Object.assign(browser(), { addEventListener: (n, fn) => handlers.push(fn), removeEventListener() {} });
+  watchTourStarts(win);
+  handlers.forEach((fn) => fn({ detail: { type: 'stop' } }));
+  assert.equal(welcomeAnswered(win), false, 'leaving a tour is not an answer by itself');
+  handlers.forEach((fn) => fn({ detail: { type: 'start', tourId: 'roster' } }));
+  assert.equal(welcomeAnswered(win), true);
+});
+
+test('index: any tour= in the address, even empty, keeps the welcome away', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
+  assert.match(source, /maybeWelcome\(window, \{ tourRequested: params\.has\('tour'\)/);
+  assert.ok(source.indexOf('watchTourStarts(window)') < source.indexOf('runner.start(requested'), 'listening before a linked tour starts');
+});

@@ -1,5 +1,5 @@
 {
-  "_about": "Every demo link in the two SenditGo Fleet Web V2 decks, with its slide. tools/check-deck-links.py compares both decks with this list and fetches every link. Change a demo path here first, then in both decks.",
+  "_about": "Every demo link in the two SenditGo Fleet Web V2 decks, with its slide. tools/check-deck-links.py compares both decks with this list and fetches every link. Change a demo path here first, then in both decks. count: how many hyperlinks on that slide go to that address.",
   "base": "https://melissa-frontend-holieninnovation.github.io/senditgo-carrier-demo/",
   "decks": {
     "en": {
@@ -13,139 +13,166 @@
     {
       "slide": 2,
       "label": "A dispatcher's day",
-      "path": "?tour=dispatcher-day"
+      "path": "?tour=dispatcher-day",
+      "count": 3
     },
     {
       "slide": 3,
       "label": "Route Planning",
-      "path": "run-management/route-planning/?tour=route-planning"
+      "path": "run-management/route-planning/?tour=route-planning",
+      "count": 3
     },
     {
       "slide": 4,
       "label": "Roster: Assign All",
-      "path": "roster/?tour=roster"
+      "path": "roster/?tour=roster",
+      "count": 3
     },
     {
       "slide": 4,
       "label": "Roster: Auto-Assign",
-      "path": "roster/?tour=roster-auto-assign"
+      "path": "roster/?tour=roster-auto-assign",
+      "count": 2
     },
     {
       "slide": 5,
       "label": "Order Management map, run 48213",
-      "path": "run-management/order-management/?runSheet=48213&view=map"
+      "path": "run-management/order-management/?runSheet=48213&view=map",
+      "count": 2
     },
     {
       "slide": 5,
       "label": "Order S0170022 on run 48213",
-      "path": "run-management/order-status/S0170022/?run=48213"
+      "path": "run-management/order-status/S0170022/?run=48213",
+      "count": 3
     },
     {
       "slide": 6,
       "label": "Order Management map, run 48213",
-      "path": "run-management/order-management/?runSheet=48213&view=map"
+      "path": "run-management/order-management/?runSheet=48213&view=map",
+      "count": 3
     },
     {
       "slide": 9,
       "label": "Order Status",
-      "path": "run-management/order-status/?tour=order-status"
+      "path": "run-management/order-status/?tour=order-status",
+      "count": 2
     },
     {
       "slide": 10,
       "label": "Order Management",
-      "path": "run-management/order-management/?tour=order-management"
+      "path": "run-management/order-management/?tour=order-management",
+      "count": 2
     },
     {
       "slide": 11,
       "label": "Order Management list, run 48214",
-      "path": "run-management/order-management/?runSheet=48214&view=list"
+      "path": "run-management/order-management/?runSheet=48214&view=list",
+      "count": 3
     },
     {
       "slide": 12,
       "label": "Order Status",
-      "path": "run-management/order-status/?tour=order-status"
+      "path": "run-management/order-status/?tour=order-status",
+      "count": 3
     },
     {
       "slide": 12,
       "label": "Run Sheets",
-      "path": "run-management/run-sheets/48214/?tour=run-sheets"
+      "path": "run-management/run-sheets/48214/?tour=run-sheets",
+      "count": 2
     },
     {
       "slide": 13,
       "label": "Order Status",
-      "path": "run-management/order-status/?tour=order-status"
+      "path": "run-management/order-status/?tour=order-status",
+      "count": 3
     },
     {
       "slide": 14,
       "label": "Insight",
-      "path": "insight/?tour=insight"
+      "path": "insight/?tour=insight",
+      "count": 3
     },
     {
       "slide": 15,
       "label": "A dispatcher's day",
-      "path": "?tour=dispatcher-day"
+      "path": "?tour=dispatcher-day",
+      "count": 2
     },
     {
       "slide": 15,
       "label": "Route Planning",
-      "path": "run-management/route-planning/?tour=route-planning"
+      "path": "run-management/route-planning/?tour=route-planning",
+      "count": 2
     },
     {
       "slide": 15,
       "label": "Roster: Assign All",
-      "path": "roster/?tour=roster"
+      "path": "roster/?tour=roster",
+      "count": 2
     },
     {
       "slide": 15,
       "label": "Roster: Auto-Assign",
-      "path": "roster/?tour=roster-auto-assign"
+      "path": "roster/?tour=roster-auto-assign",
+      "count": 2
     },
     {
       "slide": 15,
       "label": "Order Management",
-      "path": "run-management/order-management/?tour=order-management"
+      "path": "run-management/order-management/?tour=order-management",
+      "count": 2
     },
     {
       "slide": 15,
       "label": "On the road",
-      "path": "run-management/order-status/S0170022/?tour=on-road"
+      "path": "run-management/order-status/S0170022/?tour=on-road",
+      "count": 2
     },
     {
       "slide": 15,
       "label": "Change Driver: save a draft",
-      "path": "run-management/order-management/?runSheet=48213&view=map"
+      "path": "run-management/order-management/?runSheet=48213&view=map",
+      "count": 2
     },
     {
       "slide": 15,
       "label": "Change Driver: guided",
-      "path": "run-management/order-management/?tour=express-dispatch&view=map"
+      "path": "run-management/order-management/?tour=express-dispatch&view=map",
+      "count": 2
     },
     {
       "slide": 15,
       "label": "Scanned order handover",
-      "path": "run-management/order-management/?runSheet=48214&view=list"
+      "path": "run-management/order-management/?runSheet=48214&view=list",
+      "count": 2
     },
     {
       "slide": 15,
       "label": "Run Sheets",
-      "path": "run-management/run-sheets/48214/?tour=run-sheets"
+      "path": "run-management/run-sheets/48214/?tour=run-sheets",
+      "count": 2
     },
     {
       "slide": 15,
       "label": "Order Status",
-      "path": "run-management/order-status/?tour=order-status"
+      "path": "run-management/order-status/?tour=order-status",
+      "count": 2
     },
     {
       "slide": 15,
       "label": "Insight",
-      "path": "insight/?tour=insight"
+      "path": "insight/?tour=insight",
+      "count": 2
     }
   ],
   "external": [
     {
       "slide": 16,
       "label": "SenditGo website",
-      "url": "https://senditgo.com.au/"
+      "url": "https://senditgo.com.au/",
+      "count": 2
     }
   ],
   "never": [

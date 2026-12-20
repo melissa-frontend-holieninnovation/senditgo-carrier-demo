@@ -10,7 +10,8 @@
 // answer is remembered and the card never comes back. It is never shown when the address starts a tour (?tour=),
 // so a link from a slide goes straight into its tour; starting any tour also counts as an answer.
 import { localeOf, PUBLIC_LOCALES } from './engine.js';
-import { allProgress, answerWelcome, resetAllProgress, welcomeAnswered } from './progress.js';
+import { registerGuideNode } from './guard.js';
+import { allProgress, answerWelcome, canKeepProgress, resetAllProgress, welcomeAnswered } from './progress.js';
 import { tours } from './tours/index.js';
 
 export const GUIDE_WORDS = {
@@ -30,6 +31,7 @@ export const GUIDE_WORDS = {
     confirmYes: 'Reset',
     confirmNo: 'Cancel',
     saved: 'Saved on this browser',
+    notSaved: 'Not saved: this browser does not let the page keep it',
     close: 'Close',
     welcomeTitle: 'New to the SenditGo demo?',
     welcomeText: 'A short guided tour walks through a dispatcher’s day. Every guide is also in your profile menu, under Guides and tours.',
@@ -52,6 +54,7 @@ export const GUIDE_WORDS = {
     confirmYes: '重設',
     confirmNo: '取消',
     saved: '記錄只存在這個瀏覽器',
+    notSaved: '未儲存：這個瀏覽器不允許網頁保留記錄',
     close: '關閉',
     welcomeTitle: '第一次使用 SenditGo 示範？',
     welcomeText: '簡短的導覽會帶你看一位調度員的一天。所有導覽也都在個人選單的「導覽與教學」裡。',
@@ -64,7 +67,7 @@ export const GUIDE_WORDS = {
 export const WELCOME_TOUR = 'dispatcher-day';
 
 const STYLE = `
-.sgg-root{position:fixed;inset:0;z-index:2147482700;display:flex;align-items:center;justify-content:center;
+.sgg-root{position:fixed;inset:0;z-index:2147483100;display:flex;align-items:center;justify-content:center;
   background:rgba(3,8,16,.45);
   font-family:var(--font-ui,'Inter Variable',Inter,system-ui,-apple-system,'Segoe UI',sans-serif);font-size:14px;line-height:1.4;
   --sgg-surface:var(--color-bg-surface,#0d1f3c);--sgg-text:var(--color-text-primary,#f2f7ff);
@@ -152,7 +155,7 @@ export function showGuides(win, { start, returnFocus } = {}) {
   head.append(title, count);
   const list = el(doc, 'ul', { className: 'sgg-list' });
   const foot = el(doc, 'div', { className: 'sgg-foot' });
-  const saved = el(doc, 'span', { className: 'sgg-saved', textContent: W.saved });
+  const saved = el(doc, 'span', { className: 'sgg-saved' }, { 'data-sgg': 'saved' });
   const reset = el(doc, 'button', { type: 'button', className: 'sgg-btn', textContent: W.reset }, { 'data-sgg': 'reset' });
   const close = el(doc, 'button', { type: 'button', className: 'sgg-btn', textContent: W.close }, { 'data-sgg': 'close' });
   const confirm = el(doc, 'div', { className: 'sgg-confirm', hidden: true }, { role: 'group', 'data-sgg': 'confirm' });
@@ -166,6 +169,7 @@ export function showGuides(win, { start, returnFocus } = {}) {
   root.append(dialog);
 
   function render() {
+    saved.textContent = canKeepProgress(win) ? W.saved : W.notSaved;
     const view = guideRows(win, locale);
     count.textContent = view.count;
     list.replaceChildren(
@@ -192,13 +196,31 @@ export function showGuides(win, { start, returnFocus } = {}) {
     );
   }
   function dismiss(restore = true) {
+    unregister();
     root.remove();
     doc.removeEventListener('keydown', onKey, true);
     openDialog = null;
     if (restore) returnFocus?.focus?.({ preventScroll: true });
   }
   function onKey(event) {
-    if (event.key !== 'Escape' || !root.isConnected) return;
+    if (!root.isConnected) return;
+    if (event.key === 'Tab') {
+      // The list is modal: the keyboard stays inside it until it closes.
+      const stops = [...dialog.querySelectorAll('button')].filter((b) => !b.closest('[hidden]'));
+      if (!stops.length) return;
+      const first = stops[0];
+      const last = stops[stops.length - 1];
+      const inside = dialog.contains(doc.activeElement);
+      const wrapTo = (target) => {
+        event.preventDefault();
+        target.focus({ preventScroll: true });
+        target.scrollIntoView?.({ block: 'nearest' });
+      };
+      if (event.shiftKey && (doc.activeElement === first || !inside)) wrapTo(last);
+      else if (!event.shiftKey && (doc.activeElement === last || !inside)) wrapTo(first);
+      return;
+    }
+    if (event.key !== 'Escape') return;
     event.preventDefault();
     event.stopPropagation();
     if (!confirm.hidden) {
@@ -227,6 +249,7 @@ export function showGuides(win, { start, returnFocus } = {}) {
   doc.addEventListener('keydown', onKey, true);
   render();
   doc.body.appendChild(root);
+  const unregister = registerGuideNode(root);
   (list.querySelector('button') || close).focus({ preventScroll: true });
   openDialog = { root, render, dismiss };
   return openDialog;
@@ -252,6 +275,7 @@ export function watchAccountCard(win, open) {
     const row = profile?.parentElement && profile.parentElement !== card ? profile.parentElement : null;
     if (row) row.before(button);
     else card.append(button);
+    registerGuideNode(button);
   }
   const watch = win.MutationObserver ? new win.MutationObserver(add) : null;
   watch?.observe(doc.body, { childList: true, subtree: true });
@@ -273,12 +297,14 @@ export function maybeWelcome(win, { tourRequested, start }) {
   const take = el(doc, 'button', { type: 'button', className: 'sgg-btn sgg-btn--solid', textContent: W.take }, { 'data-sgg': 'take' });
   actions.append(skip, take);
   card.append(actions);
+  let unregister = () => {};
   const done = () => {
     answerWelcome(win);
     card.remove();
+    unregister();
     win.removeEventListener('senditgo-tour', onTour);
   };
-  // Any tour that starts (from a link, the console or the list) answers the card too.
+  // A tour that starts while the card is up takes its place (watchTourStarts records the answer on every page).
   const onTour = (event) => {
     if (event?.detail?.type === 'start') done();
   };
@@ -289,5 +315,15 @@ export function maybeWelcome(win, { tourRequested, start }) {
     start?.(WELCOME_TOUR, 1);
   });
   doc.body.appendChild(card);
+  unregister = registerGuideNode(card);
   return card;
+}
+
+/** Every tour that really starts, on any page, counts as the answer to the welcome card. */
+export function watchTourStarts(win) {
+  const onTour = (event) => {
+    if (event?.detail?.type === 'start' && !welcomeAnswered(win)) answerWelcome(win);
+  };
+  win.addEventListener('senditgo-tour', onTour);
+  return () => win.removeEventListener('senditgo-tour', onTour);
 }

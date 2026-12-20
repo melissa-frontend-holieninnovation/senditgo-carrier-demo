@@ -3,10 +3,25 @@
 // A step may name extra controls the visitor can use while it is shown (`allow`: a CSS selector), for example the
 // input of a field the step asks them to read, or the Profile language menu. Everything else outside the ringed
 // control is held, so a stray click cannot change the demo's data mid-tour.
-// Guides and tours (data-sgt-guides: its button in the account card, its list and the welcome card) is the tour's own.
-const preference = '[data-testid="theme-toggle"],[data-testid="account-button"],[data-testid="account-profile"],[data-testid="pref-language"],[data-sgt-guides]';
+const preference = '[data-testid="theme-toggle"],[data-testid="account-button"],[data-testid="account-profile"],[data-testid="pref-language"]';
 export function optionalControl(step, target) {
-  return target.closest?.(preference) || (step?.allow && target.closest?.(step.allow));
+  return target.closest?.(preference) || inGuideNode(target) || (step?.allow && target.closest?.(step.allow));
+}
+
+// Guides and tours registers its own elements here (its button in the account card, its list, the welcome card) and
+// takes them out when they go. Only those exact elements pass, never an element that merely carries the same marks.
+const guideNodes = new Set();
+export function registerGuideNode(node) {
+  if (node) guideNodes.add(node);
+  return () => guideNodes.delete(node);
+}
+export function inGuideNode(node) {
+  if (!node || typeof node.nodeType !== 'number') return false;
+  for (const owner of guideNodes) {
+    if (!owner.isConnected) guideNodes.delete(owner);
+    else if (owner.contains(node)) return true;
+  }
+  return false;
 }
 
 // The optional note tool registers its own root here while it is mounted (and null when it goes). Only that exact
@@ -57,7 +72,8 @@ export function splitParam(search, name) {
 // not activation. Never copy a click to the suggested action.
 export function installGuard(win, doc, getState, control, remind) {
   function guard(event) {
-    if (inToolRoot(event.target)) return;
+    // The feedback panel and the registered guide elements handle their own clicks and keys (Tab included).
+    if (inToolRoot(event.target) || inGuideNode(event.target)) return;
     const s = getState();
     if (!s || !event.isTrusted || event.defaultPrevented) return;
     const el = event.target;
