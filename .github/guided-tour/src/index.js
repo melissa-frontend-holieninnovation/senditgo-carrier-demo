@@ -25,7 +25,10 @@ if (!document.querySelector('link[data-senditgo-tour]')) {
   document.head.appendChild(link);
 }
 
-const runner = createTourRunner({ tours, win: window, basePath });
+// Feedback inside a tour: the step card's Feedback button opens the same panel as the optional tool below, docked
+// beside the card. The panel's code loads only when it is asked for.
+const openFeedback = ({ anchor }) => import('./ink.js').then((tool) => tool.openFeedback(window, { anchor }));
+const runner = createTourRunner({ tours, win: window, basePath, onFeedback: openFeedback });
 window.SenditGoTour = runner;
 
 const params = new URLSearchParams(window.location.search);

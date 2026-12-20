@@ -1,42 +1,67 @@
-// Optional, copy-only note tool. index.js imports this file only when the current browser tab turned the tool on.
+// The feedback panel. index.js imports this file only when the current browser tab turned the tool on, or when a
+// visitor presses Feedback in a tour's step card.
 //
-// Flag issue opens a small panel: mark a spot, drag an area or keep the whole screen, type a note, then Copy note.
-// The copied text names the page, language, theme, window size, the marked area, the control under it and the
-// demo release, followed by the note as typed. Nothing is sent or saved: no network request, no storage other
-// than the tab's on/off flag (written by index.js and by Turn off), no console output, no globals.
+// Feedback opens a small panel: mark a spot, drag an area or keep the whole screen, type what got in the way, then
+// Submit feedback or Copy feedback. The text names the page, language, theme, window size, the marked area, the
+// control under it, the demo release and the time and, inside a tour, the tour, the step and its title, followed by
+// the feedback as typed. It carries no name, email address or account.
+//
+// Where the opening window hands the page a save function (a private window on the team's own computer), Submit feedback sends the
+// text through it and shows the receipt. On the public site Submit feedback copies the text and opens the public
+// feedback form (feedback-form.js) in a new tab for the visitor to paste it into. Nothing else leaves the page: no
+// network request, no storage other than the tab's on/off flag (written by index.js and by Done), no globals.
 //
 // It stays out of the guided tour's way: its layers sit below the tour overlay, the tour guard lets events inside
-// this tool's own root through (guard.js), and it never starts, advances or ends a tour. A demo menu closes when
-// anything outside it is clicked, so to flag an open menu use Whole screen, or start marking from the keyboard.
+// this tool's own root through (guard.js), and it never starts, advances, restarts or ends a tour. A demo menu closes
+// when anything outside it is clicked, so to mark an open menu use Whole screen, or start marking from the keyboard.
 
 import { localeOf } from './engine.js';
+import { FEEDBACK_FORM_URL } from './feedback-form.js';
 import { setToolRoot, splitParam } from './guard.js';
 import { tours } from './tours/index.js';
 
 const KEY = 'sg-ink';
+// This file is served from <base>tour/ink.js: the site base is one folder up. The context line shows paths below it.
+const SITE_BASE = new URL('..', import.meta.url).pathname;
+/** A page path as the visitor reads it: without the site's base folder. */
+export const shortPath = (path, base = SITE_BASE) => (base.length > 1 && path.startsWith(base) ? `/${path.slice(base.length)}` : path);
 const SWITCH = 'ink';
-const NOTE_MAX = 2000;
+/** The longest whole text, context included, that a save function accepts. */
+export const NOTE_MAX = 1900;
 const NAME_MAX = 60;
 // A tour value is kept only when it names a real tour (or an old id a tour still answers to).
 const TOUR_IDS = new Set(tours.flatMap((tour) => [tour.id, ...(tour.aliases || [])]));
 const KEPT_PARAMS = { step: /^\d{1,3}$/, lang: /^[a-z]{2}(-[A-Za-z]{2,4})?$/ };
+/** The refusals every way out applies: no email address, credential or link in the feedback. */
+export const REFUSED = /(?:bearer\s+|password\s*=|[\w.+-]+@[\w-]+\.[\w.]+|https?:\/\/|www\.|[\x00-\x08\x0b-\x1f])/i;
 
 export const WORDS = {
   en: {
-    flag: 'Flag issue',
-    off: 'Turn off',
-    title: 'Flag issue',
+    tab: 'Feedback',
+    off: 'Done',
+    title: 'Submit feedback',
+    about: (c) => `About: ${c.title} · ${c.step ? `step ${c.step} of ${c.total}` : 'end of the tour'} · ${c.path}`,
     modes: 'What to mark',
     spot: 'Mark a spot',
     area: 'Drag an area',
     whole: 'Whole screen',
-    note: 'Note',
-    copy: 'Copy note',
+    note: 'Your feedback',
+    placeholder: 'What got in your way?',
+    submit: 'Submit feedback',
+    copy: 'Copy feedback',
     close: 'Close',
-    quiet: 'Nothing is sent or saved. Copy, then paste it where you need it.',
+    privacy: "Your feedback goes to the SenditGo team. Please don't include personal details.",
+    quiet: 'Submit feedback copies it and opens the feedback form, where you paste it. Copy feedback only copies it.',
+    quietNoForm: 'Copy feedback, then paste it to your SenditGo contact.',
+    quietSave: 'Submit feedback sends it. Copy feedback only copies it.',
     copied: 'Copied.',
-    empty: 'Type a note first.',
-    blocked: 'Copy was blocked. The note is selected below: press Ctrl+C or ⌘C.',
+    opened: 'Copied. Paste it into the feedback form that opened in a new tab.',
+    openForm: 'Open the feedback form',
+    cantSend: "Can't send from here. Copy it and paste it to your SenditGo contact.",
+    empty: 'Type your feedback first.',
+    refused: 'Use a short description without email, credentials or links.',
+    tooLong: 'Keep the feedback under 1,900 characters.',
+    blocked: 'Copy was blocked. The feedback is selected below: press Ctrl+C or ⌘C.',
     layer: 'Marking',
     hintSpot: 'Click a spot, or move with the arrow keys (Shift moves 10 px) and press Enter. Esc goes back.',
     hintArea: 'Drag an area, or use the arrow keys (Shift moves 10 px) and press Enter at each corner. Esc goes back.',
@@ -45,46 +70,61 @@ export const WORDS = {
     markedWhole: 'Marked: whole screen',
     markedSpot: (m) => `Marked: spot ${m.x}, ${m.y}`,
     markedArea: (m) => `Marked: area ${m.x}, ${m.y} · ${m.w} × ${m.h} px`,
-    fallback: 'Note to copy',
-    save: 'Save flag',
-    saving: 'Saving…',
-    saved: (id) => `Saved · ${id}`,
+    fallback: 'Feedback to copy',
+    saving: 'Sending…',
+    saved: (id) => `Thanks, feedback sent. · ${id}`,
     kept: (id) => `Kept on this computer · ${id}. It is sent when the connection is back.`,
-    unsaved: (why) => `Not saved${why ? `: ${why}` : '.'} Copy note still works.`,
-    quietSave: 'Save flag saves this note. Copy note only copies it.',
+    unsaved: (why) => `Not sent${why ? `: ${why}` : '.'} Copy feedback still works.`,
   },
   'zh-TW': {
-    flag: '標記問題',
-    off: '停用',
-    title: '標記問題',
-    modes: '要標記的範圍',
+    tab: '意見回饋',
+    off: '完成',
+    title: '提交意見回饋',
+    about: (c) => `關於：${c.title} · ${c.step ? `第 ${c.step}／${c.total} 步` : '導覽結尾'} · ${c.path}`,
+    modes: '要標示的範圍',
     spot: '標出位置',
     area: '框選範圍',
     whole: '整個畫面',
-    note: '備註',
-    copy: '複製備註',
+    note: '你的意見',
+    placeholder: '哪裡讓你卡住？',
+    submit: '提交意見回饋',
+    copy: '複製意見回饋',
     close: '關閉',
-    quiet: '不會傳送或儲存任何資料。複製後，貼到需要的地方。',
+    privacy: '你的意見會送給 SenditGo 團隊，請勿填寫個人資料。',
+    quiet: '「提交意見回饋」會複製內容並開啟意見表單，請貼上後送出；「複製意見回饋」只會複製。',
+    quietNoForm: '請複製意見回饋，再貼給你的 SenditGo 聯絡人。',
+    quietSave: '「提交意見回饋」會送出內容；「複製意見回饋」只會複製。',
     copied: '已複製。',
-    empty: '請先輸入備註。',
+    opened: '已複製，請貼到新分頁開啟的意見表單。',
+    openForm: '開啟意見表單',
+    cantSend: '這裡無法直接送出，請複製後貼給你的 SenditGo 聯絡人。',
+    empty: '請先輸入你的意見。',
+    refused: '請簡短描述，不要包含電子郵件、帳號密碼或連結。',
+    tooLong: '意見回饋請少於 1,900 個字元。',
     blocked: '無法自動複製。下方文字已選取，請按 Ctrl+C 或 ⌘C。',
-    layer: '標記中',
+    layer: '標示中',
     hintSpot: '點選一個位置，或用方向鍵移動（按住 Shift 一次移動 10 px）再按 Enter。按 Esc 返回。',
     hintArea: '拖曳框選範圍，或用方向鍵移動（按住 Shift 一次移動 10 px），在兩個對角各按一次 Enter。按 Esc 返回。',
     hintCorner: '移到對角再按 Enter。按 Esc 返回。',
     tooSmall: '框選的範圍需要有寬度和高度，或按 Esc 返回。',
-    markedWhole: '已標記：整個畫面',
-    markedSpot: (m) => `已標記：位置 ${m.x}, ${m.y}`,
-    markedArea: (m) => `已標記：範圍 ${m.x}, ${m.y} · ${m.w} × ${m.h} px`,
+    markedWhole: '已標示：整個畫面',
+    markedSpot: (m) => `已標示：位置 ${m.x}, ${m.y}`,
+    markedArea: (m) => `已標示：範圍 ${m.x}, ${m.y} · ${m.w} × ${m.h} px`,
     fallback: '要複製的內容',
-    save: '儲存標記',
-    saving: '儲存中…',
-    saved: (id) => `已儲存 · ${id}`,
+    saving: '傳送中…',
+    saved: (id) => `已送出，謝謝你的回饋。· ${id}`,
     kept: (id) => `已存在這台電腦 · ${id}，連線恢復後會送出。`,
-    unsaved: (why) => `未儲存${why ? `：${why}` : '。'}仍可使用「複製備註」。`,
-    quietSave: '「儲存標記」會儲存這則備註；「複製備註」只會複製。',
+    unsaved: (why) => `未送出${why ? `：${why}` : '。'}仍可使用「複製意見回饋」。`,
   },
 };
+
+/** Why this feedback cannot be sent or copied as it is, or '' when it can. Checks the whole text. */
+export function refusal(typed, whole) {
+  if (!String(typed || '').trim()) return 'empty';
+  if (REFUSED.test(typed)) return 'refused';
+  if (String(whole || typed).length > NOTE_MAX) return 'tooLong';
+  return '';
+}
 
 // ---------------------------------------------------------------- what the note says (pure, tested)
 
@@ -226,25 +266,51 @@ export function describeMark(mark) {
   return `spot x ${mark.x}, y ${mark.y} (CSS px)`;
 }
 
-/** The copied text. Field labels stay English; the note is exactly as typed. */
+/** The tour lines: id, step and the step's title, from the tour runner's own context (never from the page). */
+export function tourLines(c) {
+  if (!c || !c.tourId) return [];
+  const id = clip(c.tourId);
+  const title = clip(c.title);
+  const step = c.step ? `${c.step} of ${c.total}` : `end of the tour (${c.total} steps)`;
+  const label = clip(c.label);
+  return [`Tour: ${id}${title ? ` · ${title}` : ''}`, `Step: ${step}${label ? ` · ${label}` : ''}`];
+}
+
+/** The text that is copied or sent. Field labels stay English; the feedback is exactly as typed. */
 export function composeNote(f) {
   return [
     `Page: ${f.page}`,
+    ...tourLines(f.tour),
     `Language: ${f.language}`,
     `Theme: ${f.theme}`,
     `Window: ${f.width} × ${f.height}`,
     `Marked: ${describeMark(f.mark)}`,
     `Component: ${f.component || 'unknown'}`,
     `Demo release: ${f.release}`,
-    'Note:',
+    ...(f.time ? [`Time: ${f.time}`] : []),
+    'Feedback:',
     f.text,
   ].join('\n');
 }
 
-export function snapshot(win, mark, component, text) {
+/** The running tour's context, read from the tour runner on this page, or null outside a tour. */
+export function tourContext(win) {
+  try {
+    const c = win.SenditGoTour?.context?.();
+    return c && typeof c.tourId === 'string' && TOUR_IDS.has(c.tourId) ? c : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The time to the minute, in UTC, so a reader in any office can order the feedback. */
+export const minuteOf = (date) => `${date.toISOString().slice(0, 16)}Z`;
+
+export function snapshot(win, mark, component, text, now = new Date()) {
   const doc = win.document;
   return composeNote({
     page: pagePath(win.location),
+    tour: tourContext(win),
     language: pageLocale(doc, win.location.search),
     theme: themeOf(doc, win),
     width: win.innerWidth,
@@ -252,6 +318,7 @@ export function snapshot(win, mark, component, text) {
     mark,
     component,
     release: releaseOf(doc),
+    time: minuteOf(now),
     text,
   });
 }
@@ -281,20 +348,24 @@ const STYLE = `
 .sgn-btn[aria-pressed="true"],.sgn-btn[aria-expanded="true"]{border-color:var(--sgn-action);box-shadow:inset 0 0 0 1px var(--sgn-action)}
 .sgn-btn--solid{background:var(--sgn-action);color:var(--sgn-on-action)}
 .sgn-root :focus-visible{outline:2px solid var(--sgn-focus);outline-offset:2px}
-.sgn-panel{position:fixed;width:340px;max-width:calc(100vw - 32px);max-height:calc(100vh - 72px);overflow:auto;
+.sgn-panel{position:fixed;width:372px;max-width:calc(100vw - 32px);max-height:calc(100vh - 72px);overflow:auto;
   padding:14px 16px;border:1px solid var(--sgn-border);border-radius:10px;background:var(--sgn-surface);
   box-shadow:var(--shadow-popover,0 12px 32px -8px rgba(3,8,16,.6));z-index:2147482900}
 .sgn-panel h2{margin:0 0 10px;font-size:15px;font-weight:700}
 .sgn-modes{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
 .sgn-modes .sgn-btn{border-color:var(--sgn-border)}
-.sgn-marked,.sgn-quiet,.sgn-status{margin:6px 0 0;color:var(--sgn-quiet);font-size:13px}
+.sgn-marked,.sgn-quiet,.sgn-status,.sgn-privacy{margin:6px 0 0;color:var(--sgn-quiet);font-size:13px}
+.sgn-about{margin:0 0 8px;padding:4px 8px;border:1px solid var(--sgn-border);border-radius:6px;font-size:12px;color:var(--sgn-quiet);overflow-wrap:anywhere}
+.sgn-form{display:inline-block;margin:6px 0 0;color:var(--sgn-text);font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.sgn-panel textarea::placeholder{color:var(--sgn-quiet);opacity:1}
 .sgn-status{color:var(--sgn-text)}
 .sgn-status:empty{display:none}
 .sgn-panel label{display:block;margin:10px 0 4px;font-weight:600}
 .sgn-panel textarea{display:block;width:100%;min-height:84px;resize:vertical;padding:6px 8px;border:1px solid var(--sgn-border);
   border-radius:6px;font:inherit;color:var(--sgn-text);background:transparent}
-.sgn-actions{display:flex;gap:8px;margin-top:10px}
-.sgn-panel--compact{width:352px;padding:10px 12px}
+.sgn-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.sgn-actions .sgn-btn{flex:0 0 auto}
+.sgn-panel--compact{width:372px;padding:10px 12px}
 .sgn-panel--compact h2{margin-bottom:6px}
 .sgn-panel--compact .sgn-modes{flex-wrap:nowrap;gap:4px;margin-bottom:4px}
 .sgn-panel--compact .sgn-modes .sgn-btn{padding:3px 7px;font-size:13px}
@@ -339,7 +410,7 @@ const overlap = (a, b) =>
   Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 
 /** Adds the tool to the page. Safe to call twice. */
-export function mount(win) {
+export function mount(win, { panelOnly = false } = {}) {
   if (current) return current;
   const doc = win.document;
   const words = () => WORDS[pageLocale(doc, win.location.search)];
@@ -351,10 +422,13 @@ export function mount(win) {
   const flag = el(doc, 'button', { type: 'button', className: 'sgn-btn' }, { 'aria-expanded': 'false', 'aria-controls': 'sgn-panel' });
   const off = el(doc, 'button', { type: 'button', className: 'sgn-btn' });
   bar.append(flag, off);
+  // Opened from a tour's step card, the tool is the panel alone: no tab on the edge, and closing it removes the tool.
+  bar.hidden = panelOnly;
 
   const panel = el(doc, 'div', { className: 'sgn-panel', id: 'sgn-panel', hidden: true },
     { role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'sgn-title', 'data-undim': '' });
   const title = el(doc, 'h2', { id: 'sgn-title' });
+  const about = el(doc, 'p', { className: 'sgn-about', hidden: true }, { 'data-sgn': 'about' });
   const modes = el(doc, 'div', { className: 'sgn-modes' }, { role: 'group' });
   const spotBtn = el(doc, 'button', { type: 'button', className: 'sgn-btn' }, { 'aria-pressed': 'false' });
   const areaBtn = el(doc, 'button', { type: 'button', className: 'sgn-btn' }, { 'aria-pressed': 'false' });
@@ -363,18 +437,22 @@ export function mount(win) {
   const marked = el(doc, 'p', { className: 'sgn-marked' });
   const label = el(doc, 'label', { htmlFor: 'sgn-note' });
   const note = el(doc, 'textarea', { id: 'sgn-note', maxLength: NOTE_MAX, rows: 4 }, { autocomplete: 'off' });
+  const privacy = el(doc, 'p', { className: 'sgn-privacy', id: 'sgn-privacy' });
+  note.setAttribute('aria-describedby', 'sgn-privacy');
   const actions = el(doc, 'div', { className: 'sgn-actions' });
-  // Save flag exists only in a window that hands the page a save function before it loads. The public site
-  // has none, so there the tool copies and nothing else.
+  // Submit feedback sends only in a window that hands the page a save function before it loads (a private
+  // window on the team's own computer). On the public site it copies the feedback and opens the public feedback form; without a form it copies.
   const saver = typeof win.__sgtSave === 'function' ? win.__sgtSave : null;
-  const saveBtn = saver ? el(doc, 'button', { type: 'button', className: 'sgn-btn sgn-btn--solid' }) : null;
-  const copyBtn = el(doc, 'button', { type: 'button', className: saver ? 'sgn-btn' : 'sgn-btn sgn-btn--solid' });
-  const closeBtn = el(doc, 'button', { type: 'button', className: 'sgn-btn' });
-  actions.append(...(saveBtn ? [saveBtn] : []), copyBtn, closeBtn);
+  const form = saver ? '' : FEEDBACK_FORM_URL;
+  const submitBtn = el(doc, 'button', { type: 'button', className: 'sgn-btn sgn-btn--solid' }, { 'data-sgn': 'submit' });
+  const copyBtn = el(doc, 'button', { type: 'button', className: 'sgn-btn' }, { 'data-sgn': 'copy' });
+  const closeBtn = el(doc, 'button', { type: 'button', className: 'sgn-btn' }, { 'data-sgn': 'close' });
+  actions.append(submitBtn, copyBtn, closeBtn);
   const status = el(doc, 'p', { className: 'sgn-status' }, { role: 'status', 'aria-live': 'polite' });
+  const formLink = form ? el(doc, 'a', { className: 'sgn-form', href: form, target: '_blank', rel: 'noopener noreferrer', hidden: true }, { 'data-sgn': 'form' }) : null;
   const fallback = el(doc, 'textarea', { className: 'sgn-fallback', readOnly: true, hidden: true }, { autocomplete: 'off' });
   const quiet = el(doc, 'p', { className: 'sgn-quiet' });
-  panel.append(title, modes, marked, label, note, actions, status, fallback, quiet);
+  panel.append(title, about, modes, marked, label, note, privacy, actions, status, ...(formLink ? [formLink] : []), fallback, quiet);
 
   const outline = el(doc, 'div', { className: 'sgn-box sgn-outline', hidden: true }, { 'aria-hidden': 'true' });
   const layer = el(doc, 'div', { className: 'sgn-layer', hidden: true, tabIndex: 0 },
@@ -385,29 +463,40 @@ export function mount(win) {
   layer.append(hint, preview, cross);
   root.append(outline, bar, panel, layer);
 
-  const s = { mode: '', mark: null, component: 'unknown', cross: null, anchor: null, pointer: null, side: 'bottom-left', copies: 0, hintKey: 'hintSpot' };
+  const s = { mode: '', mark: null, component: 'unknown', cross: null, anchor: null, pointer: null, side: 'bottom-left', copies: 0, hintKey: 'hintSpot', dock: null };
 
   function relabel() {
     const W = words();
     root.setAttribute('lang', pageLocale(doc, win.location.search));
-    flag.textContent = W.flag;
+    flag.textContent = W.tab;
     off.textContent = W.off;
     bar.setAttribute('aria-label', W.title);
     title.textContent = W.title;
+    showAbout();
     modes.setAttribute('aria-label', W.modes);
     spotBtn.textContent = W.spot;
     areaBtn.textContent = W.area;
     wholeBtn.textContent = W.whole;
     label.textContent = W.note;
+    note.placeholder = W.placeholder;
+    privacy.textContent = W.privacy;
+    submitBtn.textContent = W.submit;
     copyBtn.textContent = W.copy;
-    if (saveBtn) saveBtn.textContent = W.save;
     closeBtn.textContent = W.close;
-    quiet.textContent = saver ? W.quietSave : W.quiet;
+    if (formLink) formLink.textContent = `${W.openForm} ↗`;
+    quiet.textContent = saver ? W.quietSave : form ? W.quiet : W.quietNoForm;
     layer.setAttribute('aria-label', W.layer);
     fallback.setAttribute('aria-label', W.fallback);
     hint.textContent = W[s.hintKey];
     showMarked();
     if (status.dataset.key) status.textContent = wordFor(W, status.dataset.key, status.dataset.arg);
+  }
+  /** The read-only line saying which tour and step the feedback is about; hidden outside a tour. */
+  function showAbout() {
+    const c = tourContext(win);
+    const text = c ? words().about({ ...c, title: clip(c.title), path: shortPath(pagePath(win.location)) }) : '';
+    if (about.textContent !== text) about.textContent = text;
+    about.hidden = !c;
   }
   const wordFor = (W, key, arg) => (typeof W[key] === 'function' ? W[key](arg || '') : W[key]);
   /** Scrolls only the panel (never the page) so a line that just changed is in its visible part. */
@@ -450,7 +539,8 @@ export function mount(win) {
   // Where the panel may sit. A running tour's rings and prompts are never covered, in any state of the panel
   // (after marking, after Copy, with the copy fallback open): each spot is measured for the height it has free of
   // them, full size first, then compact. A panel taller than its free height scrolls inside; if no spot has
-  // usable room the panel folds away (the note is kept) until the Flag issue tab is pressed again.
+  // usable room the panel folds away (the feedback is kept) until the Feedback tab is pressed again. Opened from a
+  // tour card, the panel first tries to stand right beside that card, so the step stays in view.
   const SPOTS = ['bottom-left', 'top-left', 'bottom-right', 'top-right', 'top-centre', 'bottom-centre'];
   const GAP = 8;
   const MIN_HEIGHT = 120;
@@ -502,13 +592,50 @@ export function mount(win) {
       ...tourBoxes().map((r) => [r.left, r.top, r.width, r.height].map(Math.round).join(','))].join('|');
     if (key === layoutKey) return;
     layoutKey = key;
+    showAbout();
     placeBar();
     placePanel();
+  }
+
+  /** Beside the tour card it was opened from: right, left, below or above, clear of every ring, prompt and card. */
+  function dockSpot(obstacles) {
+    // The tour may move on while the panel is open (Next in the card); the panel follows the card on screen now.
+    if (s.dock && !s.dock.isConnected) s.dock = doc.querySelector('.sgt-root .sgt-tip--main[data-placed], .sgt-root .sgt-card');
+    const card = s.dock;
+    if (!card || !card.isConnected) return null;
+    const c = card.getBoundingClientRect();
+    if (!c.width || !c.height) return null;
+    panel.classList.remove('sgn-panel--compact');
+    panel.style.width = '';
+    const box = panel.getBoundingClientRect();
+    const w = win.innerWidth;
+    const h = win.innerHeight;
+    const fitTop = (top) => Math.max(56, Math.min(top, h - 16 - box.height));
+    const tries = [
+      { left: c.right + GAP, top: fitTop(c.top) },
+      { left: c.left - GAP - box.width, top: fitTop(c.top) },
+      { left: Math.max(16, Math.min(c.left, w - 16 - box.width)), top: c.bottom + GAP },
+      { left: Math.max(16, Math.min(c.left, w - 16 - box.width)), top: c.top - GAP - box.height },
+    ];
+    for (const t of tries) {
+      const r = { left: t.left, top: t.top, right: t.left + box.width, bottom: t.top + box.height };
+      if (r.left < 16 || r.right > w - 16 || r.top < 56 || r.bottom > h - 16) continue;
+      if (obstacles.some((o) => o.left < r.right + GAP && o.right > r.left - GAP && o.top < r.bottom + GAP && o.bottom > r.top - GAP)) continue;
+      return t;
+    }
+    return null;
   }
 
   function placePanel() {
     if (panel.hidden) return;
     const obstacles = tourBoxes();
+    const docked = dockSpot(obstacles);
+    if (docked) {
+      panel.style.maxHeight = '';
+      panel.style.left = `${Math.round(docked.left)}px`;
+      panel.style.top = `${Math.round(docked.top)}px`;
+      return;
+    }
     const order = [s.side, ...SPOTS.filter((spot) => spot !== s.side)];
     const keepScroll = panel.scrollTop;
     panel.style.maxHeight = '';
@@ -708,16 +835,29 @@ export function mount(win) {
   });
   closeBtn.addEventListener('click', () => {
     clearAll();
+    if (panelOnly) {
+      // Back to the tour card the panel was opened from; the tour is on the same step.
+      const back = s.dock;
+      unmount(win, false);
+      back?.querySelector?.('[data-sgt="feedback"], [data-sgt="end-feedback"]')?.focus({ preventScroll: true });
+      return;
+    }
     collapse();
     flag.focus({ preventScroll: true });
   });
-  copyBtn.addEventListener('click', () => {
-    if (!note.value.trim()) {
-      say('empty');
-      note.focus({ preventScroll: true });
-      return;
-    }
+  /** The text to copy or send, or null after saying why it cannot go as it is. */
+  function ready() {
     const text = snapshot(win, s.mark, s.component, note.value);
+    const why = refusal(note.value, text);
+    if (why) {
+      say(why);
+      note.focus({ preventScroll: true });
+      return null;
+    }
+    return text;
+  }
+  /** Copies inside the click; `then(true|false)` once the browser answers. The fallback box opens on refusal. */
+  function copy(text, after) {
     const attempt = (s.copies += 1);
     const stillCurrent = () => attempt === s.copies && current?.root === root;
     let pending = null;
@@ -732,33 +872,51 @@ export function mount(win) {
       fallback.hidden = false;
       fallback.focus({ preventScroll: true });
       fallback.select();
-      say('blocked');
+      after(false);
       reveal(status, fallback);
     };
     if (!pending || typeof pending.then !== 'function') return refused();
     pending.then(() => {
       if (!stillCurrent()) return;
       fallback.hidden = true;
-      say('copied');
+      after(true);
     }, refused);
+  }
+  copyBtn.addEventListener('click', () => {
+    const text = ready();
+    if (text !== null) copy(text, (ok) => say(ok ? 'copied' : 'blocked'));
   });
-  saveBtn?.addEventListener('click', () => {
-    if (!note.value.trim()) {
-      say('empty');
-      note.focus({ preventScroll: true });
-      return;
-    }
-    if (saveBtn.getAttribute('aria-busy') === 'true') return;
-    const text = snapshot(win, s.mark, s.component, note.value);
+  submitBtn.addEventListener('click', () => {
+    if (saver) return send();
+    const text = ready();
+    if (text === null) return;
+    if (!form) return copy(text, (ok) => say(ok ? 'cantSend' : 'blocked'));
+    copy(text, (ok) => {
+      if (formLink) formLink.hidden = false;
+      if (!ok) return say('blocked');
+      // The form opens in a new tab only once the text is on the clipboard; the link stays for a blocked pop-up.
+      try {
+        win.open(form, '_blank', 'noopener,noreferrer');
+      } catch {
+        /* the link below opens it */
+      }
+      say('opened');
+      reveal(status, formLink || status);
+    });
+  });
+  function send() {
+    const text = ready();
+    if (text === null) return;
+    if (submitBtn.getAttribute('aria-busy') === 'true') return;
     const attempt = (s.copies += 1);
     const stillCurrent = () => attempt === s.copies && current?.root === root;
     const nonce = win.crypto?.randomUUID ? win.crypto.randomUUID() : '';
     const mark = s.mark ? { x: s.mark.x, y: s.mark.y, w: s.mark.w || 1, h: s.mark.h || 1 } : null;
-    saveBtn.setAttribute('aria-busy', 'true');
+    submitBtn.setAttribute('aria-busy', 'true');
     fallback.hidden = true;
     say('saving');
     const done = (key, arg) => {
-      saveBtn.removeAttribute('aria-busy');
+      submitBtn.removeAttribute('aria-busy');
       if (stillCurrent()) say(key, String(arg || '').slice(0, 160));
     };
     let pending;
@@ -772,7 +930,7 @@ export function mount(win) {
       else if (result && typeof result.id === 'string' && result.id) done('kept', result.id);
       else done('unsaved', result && typeof result.error === 'string' ? result.error : '');
     }, () => done('unsaved', ''));
-  });
+  }
   off.addEventListener('click', () => unmount(win, true));
 
   const onResize = () => follow();
@@ -803,6 +961,13 @@ export function mount(win) {
   watchTour();
   current = {
     root,
+    /** Opens the panel beside a tour card (or where it usually stands) and puts the keyboard in the feedback box. */
+    open(card) {
+      s.dock = card && card.isConnected ? card : null;
+      showAbout();
+      openPanel();
+      note.focus({ preventScroll: true });
+    },
     teardown() {
       s.copies += 1;
       win.removeEventListener('resize', onResize);
@@ -836,4 +1001,11 @@ export function unmount(win, remember) {
   } catch {
     /* nothing to tidy */
   }
+}
+
+/** Feedback from a tour card: opens the panel docked beside the card, mounting the panel alone if the tool is off. */
+export function openFeedback(win, { anchor } = {}) {
+  const tool = current || mount(win, { panelOnly: true });
+  tool.open(anchor);
+  return tool;
 }

@@ -514,9 +514,9 @@ async function optionalToolKeepsClear(browser) {
 }
 
 /**
- * Save flag appears only where the opening window hands the page a save function before it loads. Without one the panel
- * has Copy note and Close only; with a stand-in function the button appears, saving shows the receipt it returns, and
- * the text it was given is exactly what Copy note puts on the clipboard.
+ * Submit feedback sends only where the opening window hands the page a save function before it loads: there it shows
+ * the receipt, and the text it sent is exactly what Copy feedback puts on the clipboard. Without one (the public site)
+ * Submit feedback copies the same text and then opens the public feedback form in a new tab, with a link as well.
  */
 async function optionalToolSave(browser) {
   const key = 'optional tool save';
@@ -526,6 +526,10 @@ async function optionalToolSave(browser) {
   for (const withSaver of [false, true]) {
     const context = await browser.newContext({ viewport: { width, height }, locale: 'en-AU', timezoneId: 'Australia/Sydney', colorScheme: 'light' });
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.origin });
+    await context.addInitScript(() => {
+      window.__opened = [];
+      window.open = (url, target, features) => { window.__opened.push([String(url), target, features]); return null; };
+    });
     if (withSaver)
       await context.addInitScript(() => {
         window.__savedNotes = [];
@@ -537,17 +541,37 @@ async function optionalToolSave(browser) {
       await page.waitForSelector('[data-ink-root] .sgn-bar button', { timeout: 30000 });
       await page.locator('[data-ink-root] .sgn-bar button').first().click();
       const labels = await page.locator('[data-ink-root] .sgn-actions button').allTextContents();
-      const expected = withSaver ? ['Save flag', 'Copy note', 'Close'] : ['Copy note', 'Close'];
+      const expected = ['Submit feedback', 'Copy feedback', 'Close'];
       if (labels.join('|') !== expected.join('|')) {
         problems.push(`${withSaver ? 'with' : 'without'} a save function the buttons are ${labels.join(', ') || 'missing'}`);
         continue;
       }
-      if (!withSaver) continue;
+      const shown = await page.locator('[data-ink-root]').innerText();
+      if (/flag|Copy note/i.test(shown)) problems.push('the panel still says flag or note');
+      if (!shown.includes("Your feedback goes to the SenditGo team. Please don't include personal details.")) problems.push('no privacy line');
       await page.locator('#sgn-note').fill('smoke check note');
-      await page.locator('[data-ink-root] .sgn-actions button', { hasText: 'Save flag' }).click();
-      await page.waitForFunction(() => document.querySelector('[data-ink-root] .sgn-status')?.textContent === 'Saved · smoke-receipt', null, { timeout: 5000 });
+      if (!withSaver) {
+        await page.locator('[data-ink-root] [data-sgn="submit"]').click();
+        await page.waitForFunction(() => /^Copied\. Paste it into the feedback form/.test(document.querySelector('[data-ink-root] .sgn-status')?.textContent || ''), null, { timeout: 5000 });
+        const opened = await page.evaluate(() => window.__opened);
+        const copied = await page.evaluate(() => navigator.clipboard.readText());
+        const linkShown = await page.locator('[data-ink-root] [data-sgn="form"]').isVisible();
+        if (opened.length !== 1 || !/^https:\/\/[a-z0-9-]+\.notion\.site\/[0-9a-f]{32}$/.test(opened[0][0])) problems.push(`the form opened ${opened.length} times (${opened.map((o) => o[0]).join(', ')})`);
+        else if (!/noopener/.test(opened[0][2] || '')) problems.push('the form opens without noopener');
+        if (!copied.includes('smoke check note') || !copied.startsWith('Page: ')) problems.push('Submit feedback did not copy the feedback with its context');
+        if (!linkShown) problems.push('no link to the form after Submit feedback');
+        // A refused text is neither copied nor sent.
+        await page.locator('#sgn-note').fill('write to me at someone@example.com');
+        await page.locator('[data-ink-root] [data-sgn="submit"]').click();
+        await page.waitForFunction(() => /without email/.test(document.querySelector('[data-ink-root] .sgn-status')?.textContent || ''), null, { timeout: 5000 });
+        if ((await page.evaluate(() => window.__opened.length)) !== 1) problems.push('a refused text still opened the form');
+        continue;
+      }
+      await page.locator('[data-ink-root] [data-sgn="submit"]').click();
+      await page.waitForFunction(() => document.querySelector('[data-ink-root] .sgn-status')?.textContent === 'Thanks, feedback sent. · smoke-receipt', null, { timeout: 5000 });
       const saved = await page.evaluate(() => window.__savedNotes);
-      await page.locator('[data-ink-root] .sgn-actions button', { hasText: 'Copy note' }).click();
+      if ((await page.evaluate(() => window.__opened.length)) !== 0) problems.push('a page with a save function opened the public form');
+      await page.locator('[data-ink-root] [data-sgn="copy"]').click();
       await page.waitForFunction(() => document.querySelector('[data-ink-root] .sgn-status')?.textContent === 'Copied.', null, { timeout: 5000 });
       const copied = await page.evaluate(() => navigator.clipboard.readText());
       if (saved.length !== 1) problems.push(`the save function was called ${saved.length} times`);
@@ -565,9 +589,67 @@ async function optionalToolSave(browser) {
   if (problems.length) fail(key, problems.join('; '));
   else {
     passes.push(key);
-    console.log(`ok   ${key}: no Save flag without a save function; with one it saves exactly the copied text and shows the receipt`);
+    console.log(`ok   ${key}: public: Submit feedback copies and opens the form; with a save function it sends exactly the copied text and shows the receipt`);
   }
   return { key, ok: !problems.length, reached: problems.length ? 0 : 2, steps: 2, branches: ['without a save function', 'with a save function'] };
+}
+
+/**
+ * Feedback inside a tour (20 Dec 2026): the step card's Feedback button opens the panel beside the card, with the
+ * tour and step it is about, never over the card or the highlighted control, and the tour stays on the same step.
+ * Copy feedback carries the tour lines; Close removes the panel and the keyboard returns to the card.
+ */
+async function tourFeedback(browser, theme) {
+  const tour = tours.find((t) => t.id === 'dispatcher-day') || tours[0];
+  const key = `tour feedback · ${theme}`;
+  const problems = [];
+  const context = await browser.newContext({ viewport: { width, height }, locale: 'en-AU', timezoneId: 'Australia/Sydney', colorScheme: theme });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.origin });
+  const page = await context.newPage();
+  try {
+    await page.goto(tourUrl(tour, false), { waitUntil: 'load' });
+    const tip = page.locator(`${rootSelector} .sgt-tip--main[data-placed]`);
+    await tip.waitFor({ timeout: 30000 });
+    const before = await page.evaluate(() => JSON.stringify(window.SenditGoTour.current()));
+    const button = tip.locator('[data-sgt="feedback"]');
+    if ((await button.innerText()).trim() !== 'Feedback') problems.push('no Feedback button in the step card');
+    await button.click();
+    const panel = page.locator('[data-ink-root] .sgn-panel');
+    await panel.waitFor({ state: 'visible', timeout: 15000 });
+    await page.waitForTimeout(500);
+    const about = await page.locator('[data-ink-root] [data-sgn="about"]').innerText();
+    if (about !== `About: ${tour.title} · step 1 of ${tour.steps.length} · /?tour=${tour.id}`) problems.push(`the context line reads "${about}"`);
+    const overlap = await page.evaluate(() => {
+      const p = document.querySelector('[data-ink-root] .sgn-panel').getBoundingClientRect();
+      const hit = (r) => r.width > 0 && r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top;
+      return [...document.querySelectorAll('.sgt-root .sgt-ring[data-placed], .sgt-root .sgt-tip[data-placed]')].filter((n) => hit(n.getBoundingClientRect())).length;
+    });
+    if (overlap) problems.push(`the panel covers ${overlap} of the tour's cards or rings`);
+    if (await page.locator('[data-ink-root] .sgn-bar').isVisible()) problems.push('the edge tab appeared');
+    await page.locator('#sgn-note').fill('tour smoke feedback');
+    await page.locator('[data-ink-root] [data-sgn="copy"]').click();
+    await page.waitForFunction(() => document.querySelector('[data-ink-root] .sgn-status')?.textContent === 'Copied.', null, { timeout: 5000 });
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    if (!copied.includes(`Tour: ${tour.id} · `) || !copied.includes(`Step: 1 of ${tour.steps.length}`)) problems.push('the copied text has no tour or step line');
+    if (/@|user ?id|email/i.test(copied.replace('tour smoke feedback', ''))) problems.push('the copied context carries personal fields');
+    if ((await page.evaluate(() => JSON.stringify(window.SenditGoTour.current()))) !== before) problems.push('the tour moved while the panel was open');
+    await page.locator('[data-ink-root] [data-sgn="close"]').click();
+    if (await page.locator('[data-ink-root]').count()) problems.push('the panel stayed after Close');
+    if ((await page.evaluate(() => JSON.stringify(window.SenditGoTour.current()))) !== before) problems.push('the tour moved after Close');
+    const focused = await page.evaluate(() => document.activeElement?.getAttribute('data-sgt'));
+    if (focused !== 'feedback') problems.push(`after Close the keyboard is on ${focused || 'nothing'}, not the card`);
+    if (shots) await page.screenshot({ path: join(shots, `tour-feedback-${theme}-${width}.png`) }).catch(() => {});
+  } catch (error) {
+    problems.push(String(error).split('\n')[0]);
+  } finally {
+    await context.close();
+  }
+  if (problems.length) fail(key, problems.join('; '));
+  else {
+    passes.push(key);
+    console.log(`ok   ${key}: Feedback opens beside the card with its context, the tour stays on its step, Close returns to the card`);
+  }
+  return { key, ok: !problems.length, reached: problems.length ? 0 : 1, steps: 1, branches: ['open, copy, close'] };
 }
 
 /**
@@ -686,6 +768,7 @@ try {
     results.push(await replanBranches(browser));
   results.push(await optionalToolOff(browser));
   results.push(await optionalToolSave(browser));
+  for (const theme of themes) results.push(await tourFeedback(browser, theme));
   if (!only || ['order-status', 'roster'].some((id) => only.includes(id))) results.push(await optionalToolKeepsClear(browser));
   if (!PUBLIC_LOCALES.includes('zh-TW')) results.push(await publicLanguage(browser));
 } finally {

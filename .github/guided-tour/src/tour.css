@@ -745,3 +745,40 @@
 @media (min-width: 901px) {
   [data-testid="ed-board"]:has([data-testid="ed-pick-from-map"]) .ed-h { min-height: 54px; }
 }
+
+/* Feedback: a quiet text button in the step card's head, away from Next, and one link on the end card. */
+.sgt-tip__feedback {
+  margin-inline-start: auto;
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.sgt-language + .sgt-tip__feedback { margin-inline-start: 0; }
+.sgt-tip__feedback:hover { background: rgba(242, 247, 255, 0.16); }
+.sgt-tip__feedback:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.sgt-card__feedback { margin: 12px 0 0; }
+.sgt-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--sgt-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.sgt-link:focus-visible { outline: 2px solid var(--color-focus, #7db9ff); outline-offset: 2px; }
+@media (forced-colors: active) {
+  .sgt-tip__feedback, .sgt-link { color: LinkText; }
+}

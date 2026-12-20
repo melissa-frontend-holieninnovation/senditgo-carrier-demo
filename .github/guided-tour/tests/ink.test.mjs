@@ -241,12 +241,12 @@ function fullWindow({ search = '?tour=order-status&step=3&lang=zh-TW&ink=true&to
   };
 }
 
-test('note: every field is there, labels in English, the note exactly as typed', () => {
+test('note: every field is there, labels in English, the feedback exactly as typed', () => {
   const win = fullWindow();
   const typed = '  The <b>Assign</b> label is cut off\nsecond line ';
-  const text = snapshot(win, { x: 120, y: 340, w: 200, h: 60 }, 'os-row-S0170024 · "S0170024"', typed);
+  const text = snapshot(win, { x: 120, y: 340, w: 200, h: 60 }, 'os-row-S0170024 · "S0170024"', typed, new Date('2026-12-20T05:07:42Z'));
   const lines = text.split('\n');
-  assert.deepEqual(lines.slice(0, 8), [
+  assert.deepEqual(lines.slice(0, 9), [
     'Page: /senditgo-carrier-demo/run-management/order-status/?tour=order-status&step=3&lang=zh-TW',
     'Language: zh-TW',
     'Theme: dark',
@@ -254,9 +254,10 @@ test('note: every field is there, labels in English, the note exactly as typed',
     'Marked: area x 120, y 340, width 200, height 60 (CSS px)',
     'Component: os-row-S0170024 · "S0170024"',
     'Demo release: index-B9c7yWHQ.js',
-    'Note:',
+    'Time: 2026-12-20T05:07Z',
+    'Feedback:',
   ]);
-  assert.ok(text.endsWith(`Note:\n${typed}`), 'the note is copied as typed');
+  assert.ok(text.endsWith(`Feedback:\n${typed}`), 'the feedback is copied as typed');
   for (const leak of ['ink', 'token', 'pk.', 'secret', '#frag']) assert.ok(!lines[0].includes(leak), `page field leaks ${leak}`);
 });
 
@@ -355,7 +356,30 @@ test('component: a label that is itself editable, hidden or invisible, or sits i
 
 test('words: the tool speaks English and Taiwan Chinese, with the same keys', () => {
   assert.deepEqual(Object.keys(WORDS['zh-TW']).sort(), Object.keys(WORDS.en).sort());
-  assert.equal(WORDS.en.quiet, 'Nothing is sent or saved. Copy, then paste it where you need it.');
+  assert.equal(WORDS.en.title, 'Submit feedback');
+  assert.equal(WORDS.en.submit, 'Submit feedback');
+  assert.equal(WORDS.en.tab, 'Feedback');
+  assert.equal(WORDS.en.off, 'Done');
+  assert.equal(WORDS.en.copy, 'Copy feedback');
+  assert.equal(WORDS.en.placeholder, 'What got in your way?');
+  assert.equal(WORDS.en.cantSend, "Can't send from here. Copy it and paste it to your SenditGo contact.");
+  assert.equal(WORDS.en.saved('r1'), 'Thanks, feedback sent. · r1');
+  assert.equal(WORDS.en.privacy, "Your feedback goes to the SenditGo team. Please don't include personal details.");
+  assert.equal(WORDS['zh-TW'].title, '提交意見回饋');
+  assert.equal(WORDS['zh-TW'].tab, '意見回饋');
+  assert.equal(WORDS['zh-TW'].off, '完成');
+  assert.equal(WORDS['zh-TW'].copy, '複製意見回饋');
+  assert.equal(WORDS['zh-TW'].placeholder, '哪裡讓你卡住？');
+  assert.equal(WORDS['zh-TW'].cantSend, '這裡無法直接送出，請複製後貼給你的 SenditGo 聯絡人。');
+  assert.ok(WORDS['zh-TW'].saved('r1').startsWith('已送出，謝謝你的回饋。'));
+  assert.equal(WORDS['zh-TW'].privacy, '你的意見會送給 SenditGo 團隊，請勿填寫個人資料。');
+  // The word "flag" (標記) is gone from everything a visitor reads.
+  const sample = { title: 'T', step: 2, total: 9, path: '/p/', x: 1, y: 2, w: 3, h: 4 };
+  for (const locale of ['en', 'zh-TW'])
+    for (const [key, value] of Object.entries(WORDS[locale])) {
+      const shown = typeof value === 'function' ? value(key === 'about' ? sample : key.startsWith('marked') ? sample : 'x') : value;
+      assert.doesNotMatch(shown, /flag|標記|備註|\bnote\b/i, `${locale}.${key}: ${shown}`);
+    }
   // No Simplified-only characters slipped in.
   for (const [key, value] of Object.entries(WORDS['zh-TW']))
     if (typeof value === 'string') assert.doesNotMatch(value, /[这个复记标设关闭输择画区发储时键]/, key);
@@ -470,7 +494,7 @@ test('words: the save lines read plainly in both languages and carry the receipt
     assert.ok(W.kept('c3d4').includes('c3d4'));
     assert.ok(W.unsaved('too long').includes('too long'));
     assert.ok(!W.unsaved('').includes('undefined'));
-    assert.equal(typeof W.save, 'string');
+    assert.equal(typeof W.submit, 'string');
     assert.equal(typeof W.quietSave, 'string');
   }
 });

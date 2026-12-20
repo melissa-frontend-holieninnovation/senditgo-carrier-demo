@@ -51,6 +51,9 @@ export const TEXT = {
   startAgain: 'Start again',
   close: 'Close',
   back: 'Back',
+  feedback: 'Feedback',
+  feedbackLabel: 'Give feedback on this step',
+  endFeedback: 'Give feedback on this tour',
 };
 
 /**
@@ -77,6 +80,9 @@ export const TEXT_ZH = {
   startAgain: '重新開始',
   close: '關閉',
   back: '上一步',
+  feedback: '意見回饋',
+  feedbackLabel: '對這個步驟提供意見',
+  endFeedback: '對這個導覽提供意見',
 };
 
 /**
@@ -199,6 +205,8 @@ export function createTourRunner({
   win = window,
   basePath = '/',
   setProfileLanguage,
+  // Opens the feedback panel beside the given tour card. It never starts, advances, restarts or ends the tour.
+  onFeedback,
 }) {
   const doc = win.document;
   let state = null;
@@ -526,6 +534,7 @@ export function createTourRunner({
         `<div class="sgt-tip__head"><span class="sgt-tip__count">${W.count(stepNumber, total)}</span>` +
         (speaksChinese(state.tour) ?
           `<button type="button" class="sgt-language" data-sgt="language" lang="${state.locale==='zh-TW'?'en':'zh-TW'}" aria-label="${state.locale==='zh-TW'?'Switch page and guide to English':'將畫面和導覽切換為繁體中文'}">${state.locale==='zh-TW'?'English':'繁體中文'}</button>` : '') +
+        (onFeedback ? `<button type="button" class="sgt-tip__feedback" data-sgt="feedback" aria-label="${W.feedbackLabel}">${W.feedback}</button>` : '') +
         `<button type="button" class="sgt-tip__close" data-sgt="leave" aria-label="${W.leave}"><span aria-hidden="true">×</span></button></div>` +
         `<p class="sgt-tip__text" id="${textId}">${richText(text)}</p>${
           clickStep
@@ -539,6 +548,7 @@ export function createTourRunner({
       tip
         .querySelector('[data-sgt="leave"]')
         .addEventListener('click', () => stop());
+      tip.querySelector('[data-sgt="feedback"]')?.addEventListener('click', () => askFeedback(tip));
       tip.querySelector('[data-sgt="language"]')?.addEventListener('click', () => {
         state.readIn = locale() === 'zh-TW' ? 'en' : 'zh-TW';
         setPageLanguage(win, state.readIn);
@@ -823,6 +833,7 @@ export function createTourRunner({
       'end',
       `<h2 class="sgt-card__heading" id="sgt-end-title">${richText(end.title)}</h2>` +
         `<p class="sgt-card__text">${richText(end.text)}</p>` +
+        (onFeedback ? `<p class="sgt-card__feedback"><button type="button" class="sgt-link" data-sgt="end-feedback">${TEXT.endFeedback}</button></p>` : '') +
         '<div class="sgt-card__actions">' +
         `<button type="button" class="sgt-btn sgt-btn--ghost" data-sgt="restart">${TEXT.startAgain}</button>` +
         `<button type="button" class="sgt-btn sgt-btn--solid" data-sgt="close">${TEXT.close}</button></div>`,
@@ -836,10 +847,37 @@ export function createTourRunner({
         card
           .querySelector('[data-sgt="restart"]')
           .addEventListener('click', () => restart());
+        card.querySelector('[data-sgt="end-feedback"]')?.addEventListener('click', () => askFeedback(card));
         if (!toolHasFocus(doc)) card.querySelector('[data-sgt="close"]').focus({ preventScroll: true });
       }
     );
     setPhase('end', `${end.title}. ${end.text}`);
+  }
+
+  /** Hands the card to the feedback panel; nothing about the tour changes. */
+  function askFeedback(anchor) {
+    if (!state || !onFeedback) return;
+    try {
+      const pending = onFeedback({ anchor });
+      if (pending && typeof pending.catch === 'function') pending.catch(() => {});
+    } catch {
+      /* feedback is optional; the tour carries on */
+    }
+  }
+
+  /** What the feedback panel says the feedback is about. Read-only; no personal data. */
+  function context() {
+    if (!state) return null;
+    const total = state.tour.steps.length;
+    const main = state.ended ? null : state.tour.steps[state.index]?.prompts[0];
+    return {
+      tourId: state.tour.id,
+      title: say(state.tour, 'title'),
+      step: state.ended ? null : state.index + 1,
+      total,
+      label: main ? say(main, 'label') || '' : '',
+      ended: state.ended,
+    };
   }
 
   function restart() {
@@ -1200,6 +1238,7 @@ export function createTourRunner({
       const tour = findTour(tours, id);
       return tour ? urlFor(tour, 1) : null;
     },
+    context,
     current: () =>
       state
         ? {

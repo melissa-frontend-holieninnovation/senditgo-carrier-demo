@@ -1,0 +1,222 @@
+// Feedback inside a tour (20 Dec 2026): the step card's Feedback button, the end card's link, the context the panel
+// shows and copies, the refusals, and the one public form address. The tour itself must not notice any of it.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+import { createTourRunner } from '../src/engine.js';
+import { FEEDBACK_FORM_URL } from '../src/feedback-form.js';
+import { composeNote, NOTE_MAX, refusal, shortPath, tourContext, tourLines, WORDS } from '../src/ink.js';
+
+// A stand-in page whose elements remember their listeners, so a button the engine wires can be pressed.
+function element(tag = 'div', made = []) {
+  const children = new Map();
+  const el = {
+    tagName: tag.toUpperCase(),
+    style: { setProperty() {} },
+    dataset: {},
+    attributes: {},
+    listeners: {},
+    className: '',
+    textContent: '',
+    innerHTML: '',
+    tabIndex: 0,
+    isConnected: true,
+    setAttribute(name, value) { this.attributes[name] = String(value); },
+    getAttribute(name) { return this.attributes[name] ?? null; },
+    removeAttribute(name) { delete this.attributes[name]; },
+    hasAttribute(name) { return name in this.attributes; },
+    toggleAttribute(name, on) { if (on) this.attributes[name] = ''; else delete this.attributes[name]; },
+    append() {},
+    appendChild(node) { return node; },
+    remove() { this.isConnected = false; },
+    before() {},
+    addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); },
+    contains(node) { return node === this; },
+    // Only what the markup really has: a [data-sgt="x"] lookup finds a button only when the html carries it.
+    querySelector(selector) {
+      const want = /data-sgt="([\w-]+)"/.exec(selector)?.[1];
+      if (want && !this.innerHTML.includes(`data-sgt="${want}"`)) return null;
+      if (!children.has(selector)) children.set(selector, element('button', made));
+      return children.get(selector);
+    },
+    querySelectorAll() { return []; },
+    getBoundingClientRect() { return { left: 0, top: 0, width: 0, height: 0 }; },
+    getAnimations() { return []; },
+    focus() {},
+    get offsetWidth() { return 0; },
+    get offsetHeight() { return 0; },
+  };
+  made.push(el);
+  return el;
+}
+
+function page() {
+  const made = [];
+  const events = [];
+  const body = element('body', made);
+  const html = element('html', made);
+  html.lang = 'en';
+  const doc = {
+    body,
+    documentElement: html,
+    activeElement: body,
+    createElement: (tag) => element(tag, made),
+    createElementNS: (_, tag) => element(tag, made),
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+  const win = {
+    document: doc,
+    innerWidth: 1440,
+    innerHeight: 900,
+    location: { href: 'http://x/base/', pathname: '/base/', search: '', assign(url) { win.assigned = url; } },
+    history: { state: null, replaceState() {} },
+    URLSearchParams,
+    CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
+    PopStateEvent: class { constructor(type) { this.type = type; } },
+    dispatchEvent(event) { events.push(event); return true; },
+    addEventListener() {},
+    removeEventListener() {},
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame() {},
+    getComputedStyle: () => ({ visibility: 'visible', position: 'static', overflowX: 'visible', overflowY: 'visible', display: 'block' }),
+    setTimeout: (fn) => fn(),
+  };
+  return { win, doc, made, events };
+}
+
+const tour = {
+  id: 'sample',
+  title: 'Sample tour',
+  steps: [
+    { route: '/', page: 'Home', advanceOn: 'next', prompts: [{ target: 'home-stats', label: 'Numbers', kind: 'callout', text: 'Numbers.' }] },
+    { route: '/', page: 'Home', advanceOn: 'next', prompts: [{ target: 'home-list', label: 'List', kind: 'callout', text: 'List.' }] },
+  ],
+  end: { title: 'Done', text: 'Done.' },
+};
+const mainTip = (made) => made.filter((el) => el.className === 'sgt-tip sgt-tip--main').at(-1);
+const endCard = (made) => made.filter((el) => String(el.className).startsWith('sgt-card sgt-card--end')).at(-1);
+
+test('tour card: a Feedback button sits in the head beside Leave tour, away from Next, only when feedback is wired', () => {
+  const off = page();
+  createTourRunner({ tours: [tour], win: off.win, basePath: '/base/' }).start('sample');
+  assert.ok(!mainTip(off.made).innerHTML.includes('data-sgt="feedback"'), 'no button without a feedback handler');
+
+  const on = page();
+  createTourRunner({ tours: [tour], win: on.win, basePath: '/base/', onFeedback() {} }).start('sample');
+  const markup = mainTip(on.made).innerHTML;
+  const head = markup.slice(0, markup.indexOf('</div>'));
+  assert.match(head, /data-sgt="feedback"[^>]*>Feedback<\/button><button[^>]*data-sgt="leave"/, 'Feedback is right before Leave tour, in the head');
+  assert.ok(!head.includes('data-sgt="next"'), 'Next is not in the head');
+});
+
+test('tour card: pressing Feedback hands over the card and changes nothing about the tour', () => {
+  const asked = [];
+  const { win, made, events } = page();
+  const runner = createTourRunner({ tours: [tour], win, basePath: '/base/', onFeedback: (detail) => { asked.push(detail); } });
+  runner.start('sample');
+  runner.next();
+  const before = JSON.stringify(runner.current());
+  const eventsBefore = events.length;
+  const tip = mainTip(made);
+  const button = tip.querySelector('[data-sgt="feedback"]');
+  for (const fn of button.listeners.click) fn({});
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].anchor, tip, 'the panel is docked to this card');
+  assert.equal(JSON.stringify(runner.current()), before, 'same tour, same step, not ended');
+  assert.equal(events.length, eventsBefore, 'no start, stop or step event');
+  assert.equal(win.assigned, undefined, 'no navigation');
+});
+
+test('tour card: a feedback handler that throws or rejects does not stop the tour', () => {
+  for (const onFeedback of [() => { throw new Error('x'); }, () => Promise.reject(new Error('y'))]) {
+    const { win, made } = page();
+    const runner = createTourRunner({ tours: [tour], win, basePath: '/base/', onFeedback });
+    runner.start('sample');
+    const button = mainTip(made).querySelector('[data-sgt="feedback"]');
+    assert.doesNotThrow(() => button.listeners.click.forEach((fn) => fn({})));
+    assert.equal(runner.current().step, 1);
+  }
+});
+
+test('end card: one "Give feedback on this tour" link, wired to the same panel', () => {
+  const asked = [];
+  const { win, made } = page();
+  const runner = createTourRunner({ tours: [tour], win, basePath: '/base/', onFeedback: (d) => asked.push(d) });
+  runner.start('sample');
+  runner.next();
+  runner.next();
+  const card = endCard(made);
+  assert.equal((card.innerHTML.match(/data-sgt="end-feedback"/g) || []).length, 1);
+  assert.match(card.innerHTML, />Give feedback on this tour</);
+  card.querySelector('[data-sgt="end-feedback"]').listeners.click.forEach((fn) => fn({}));
+  assert.equal(asked[0].anchor, card);
+  assert.equal(runner.current().ended, true, 'still on the end card');
+});
+
+test('context: tour id, title, step of total and the step title; nothing else, and null outside a tour', () => {
+  const { win } = page();
+  const runner = createTourRunner({ tours: [tour], win, basePath: '/base/', onFeedback() {} });
+  assert.equal(runner.context(), null);
+  runner.start('sample');
+  runner.next();
+  assert.deepEqual(runner.context(), { tourId: 'sample', title: 'Sample tour', step: 2, total: 2, label: 'List', ended: false });
+  runner.next();
+  assert.deepEqual(runner.context(), { tourId: 'sample', title: 'Sample tour', step: null, total: 2, label: '', ended: true });
+  runner.stop();
+  assert.equal(runner.context(), null);
+});
+
+test('copied text: tour and step lines follow the page line; no name, email or account field exists', () => {
+  const text = composeNote({
+    page: '/roster/?tour=roster', tour: { tourId: 'roster', title: 'Who works when: the Roster', step: 2, total: 9, label: 'Roster view' },
+    language: 'en', theme: 'dark', width: 1440, height: 900, mark: null, component: 'roster-view', release: 'index-x.js',
+    time: '2026-12-20T05:07Z', text: 'The week label is cut off',
+  });
+  const lines = text.split('\n');
+  assert.deepEqual(lines.slice(0, 3), ['Page: /roster/?tour=roster', 'Tour: roster · Who works when: the Roster', 'Step: 2 of 9 · Roster view']);
+  const labels = lines.filter((line) => /^[A-Z][a-z ]+:/.test(line)).map((line) => line.split(':')[0]);
+  assert.deepEqual(labels, ['Page', 'Tour', 'Step', 'Language', 'Theme', 'Window', 'Marked', 'Component', 'Demo release', 'Time', 'Feedback']);
+  assert.deepEqual(tourLines(null), [], 'outside a tour there are no tour lines');
+  assert.deepEqual(tourLines({ tourId: 'x', title: 'T', step: null, total: 4, label: '' }), ['Tour: x · T', 'Step: end of the tour (4 steps)']);
+});
+
+test('context source: only the tour runner on the page, and only for a real tour id', () => {
+  assert.equal(tourContext({}), null);
+  assert.equal(tourContext({ SenditGoTour: { context: () => { throw new Error('x'); } } }), null);
+  assert.equal(tourContext({ SenditGoTour: { context: () => ({ tourId: 'made-up' }) } }), null);
+  assert.equal(tourContext({ SenditGoTour: { context: () => ({ tourId: 'roster', step: 1 }) } }).tourId, 'roster');
+});
+
+test('refusals: email addresses, credentials and links are refused, and the length is checked on the whole text', () => {
+  assert.equal(refusal('', ''), 'empty');
+  assert.equal(refusal('   ', ''), 'empty');
+  for (const bad of ['mail me at a.b@example.com', 'see https://example.com', 'www.example.com', 'password=hunter2', 'Bearer abc'])
+    assert.equal(refusal(bad, bad), 'refused', bad);
+  assert.equal(refusal('fine', 'x'.repeat(NOTE_MAX + 1)), 'tooLong');
+  assert.equal(refusal('The Assign button is hidden behind the map', 'short'), '');
+  for (const locale of ['en', 'zh-TW']) for (const key of ['empty', 'refused', 'tooLong']) assert.equal(typeof WORDS[locale][key], 'string');
+});
+
+test('public form: one address on the form host, and no key or token anywhere in the site code', () => {
+  assert.match(FEEDBACK_FORM_URL, /^https:\/\/[a-z0-9-]+\.notion\.site\/[0-9a-f]{32}$/);
+  const read = (name) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
+  for (const name of ['feedback-form.js', 'ink.js', 'engine.js', 'index.js']) {
+    const source = read(name);
+    assert.doesNotMatch(source, /secret_[A-Za-z0-9]|ntn_[A-Za-z0-9]|Bearer [A-Za-z0-9]|Authorization|\/v1\/(pages|blocks|databases)/, name);
+  }
+  // The only address in the panel's code path is the form's, and it lives in one file.
+  assert.equal((read('feedback-form.js').match(/https:\/\//g) || []).length, 1);
+  assert.ok(!read('ink.js').includes('notion.site'));
+});
+
+test('context line: paths are shown below the site folder', () => {
+  assert.equal(shortPath('/senditgo-carrier-demo/roster/?tour=roster', '/senditgo-carrier-demo/'), '/roster/?tour=roster');
+  assert.equal(shortPath('/senditgo-carrier-demo/', '/senditgo-carrier-demo/'), '/');
+  assert.equal(shortPath('/elsewhere/', '/senditgo-carrier-demo/'), '/elsewhere/');
+  assert.equal(shortPath('/roster/', '/'), '/roster/');
+  assert.equal(WORDS.en.about({ title: 'Roster', step: 2, total: 9, path: '/roster/' }), 'About: Roster · step 2 of 9 · /roster/');
+});
