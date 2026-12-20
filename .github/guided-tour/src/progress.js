@@ -133,6 +133,15 @@ export function welcomeAnswered(win) {
   }
 }
 
+/** Whether the welcome was answered, read only (no write probe): for checks that run often. */
+export function welcomeRecorded(win) {
+  try {
+    return Boolean(storageOf(win)?.getItem(WELCOME_KEY));
+  } catch {
+    return false;
+  }
+}
+
 export function answerWelcome(win, now = new Date()) {
   try {
     storageOf(win)?.setItem(WELCOME_KEY, JSON.stringify({ seen: true, at: minute(now) }));

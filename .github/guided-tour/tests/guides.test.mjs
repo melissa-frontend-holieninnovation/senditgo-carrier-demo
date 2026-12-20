@@ -210,10 +210,47 @@ test('a tour that starts on any page answers the welcome', async () => {
   assert.equal(welcomeAnswered(win), true);
 });
 
-test('index: any tour= in the address, even empty, keeps the welcome away', async () => {
+test('index: the welcome is watched by route; tour starts are heard before a linked tour starts', async () => {
   const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
-  assert.match(source, /maybeWelcome\(window, \{ tourRequested: params\.has\('tour'\), onHome,/);
-  assert.match(source, /const onHome = window\.location\.pathname === basePath/);
+  assert.match(source, /watchWelcome\(window, \{ isHome, start: startTour \}\)/);
+  assert.match(source, /const isHome = \(\) => window\.location\.pathname === basePath/);
   assert.ok(source.indexOf('watchTourStarts(window)') < source.indexOf('runner.start(requested'), 'listening before a linked tour starts');
+});
+
+test('welcome follows in-app navigation: off Home it goes without an answer, back on Home it returns, answered it stays gone', async () => {
+  const { watchWelcome } = await import('../src/guides.js');
+  const appended = [];
+  const node = () => { const n = { isConnected: false, children: [], append() {}, addEventListener(t, fn) { if (t === 'click') n.onclick = fn; }, setAttribute() {}, style: {}, remove() { n.isConnected = false; } }; return n; };
+  const doc = { documentElement: { getAttribute: () => 'en' }, body: { appendChild: (n) => { n.isConnected = true; appended.push(n); } }, createElement: () => node() };
+  let tick = null;
+  const win = Object.assign(browser(), {
+    document: doc, location: { pathname: '/base/', search: '' }, URLSearchParams,
+    addEventListener() {}, removeEventListener() {},
+    MutationObserver: class { constructor(fn) { tick = fn; } observe() {} disconnect() { tick = null; } },
+  });
+  const shown = () => appended.filter((n) => n.isConnected).length;
+  watchWelcome(win, { isHome: () => win.location.pathname === '/base/' });
+  assert.equal(shown(), 1, 'Home: the card');
+  win.location.pathname = '/base/run-management/route-planning/'; tick();
+  assert.equal(shown(), 0, 'Route Planning by the rail: no card');
+  assert.equal(welcomeAnswered(win), false, 'leaving Home is not an answer');
+  win.location.pathname = '/base/'; tick();
+  assert.equal(shown(), 1, 'Back on Home: the card again');
+  win.location.search = '?tour=roster'; tick();
+  assert.equal(shown(), 0, 'a tour in the address takes it down');
+  win.location.search = ''; tick();
+  assert.equal(shown(), 1);
+  answerWelcome(win); win.location.pathname = '/base/x/'; tick?.();
+  assert.equal(shown(), 0, 'answered: gone');
+  assert.equal(tick, null, 'and the watch stops');
+
+  // A plain visit that starts on a working page gets the card when it reaches Home in the app.
+  appended.length = 0;
+  const win2 = Object.assign(browser(), { document: doc, location: { pathname: '/base/roster/', search: '' }, URLSearchParams,
+    addEventListener() {}, removeEventListener() {}, MutationObserver: class { constructor(fn) { tick = fn; } observe() {} disconnect() { tick = null; } } });
+  watchWelcome(win2, { isHome: () => win2.location.pathname === '/base/' });
+  assert.equal(shown(), 0, 'Roster first: no card');
+  win2.location.pathname = '/base/'; tick();
+  assert.equal(shown(), 1, 'Home reached in the app: the card');
 });

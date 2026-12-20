@@ -12,7 +12,7 @@
 // on a working page a card in the corner can sit on the page's own action (Route Planning's Edit region at 1024 px).
 import { localeOf, PUBLIC_LOCALES } from './engine.js';
 import { registerGuideNode } from './guard.js';
-import { allProgress, answerWelcome, canKeepProgress, resetAllProgress, welcomeAnswered } from './progress.js';
+import { allProgress, answerWelcome, canKeepProgress, resetAllProgress, welcomeAnswered, welcomeRecorded } from './progress.js';
 import { tours } from './tours/index.js';
 
 export const GUIDE_WORDS = {
@@ -285,8 +285,9 @@ export function watchAccountCard(win, open) {
 }
 
 /** The first-visit card. Shown only on Home, when nothing was answered in this browser and the address starts no tour. */
-export function maybeWelcome(win, { tourRequested, onHome = true, start }) {
-  if (tourRequested || !onHome || welcomeAnswered(win)) return null;
+export function maybeWelcome(win, { tourRequested, onHome = true, start, storageChecked = false }) {
+  // storageChecked: the caller already knows storage works and the card is unanswered (no second write probe).
+  if (tourRequested || !onHome || (storageChecked ? welcomeRecorded(win) : welcomeAnswered(win))) return null;
   const doc = win.document;
   const locale = guideLocale(doc);
   const W = GUIDE_WORDS[locale];
@@ -299,12 +300,17 @@ export function maybeWelcome(win, { tourRequested, onHome = true, start }) {
   actions.append(skip, take);
   card.append(actions);
   let unregister = () => {};
-  const done = () => {
-    answerWelcome(win);
+  // Takes the card down without an answer (the visitor moved off Home): its listener and registration go with it.
+  const dispose = () => {
     card.remove();
     unregister();
     win.removeEventListener('senditgo-tour', onTour);
   };
+  const done = () => {
+    answerWelcome(win);
+    dispose();
+  };
+  card.dispose = dispose;
   // A tour that starts while the card is up takes its place (watchTourStarts records the answer on every page).
   const onTour = (event) => {
     if (event?.detail?.type === 'start') done();
@@ -318,6 +324,54 @@ export function maybeWelcome(win, { tourRequested, onHome = true, start }) {
   doc.body.appendChild(card);
   unregister = registerGuideNode(card);
   return card;
+}
+
+/**
+ * Keeps the first-visit card in step with the page the visitor is on, including the demo's own route changes (no
+ * reload) and Back and Forward: shown on Home while unanswered and no tour= is in the address, taken down anywhere
+ * else without counting as an answer. A route change redraws the page, so the check runs from a DOM observer before
+ * the next paint, and on popstate; it does work only when the address changed. Storage is probed once, at the start.
+ * Stops once the card is answered. Returns a function that stops it.
+ */
+export function watchWelcome(win, { isHome, start }) {
+  if (welcomeAnswered(win)) return () => {};
+  const doc = win.document;
+  let card = null;
+  let seen = '';
+  let stopped = false;
+  const tourInAddress = () => {
+    try {
+      return new win.URLSearchParams(win.location.search).has('tour');
+    } catch {
+      return true;
+    }
+  };
+  function check(force = false) {
+    if (stopped) return;
+    const where = `${win.location.pathname}${win.location.search}`;
+    if (!force && where === seen && (card === null || card.isConnected)) return;
+    seen = where;
+    if (welcomeRecorded(win)) return stop();
+    const wanted = isHome() && !tourInAddress();
+    if (wanted && !card?.isConnected) card = maybeWelcome(win, { tourRequested: false, onHome: true, start, storageChecked: true });
+    else if (!wanted && card) {
+      card.dispose(); // navigating away is not an answer
+      card = null;
+    }
+  }
+  const onChange = () => check();
+  const observer = win.MutationObserver ? new win.MutationObserver(onChange) : null;
+  observer?.observe(doc.body, { childList: true, subtree: true });
+  win.addEventListener('popstate', onChange);
+  function stop() {
+    stopped = true;
+    observer?.disconnect();
+    win.removeEventListener('popstate', onChange);
+    if (card?.isConnected) card.dispose();
+    card = null;
+  }
+  check(true);
+  return stop;
 }
 
 /** Every tour that really starts, on any page, counts as the answer to the welcome card. */

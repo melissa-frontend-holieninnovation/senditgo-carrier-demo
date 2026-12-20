@@ -729,6 +729,43 @@ async function guidesCheck(browser, theme) {
     if (await shown(page)) problems.push('the welcome card showed on Route Planning');
     await context.close();
 
+    // In-app navigation (no reload), Back and Forward: the card follows Home and never counts as an answer.
+    context = await fresh();
+    page = await context.newPage();
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(new URL('', base).href, { waitUntil: 'load' });
+    await page.locator('[data-sgt-guides="welcome"]').waitFor({ timeout: 15000 });
+    await page.locator('[data-testid="nav-run-management"]').first().click();
+    if (!page.url().includes('route-planning')) await page.locator('[data-testid="nav-child-route-planning"]').click();
+    await page.waitForSelector('[data-testid="rp-edit-region"]', { timeout: 30000 });
+    await page.waitForTimeout(800);
+    if (await shown(page)) problems.push('the welcome card stayed after moving to Route Planning in the app');
+    await page.locator('[data-testid="rp-edit-region"]').click({ timeout: 5000 }).catch(() => problems.push('Edit region could not be clicked after moving there in the app'));
+    await page.locator('[data-testid="nav-action"]').click();
+    await page.locator('[data-sgt-guides="welcome"]').waitFor({ timeout: 10000 }).catch(() => problems.push('the welcome card did not come back on Home'));
+    await page.locator('[data-testid="nav-run-management"]').first().click();
+    if (!page.url().includes('route-planning')) await page.locator('[data-testid="nav-child-route-planning"]').click();
+    await page.waitForSelector('[data-testid="rp-edit-region"]', { timeout: 30000 });
+    await page.goBack();
+    await page.waitForTimeout(1200);
+    if (!(await shown(page))) problems.push('Back to Home did not bring the welcome card back');
+    await page.goForward();
+    await page.waitForTimeout(1200);
+    if (await shown(page)) problems.push('Forward to Route Planning kept the welcome card');
+    if (await page.evaluate(() => localStorage.getItem('sgt:v1:welcome'))) problems.push('navigating counted as an answer');
+    await context.close();
+
+    // A plain visit that starts on a working page gets the card when it reaches Home in the app.
+    context = await fresh();
+    page = await context.newPage();
+    await page.goto(new URL('roster/', base).href, { waitUntil: 'load' });
+    await page.waitForSelector('[data-testid="rail"]', { timeout: 30000 });
+    await page.waitForTimeout(800);
+    if (await shown(page)) problems.push('the welcome card showed on Roster');
+    await page.locator('[data-testid="nav-action"]').click();
+    await page.locator('[data-sgt-guides="welcome"]').waitFor({ timeout: 10000 }).catch(() => problems.push('reaching Home in the app did not show the welcome card'));
+    await context.close();
+
     // A first plain visit to Home: the card once; Skip for now remembers it.
     context = await fresh();
     page = await context.newPage();

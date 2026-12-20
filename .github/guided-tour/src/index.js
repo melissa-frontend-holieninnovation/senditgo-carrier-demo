@@ -10,7 +10,7 @@
 // own `lang` link parameter, and the theme is whatever the visitor chose.
 
 import { createTourRunner } from './engine.js';
-import { maybeWelcome, showGuides, watchAccountCard, watchTourStarts } from './guides.js';
+import { showGuides, watchAccountCard, watchTourStarts, watchWelcome } from './guides.js';
 import { recordProgress } from './progress.js';
 import { tours } from './tours/index.js';
 import { splitParam } from './guard.js';
@@ -55,10 +55,10 @@ whenReady(() => {
   try {
     watchAccountCard(window, (button) =>
       showGuides(window, { start: startTour, returnFocus: document.querySelector('[data-testid="account-button"]') || button }));
-    // Any tour= in the address, even an empty or unknown one, means the visitor came for a tour: no welcome.
-    // Home only: on a working page the card could sit on the page's own action.
-    const onHome = window.location.pathname === basePath || window.location.pathname === `${basePath}index.html`;
-    maybeWelcome(window, { tourRequested: params.has('tour'), onHome, start: startTour });
+    // The welcome shows only on Home and never with tour= in the address (even empty or unknown), and follows the
+    // demo's own route changes: on a working page a card in the corner could sit on the page's own action.
+    const isHome = () => window.location.pathname === basePath || window.location.pathname === `${basePath}index.html`;
+    watchWelcome(window, { isHome, start: startTour });
   } catch {
     /* the guides are optional; the demo and the tours work without them */
   }
