@@ -91,6 +91,45 @@ export const TEXT_ZH = {
  * (`textZh`, `labelZh`, TEXT_ZH) stay in the files for a later bilingual release; add 'zh-TW' here to bring them back.
  */
 export const PUBLIC_LOCALES = ['en'];
+
+/**
+ * A control's id as it may leave the page in feedback: the lower-case words of its data-testid up to the first part
+ * that carries a number or a capital (an order, a run, a stop or a person), so no record id, name or label text is
+ * ever copied. 'os-row-S0170024' gives 'os-row', 'stop-lock-48214-s3' gives 'stop-lock'; nothing usable gives ''.
+ */
+export function safeId(testid) {
+  const words = [];
+  for (const part of String(testid || '').split('-')) {
+    if (!/^[a-z]{1,24}$/.test(part)) break;
+    words.push(part);
+  }
+  return words.join('-').slice(0, 60).replace(/-$/, '');
+}
+
+// The demo's sample people. A step label that names one of them, or carries a record number (an order, a run), is not
+// copied into feedback: the step is described by the role of its control instead.
+const SAMPLE_PEOPLE = /\b(Liam|Wilson|Noah|Campbell|Olivia|Parker|Sophie|Taylor|Jack|Mitchell|Emma|Imani|Okoye|Dale|Hume|Farah|Aziz|Bao|Nguyen|Kiri|Tane)\b/i;
+const RECORD_NUMBER = /\d{3,}/;
+const ROLE_OF = {
+  'roster-select': 'Driver selection',
+  'map-driver': 'Driver on the map',
+  'map-stop': 'Stop on the map',
+  'map-overlap-option': 'Driver choice',
+  'rs-tr': 'Run Sheet',
+  'os-open-runsheet': 'Run Sheet',
+  'om-overview-plan': 'Run Sheet',
+  'os-row': 'Order row',
+  'om-replan-run-card': 'Run card',
+  'rs-order-items': 'Order items',
+};
+/** A step's title as it may leave the page: its reviewed label, or the role of its control when the label is personal. */
+export function safeStepTitle(label, target) {
+  const text = String(label || '').replace(/\s+/g, ' ').trim();
+  if (text && !SAMPLE_PEOPLE.test(text) && !RECORD_NUMBER.test(text) && !/[@/:]/.test(text)) return text.slice(0, 60);
+  const id = safeId(target);
+  const role = Object.keys(ROLE_OF).find((key) => id === key || id.startsWith(`${key}-`));
+  return role ? ROLE_OF[role] : id ? 'Highlighted control' : '';
+}
 /** Whether a tour is shown in Traditional Chinese at all: the tour has the words and the demo shows the language. */
 export const speaksChinese = (tour) => PUBLIC_LOCALES.includes('zh-TW') && (tour?.locales || []).includes('zh-TW');
 
@@ -865,17 +904,24 @@ export function createTourRunner({
     }
   }
 
-  /** What the feedback panel says the feedback is about. Read-only; no personal data. */
+  /**
+   * What the feedback panel says the feedback is about. Read-only, no personal data: the step is named by its
+   * highlighted control's safe id, never by its label (a label can name a person or a record).
+   */
   function context() {
     if (!state) return null;
     const total = state.tour.steps.length;
     const main = state.ended ? null : state.tour.steps[state.index]?.prompts[0];
+    const raw = main ? (typeof main.target === 'string' ? main.target : main.target?.testid) || '' : '';
+    // A css: target names its control inside the selector; the first data-testid in it is the one to use.
+    const target = raw.startsWith('css:') ? /data-testid[\^$*~|]?=["']([^"']+)["']/.exec(raw)?.[1] || '' : raw;
     return {
       tourId: state.tour.id,
       title: say(state.tour, 'title'),
       step: state.ended ? null : state.index + 1,
       total,
-      label: main ? say(main, 'label') || '' : '',
+      target: safeId(target),
+      stepTitle: main ? safeStepTitle(say(main, 'label'), target) : '',
       ended: state.ended,
     };
   }

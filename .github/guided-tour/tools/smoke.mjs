@@ -605,6 +605,7 @@ async function tourFeedback(browser, theme) {
   const problems = [];
   const context = await browser.newContext({ viewport: { width, height }, locale: 'en-AU', timezoneId: 'Australia/Sydney', colorScheme: theme });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.origin });
+  await context.addInitScript(() => { window.open = () => null; });
   const page = await context.newPage();
   try {
     await page.goto(tourUrl(tour, false), { waitUntil: 'load' });
@@ -632,6 +633,53 @@ async function tourFeedback(browser, theme) {
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     if (!copied.includes(`Tour: ${tour.id} · `) || !copied.includes(`Step: 1 of ${tour.steps.length}`)) problems.push('the copied text has no tour or step line');
     if (/@|user ?id|email/i.test(copied.replace('tour smoke feedback', ''))) problems.push('the copied context carries personal fields');
+    // The panel grows (a refusal line, then a long text and its status) and must stay clear of the card and the
+    // ring on every frame, over several of its 400 ms placement ticks. calibration (20 Dec 2026): measuring the
+    // docked spot with the cap of the previous spot (a632e9d) overlapped the card on 66 of 163 frames.
+    await page.evaluate(() => {
+      window.__overlaps = 0;
+      window.__frames = 0;
+      const tick = () => {
+        const panel = document.querySelector('[data-ink-root] .sgn-panel');
+        if (!panel || panel.hidden) return;
+        const p = panel.getBoundingClientRect();
+        const hit = [...document.querySelectorAll('.sgt-root .sgt-ring[data-placed], .sgt-root .sgt-tip[data-placed], .sgt-root .sgt-card')]
+          .some((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top; });
+        window.__frames += 1;
+        if (hit) window.__overlaps += 1;
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+    // Refusals, then a text one character over the limit, then one exactly at it (1,900 characters in all).
+    await page.locator('#sgn-note').fill('test note');
+    for (const k of ['ArrowRight', 'ArrowDown', 'Enter', 'Escape']) await page.locator('#sgn-note').press(k);
+    for (const bad of ['demo@example.test', 'https://example.test', 'www.example.test', 'password=example', 'Bearer placeholder', 'a'.repeat(1900)]) {
+      await page.locator('#sgn-note').fill(bad);
+      await page.locator('[data-ink-root] [data-sgn="copy"]').click();
+      await page.locator('[data-ink-root] [data-sgn="submit"]').click();
+    }
+    await page.locator('#sgn-note').fill('LIMIT_PROBE');
+    await page.locator('[data-ink-root] [data-sgn="copy"]').click();
+    await page.waitForFunction(() => document.querySelector('[data-ink-root] .sgn-status')?.textContent === 'Copied.', null, { timeout: 5000 });
+    const probe = await page.evaluate(() => navigator.clipboard.readText());
+    const room = 1900 - probe.length + 'LIMIT_PROBE'.length;
+    await page.locator('#sgn-note').fill('a'.repeat(room + 1));
+    await page.locator('[data-ink-root] [data-sgn="submit"]').click();
+    await page.locator('[data-ink-root] [data-sgn="copy"]').click();
+    await page.locator('#sgn-note').fill('a'.repeat(room));
+    await page.locator('[data-ink-root] [data-sgn="submit"]').click();
+    await page.waitForTimeout(1700);
+    const geometry = await page.evaluate(() => {
+      const r = document.querySelector('[data-ink-root] .sgn-panel').getBoundingClientRect();
+      return { frames: window.__frames, overlaps: window.__overlaps, panel: [r.x, r.y, r.width, Math.round(r.height)].join(',') };
+    });
+    console.log(`     ${key}: ${geometry.overlaps} of ${geometry.frames} frames overlapped; panel at ${geometry.panel}`);
+    if (geometry.frames < 30) problems.push(`only ${geometry.frames} frames sampled`);
+    if (geometry.overlaps) problems.push(`the panel covered the card or the ring on ${geometry.overlaps} of ${geometry.frames} frames`);
+    await page.locator('#sgn-note').fill('tour smoke feedback');
+    await page.locator('[data-ink-root] [data-sgn="copy"]').click();
+    await page.waitForFunction(() => document.querySelector('[data-ink-root] .sgn-status')?.textContent === 'Copied.', null, { timeout: 5000 });
     if ((await page.evaluate(() => JSON.stringify(window.SenditGoTour.current()))) !== before) problems.push('the tour moved while the panel was open');
     await page.locator('[data-ink-root] [data-sgn="close"]').click();
     if (await page.locator('[data-ink-root]').count()) problems.push('the panel stayed after Close');

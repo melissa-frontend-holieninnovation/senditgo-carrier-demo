@@ -4,9 +4,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { createTourRunner } from '../src/engine.js';
+import { createTourRunner, safeId, safeStepTitle } from '../src/engine.js';
+import { tours } from '../src/tours/index.js';
 import { FEEDBACK_FORM_URL } from '../src/feedback-form.js';
-import { composeNote, NOTE_MAX, refusal, shortPath, tourContext, tourLines, WORDS } from '../src/ink.js';
+import { composeNote, NOTE_MAX, pagePath, refusal, shortPath, tourContext, tourLines, WORDS } from '../src/ink.js';
 
 // A stand-in page whose elements remember their listeners, so a button the engine wires can be pressed.
 function element(tag = 'div', made = []) {
@@ -163,16 +164,16 @@ test('context: tour id, title, step of total and the step title; nothing else, a
   assert.equal(runner.context(), null);
   runner.start('sample');
   runner.next();
-  assert.deepEqual(runner.context(), { tourId: 'sample', title: 'Sample tour', step: 2, total: 2, label: 'List', ended: false });
+  assert.deepEqual(runner.context(), { tourId: 'sample', title: 'Sample tour', step: 2, total: 2, target: 'home-list', stepTitle: 'List', ended: false });
   runner.next();
-  assert.deepEqual(runner.context(), { tourId: 'sample', title: 'Sample tour', step: null, total: 2, label: '', ended: true });
+  assert.deepEqual(runner.context(), { tourId: 'sample', title: 'Sample tour', step: null, total: 2, target: '', stepTitle: '', ended: true });
   runner.stop();
   assert.equal(runner.context(), null);
 });
 
 test('copied text: tour and step lines follow the page line; no name, email or account field exists', () => {
   const text = composeNote({
-    page: '/roster/?tour=roster', tour: { tourId: 'roster', title: 'Who works when: the Roster', step: 2, total: 9, label: 'Roster view' },
+    page: '/roster/?tour=roster', tour: { tourId: 'roster', title: 'Who works when: the Roster', step: 2, total: 9, target: 'roster-view', stepTitle: 'Roster view' },
     language: 'en', theme: 'dark', width: 1440, height: 900, mark: null, component: 'roster-view', release: 'index-x.js',
     time: '2026-12-20T05:07Z', text: 'The week label is cut off',
   });
@@ -181,7 +182,8 @@ test('copied text: tour and step lines follow the page line; no name, email or a
   const labels = lines.filter((line) => /^[A-Z][a-z ]+:/.test(line)).map((line) => line.split(':')[0]);
   assert.deepEqual(labels, ['Page', 'Tour', 'Step', 'Language', 'Theme', 'Window', 'Marked', 'Component', 'Demo release', 'Time', 'Feedback']);
   assert.deepEqual(tourLines(null), [], 'outside a tour there are no tour lines');
-  assert.deepEqual(tourLines({ tourId: 'x', title: 'T', step: null, total: 4, label: '' }), ['Tour: x · T', 'Step: end of the tour (4 steps)']);
+  assert.deepEqual(tourLines({ tourId: 'x', title: 'T', step: null, total: 4, target: '' }), ['Tour: x · T', 'Step: end of the tour (4 steps)']);
+  assert.deepEqual(tourLines({ tourId: 'x', title: 'T', step: 1, total: 4, target: 'roster-select', stepTitle: 'Liam Wilson' }), ['Tour: x · T', 'Step: 1 of 4 · Driver selection'], 'a name given as a title is replaced again');
 });
 
 test('context source: only the tour runner on the page, and only for a real tour id', () => {
@@ -197,6 +199,9 @@ test('refusals: email addresses, credentials and links are refused, and the leng
   for (const bad of ['mail me at a.b@example.com', 'see https://example.com', 'www.example.com', 'password=hunter2', 'Bearer abc'])
     assert.equal(refusal(bad, bad), 'refused', bad);
   assert.equal(refusal('fine', 'x'.repeat(NOTE_MAX + 1)), 'tooLong');
+  // The whole text is read, not only what was typed: an address that reached the context is refused too.
+  assert.equal(refusal('harmless', 'Component: a@b.example\nFeedback:\nharmless'), 'refused');
+  assert.equal(refusal('harmless', 'Page: /p/?x=https://evil.example\nFeedback:\nharmless'), 'refused');
   assert.equal(refusal('The Assign button is hidden behind the map', 'short'), '');
   for (const locale of ['en', 'zh-TW']) for (const key of ['empty', 'refused', 'tooLong']) assert.equal(typeof WORDS[locale][key], 'string');
 });
@@ -219,4 +224,68 @@ test('context line: paths are shown below the site folder', () => {
   assert.equal(shortPath('/elsewhere/', '/senditgo-carrier-demo/'), '/elsewhere/');
   assert.equal(shortPath('/roster/', '/'), '/roster/');
   assert.equal(WORDS.en.about({ title: 'Roster', step: 2, total: 9, path: '/roster/' }), 'About: Roster · step 2 of 9 · /roster/');
+});
+
+test('step titles: every step of every tour is named by a safe id, never by its label (a label can name a person)', () => {
+  const names = /Liam|Sophie|Jack|Olivia|Noah|Emma|Wilson|Mitchell|Parker|Campbell|Imani|Dale|[A-Z][a-z]+ [A-Z][a-z]+/;
+  let checked = 0;
+  for (const tour of tours) {
+    const { win } = page();
+    const runner = createTourRunner({ tours: [tour], win, basePath: '/base/', onFeedback() {} });
+    win.location.pathname = '/base/';
+    for (let i = 0; i < tour.steps.length; i += 1) {
+      const main = tour.steps[i].prompts[0];
+      const target = typeof main.target === 'string' ? main.target : main.target?.testid;
+      const id = safeId(target);
+      assert.match(id, /^([a-z]+(-[a-z]+)*)?$/, `${tour.id} step ${i + 1}: ${id}`);
+      assert.doesNotMatch(id, names, `${tour.id} step ${i + 1}`);
+      checked += 1;
+    }
+    assert.ok(runner);
+  }
+  assert.ok(checked > 100, `${checked} steps checked`);
+  // Roster step 4 is the reviewer's case: its label names a driver.
+  const roster = tours.find((t) => t.id === 'roster');
+  const step4 = roster.steps[3].prompts[0];
+  const { win } = page();
+  win.location.pathname = '/base/roster/';
+  const runner = createTourRunner({ tours: [roster], win, basePath: '/base/', onFeedback() {} });
+  assert.equal(step4.label, 'Liam Wilson', 'the fixture really names a driver');
+  runner.start('roster', { step: 4 });
+  const c = runner.context();
+  assert.ok(c, `the tour runs on this page (assigned ${win.assigned})`);
+  assert.equal(c.step, 4);
+  assert.equal(c.target, 'roster-select');
+  assert.equal(c.stepTitle, 'Driver selection');
+  assert.doesNotMatch(JSON.stringify(c), names, JSON.stringify(c));
+});
+
+test('step titles: reviewed labels stay, personal ones become the control\'s role, and every step has one', () => {
+  assert.equal(safeStepTitle('Roster view', 'roster-view'), 'Roster view');
+  assert.equal(safeStepTitle('Liam Wilson', 'roster-select'), 'Driver selection');
+  assert.equal(safeStepTitle('Sophie Taylor’s stop 3', 'map-stop'), 'Stop on the map');
+  assert.equal(safeStepTitle('Run Sheet 48213', 'rs-tr-drv'), 'Run Sheet');
+  assert.equal(safeStepTitle('S0170024', 'os-row'), 'Order row');
+  assert.equal(safeStepTitle('Stop 2', 'rs-stop'), 'Stop 2', 'a stop number is not a record');
+  assert.equal(safeStepTitle('mail a@b.example', 'x-y'), 'Highlighted control');
+  const names = /Liam|Sophie|Jack|Olivia|Noah|Wilson|Mitchell|Parker|Campbell|Taylor|\d{3,}/;
+  const titles = new Set();
+  for (const tour of tours)
+    tour.steps.forEach((step, i) => {
+      const main = step.prompts[0];
+      const raw = typeof main.target === 'string' ? main.target : main.target?.testid || '';
+      const target = raw.startsWith('css:') ? /data-testid[\^$*~|]?=["']([^"']+)["']/.exec(raw)?.[1] || '' : raw;
+      const title = safeStepTitle(main.label, target);
+      assert.ok(title, `${tour.id} step ${i + 1} has a title`);
+      assert.doesNotMatch(title, names, `${tour.id} step ${i + 1}: ${title}`);
+      titles.add(title);
+    });
+  assert.ok(titles.has('Driver selection') && titles.has('Stop on the map') && titles.has('Order row'));
+});
+
+test('page path: an address in the path, plain or percent-encoded, is withheld', () => {
+  const at = (pathname, search = '?tour=roster&step=2') => pagePath({ pathname, search, hash: '' });
+  assert.equal(at('/senditgo-carrier-demo/roster/'), '/senditgo-carrier-demo/roster/?tour=roster&step=2');
+  for (const bad of ['/x/a@b.example/', '/x/a%40b.example/', '/x/%E0%A4%A/', '/x/www.example.org/'])
+    assert.equal(at(bad), '/(path withheld)/?tour=roster&step=2', bad);
 });

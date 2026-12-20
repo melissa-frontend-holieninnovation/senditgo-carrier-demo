@@ -6,7 +6,7 @@ import { registerHooks } from 'node:module';
 
 import { installGuard, setToolRoot, inToolRoot, splitParam, toolBoxes, toolHasFocus } from '../src/guard.js';
 import {
-  composeNote, componentAt, describeMark, pagePath, pageLocale, releaseOf, snapshot, themeOf, unmount, visibleText, WORDS,
+  composeNote, componentAt, describeMark, pagePath, pageLocale, releaseOf, snapshot, themeOf, unmount, WORDS,
 } from '../src/ink.js';
 
 // ---------------------------------------------------------------- loader
@@ -299,59 +299,38 @@ test('release: the file name of the app bundle only', () => {
 
 const at = (stack, skip = { contains: () => false }) => componentAt(fullWindow({ stack }).document, { x: 1, y: 1 }, skip);
 
-test('component: nearest data-testid under the mark, skipping the tool and the tour, never a typed value', () => {
+test('component: the safe id of the nearest data-testid under the mark, skipping the tool and the tour', () => {
   const tool = node();
   const toolRoot = { contains: (n) => n === tool };
   const tip = node({ testid: 'sgt-tip', inTour: true, children: [text('Next')] });
   const field = node({ testid: 'os-search', aria: 'Search orders', tag: 'input', value: 'private text' });
-  assert.equal(at([tool, tip, field], toolRoot), 'os-search · "Search orders"');
+  assert.equal(at([tool, tip, field], toolRoot), 'os-search', 'no label, no typed value');
 
   const row = node({ testid: 'os-row-S0170024', children: [text('  S0170024 ')] });
   const inner = node({ children: [text('x')] });
   row.childNodes.push(inner);
   inner.parent = row;
-  assert.equal(at([inner]), 'os-row-S0170024 · "S0170024 x"');
-  assert.equal(at([node({ testid: 'om-board', children: [text('x'.repeat(200))] })]), 'om-board', 'long text is not a name');
-  assert.equal(at([node({ testid: 'b', aria: 'y'.repeat(90) })]).length, 'b · ""'.length + 60);
+  assert.equal(at([inner]), 'os-row', 'the record id is left out');
+  assert.equal(at([node({ testid: 'stop-lock-48214-s3' })]), 'stop-lock');
+  assert.equal(at([node({ testid: 'om-board', children: [text('x'.repeat(200))] })]), 'om-board');
   assert.equal(at([node({ testid: 'notes', editable: true, children: [text('typed words')] })]), 'notes');
+  assert.equal(at([node({ testid: 'Driver-Liam' })]), 'unknown', 'an id that starts with a name gives nothing');
   assert.equal(at([node()]), 'unknown');
   assert.equal(componentAt(fullWindow({ stack: [] }).document, null, toolRoot), 'unknown');
 });
 
-test('component: a label never lends its field\'s default text, editable text or hidden parts', () => {
-  // A label wrapping the marked input and an editable span.
-  const input = node({ tag: 'input', value: 'SECRET_VALUE' });
-  const span = node({ tag: 'span', editable: true, children: [text('SECRET_EDITABLE')] });
-  const label = node({ tag: 'label', children: [text('Reference '), input, span] });
+test('component: no label, text or value of the page reaches the copied text (call site)', () => {
+  // The reviewer's case: a marked control whose accessible label carries an email address and a name.
+  const profile = node({ testid: 'profile-button', aria: 'Demo User example@example.test', tag: 'button', children: [text('Liam Wilson')] });
+  const label = node({ tag: 'label', children: [text('SECRET_LABEL')] });
   const field = node({ testid: 'ref-field', tag: 'input', value: 'SECRET_VALUE', labels: [label] });
-  assert.equal(at([field]), 'ref-field · "Reference"');
-  // A label wrapping a textarea with default text.
-  const area = node({ tag: 'textarea', children: [text('SECRET_DEFAULT')] });
-  const notes = node({ testid: 'notes', tag: 'textarea', labels: [node({ tag: 'label', children: [text('Notes '), area] })] });
-  assert.equal(at([notes]), 'notes · "Notes"');
-  // Hidden text inside a button.
-  const button = node({ testid: 'save', tag: 'button', children: [
-    text('Save'), node({ tag: 'span', hidden: true, children: [text('SECRET_HIDDEN')] }),
-    node({ tag: 'span', display: 'none', children: [text('SECRET_NONE')] }),
-    node({ tag: 'span', size: [1, 1], children: [text('SECRET_CLIPPED')] }),
-    node({ tag: 'select', children: [node({ tag: 'option', children: [text('SECRET_OPTION')] })] }),
-  ] });
-  assert.equal(at([button]), 'save · "Save"');
-  assert.match(button.textContent, /SECRET/, 'the fixture really carries the hidden words');
-  assert.doesNotMatch(visibleText(label, fullWindow().document.defaultView), /SECRET/);
-});
-
-test('component: a label that is itself editable, hidden or invisible, or sits in one, lends nothing', () => {
-  const labelled = (label) => node({ testid: 'ref', tag: 'input', value: 'SECRET_PASSWORD', labels: [label] });
-  const wrap = (child, props) => { const outer = node({ tag: 'div', children: [child], ...props }); return child; };
-  assert.equal(at([labelled(node({ tag: 'label', editable: true, children: [text('SECRET_EDITABLE_ROOT')] }))]), 'ref');
-  assert.equal(at([labelled(wrap(node({ tag: 'label', children: [text('SECRET_EDITABLE_ANCESTOR')] }), { editable: true }))]), 'ref');
-  assert.equal(at([labelled(node({ tag: 'label', hidden: true, children: [text('SECRET_HIDDEN_ROOT')] }))]), 'ref');
-  assert.equal(at([labelled(node({ tag: 'label', opacity: '0', children: [text('SECRET_INVISIBLE')] }))]), 'ref');
-  assert.equal(at([labelled(wrap(node({ tag: 'label', children: [text('SECRET_INVISIBLE_ANCESTOR')] }), { opacity: '0' }))]), 'ref');
-  assert.equal(at([labelled(wrap(node({ tag: 'label', children: [text('SECRET_HIDDEN_ANCESTOR')] }), { hidden: true }))]), 'ref');
-  assert.equal(at([node({ testid: 'b', tag: 'button', children: [text('Save'), node({ tag: 'span', opacity: '0', children: [text('SECRET_FADED')] })] })]), 'b · "Save"');
-  assert.equal(at([labelled(wrap(node({ tag: 'label', children: [text('Safe')] }), {}))]), 'ref · "Safe"', 'a normal label is still read');
+  for (const [stack, id] of [[[profile], 'profile-button'], [[field], 'ref-field']]) {
+    const win = fullWindow({ stack });
+    const component = componentAt(win.document, { x: 1, y: 1 }, { contains: () => false });
+    assert.equal(component, id);
+    const copied = snapshot(win, { x: 1, y: 1 }, component, 'harmless feedback');
+    assert.doesNotMatch(copied, /@|example\.test|Demo User|Liam|SECRET/, copied);
+  }
 });
 
 test('words: the tool speaks English and Taiwan Chinese, with the same keys', () => {

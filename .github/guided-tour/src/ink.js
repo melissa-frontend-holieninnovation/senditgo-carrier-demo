@@ -15,7 +15,7 @@
 // this tool's own root through (guard.js), and it never starts, advances, restarts or ends a tour. A demo menu closes
 // when anything outside it is clicked, so to mark an open menu use Whole screen, or start marking from the keyboard.
 
-import { localeOf } from './engine.js';
+import { localeOf, safeId, safeStepTitle } from './engine.js';
 import { FEEDBACK_FORM_URL } from './feedback-form.js';
 import { setToolRoot, splitParam } from './guard.js';
 import { tours } from './tours/index.js';
@@ -118,11 +118,12 @@ export const WORDS = {
   },
 };
 
-/** Why this feedback cannot be sent or copied as it is, or '' when it can. Checks the whole text. */
+/** Why this feedback cannot be sent or copied as it is, or '' when it can. The refusals read the whole text. */
 export function refusal(typed, whole) {
   if (!String(typed || '').trim()) return 'empty';
-  if (REFUSED.test(typed)) return 'refused';
-  if (String(whole || typed).length > NOTE_MAX) return 'tooLong';
+  const all = `${whole ?? ''}\n${typed}`;
+  if (REFUSED.test(all)) return 'refused';
+  if (String(whole ?? typed).length > NOTE_MAX) return 'tooLong';
   return '';
 }
 
@@ -155,7 +156,15 @@ export function pagePath(location, known = TOUR_IDS) {
     if (value !== null && pattern.test(value)) kept.set(name, value);
   }
   const query = kept.toString();
-  return `${location.pathname}${query ? `?${query}` : ''}`;
+  // A path that carries an address or anything else the refusals catch, plain or percent-encoded, is withheld.
+  let decoded = location.pathname;
+  try {
+    decoded = decodeURIComponent(location.pathname);
+  } catch {
+    decoded = `${location.pathname}%`;
+  }
+  const path = /%|@/.test(decoded) || REFUSED.test(decoded) ? '/(path withheld)/' : location.pathname;
+  return `${path}${query ? `?${query}` : ''}`;
 }
 
 const channels = (colour) => {
@@ -197,65 +206,16 @@ const clip = (text, max = NAME_MAX) => {
   const flat = String(text || '').replace(/\s+/g, ' ').trim();
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 };
-// Never read from these: form fields (their default text and options), editable text, and anything not shown.
-const UNREAD = 'input, textarea, select, option, [contenteditable]:not([contenteditable="false"]), [hidden], ' +
-  '[aria-hidden="true"], script, style, template, noscript';
-const unseen = (node, win) => {
-  if (node.isContentEditable || node.matches('[contenteditable]:not([contenteditable="false"]), [hidden], [aria-hidden="true"]')) return true;
-  const style = win?.getComputedStyle?.(node);
-  return Boolean(style && (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse' ||
-    Number(style.opacity) === 0));
-};
-const unread = (node, win) => {
-  if (node.matches(UNREAD) || unseen(node, win)) return true;
-  const box = node.getBoundingClientRect?.();
-  return Boolean(box && box.width <= 1 && box.height <= 1);
-};
-// The element itself must be readable, and no ancestor may be hidden, invisible or editable (editability and
-// opacity are not always visible on the element itself).
-const readableFrom = (node, win) => {
-  if (unread(node, win)) return false;
-  for (let up = node.parentElement; up && up !== up.ownerDocument?.body; up = up.parentElement)
-    if (unseen(up, win)) return false;
-  return true;
-};
-
-/** Text a person can see in this element, leaving out form fields, editable text and hidden parts. */
-export function visibleText(node, win) {
-  if (!readableFrom(node, win)) return '';
-  let out = '';
-  const walk = (parent) => {
-    for (const child of parent.childNodes || []) {
-      if (out.length > 4 * NAME_MAX) return;
-      if (child.nodeType === 3) out += child.nodeValue;
-      else if (child.nodeType === 1 && !unread(child, win)) walk(child);
-    }
-  };
-  walk(node);
-  return out.replace(/\s+/g, ' ').trim();
-}
-
-/** A name a person would recognise: aria-label, its label, or its own short visible text. Never a typed value. */
-function nameOf(node, win) {
-  const label = node.getAttribute('aria-label');
-  if (label && label.trim()) return clip(label);
-  const labels = node.labels ? [...node.labels].map((item) => visibleText(item, win)).join(' ') : '';
-  if (labels.trim()) return clip(labels);
-  if (unread(node, win)) return '';
-  const text = visibleText(node, win);
-  return text && text.length <= NAME_MAX ? text : '';
-}
-
-/** The nearest data-testid under a point, skipping this tool and the tour overlay. */
+/**
+ * The control under a point, skipping this tool and the tour overlay: only its safe id (see safeId). No label, text or
+ * value of the page is read, so nothing a person typed or a record's name can reach the feedback.
+ */
 export function componentAt(doc, point, skip) {
   if (!point || typeof doc.elementsFromPoint !== 'function') return 'unknown';
   for (const node of doc.elementsFromPoint(point.x, point.y)) {
     if ((skip && skip.contains(node)) || node.closest('.sgt-root')) continue;
     const owner = node.closest('[data-testid]');
-    if (!owner) return 'unknown';
-    const id = clip(owner.getAttribute('data-testid'));
-    const name = nameOf(owner, doc.defaultView);
-    return name && name !== id ? `${id} · "${name}"` : id;
+    return (owner && safeId(owner.getAttribute('data-testid'))) || 'unknown';
   }
   return 'unknown';
 }
@@ -266,14 +226,14 @@ export function describeMark(mark) {
   return `spot x ${mark.x}, y ${mark.y} (CSS px)`;
 }
 
-/** The tour lines: id, step and the step's title, from the tour runner's own context (never from the page). */
+/** The tour lines: id, title, step and the step's control id, from the tour runner's own context (never the page). */
 export function tourLines(c) {
   if (!c || !c.tourId) return [];
   const id = clip(c.tourId);
   const title = clip(c.title);
   const step = c.step ? `${c.step} of ${c.total}` : `end of the tour (${c.total} steps)`;
-  const label = clip(c.label);
-  return [`Tour: ${id}${title ? ` · ${title}` : ''}`, `Step: ${step}${label ? ` · ${label}` : ''}`];
+  const named = safeStepTitle(c.stepTitle, c.target);
+  return [`Tour: ${id}${title ? ` · ${title}` : ''}`, `Step: ${step}${named ? ` · ${named}` : ''}`];
 }
 
 /** The text that is copied or sent. Field labels stay English; the feedback is exactly as typed. */
@@ -605,8 +565,11 @@ export function mount(win, { panelOnly = false } = {}) {
     if (!card || !card.isConnected) return null;
     const c = card.getBoundingClientRect();
     if (!c.width || !c.height) return null;
+    // Measure the panel at its full size: a height cap left by an earlier spot would make it look smaller than it
+    // becomes once docked, and the panel would then grow over the card and jump between spots.
     panel.classList.remove('sgn-panel--compact');
     panel.style.width = '';
+    panel.style.maxHeight = '';
     const box = panel.getBoundingClientRect();
     const w = win.innerWidth;
     const h = win.innerHeight;
