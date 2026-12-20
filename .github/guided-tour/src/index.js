@@ -63,39 +63,12 @@ whenReady(() => {
   }
 });
 
-// Feedback is available by default. Done and ?ink=false hide the tab until a new ?ink=true visit.
-const NOTE_SWITCH = 'ink';
-const NOTE_KEY = 'sg-ink';
-
-/** Reads and consumes the switch; returns true when the tool should run in this tab. */
-export function noteToolOn(win) {
-  let split;
-  try {
-    split = splitParam(win.location.search, NOTE_SWITCH);
-  } catch {
-    return false;
-  }
-  const asked = split.value;
-  let on = false;
-  try {
-    const store = win.sessionStorage;
-    const reload = win.performance?.getEntriesByType?.('navigation')?.[0]?.type === 'reload';
-    // A reload after Turn off keeps it off even if an old address still carries the switch.
-    if (asked === 'true' && !(reload && store.getItem(NOTE_KEY) === 'off')) store.setItem(NOTE_KEY, 'on');
-    else if (asked === 'false') store.setItem(NOTE_KEY, 'off');
-    on = store.getItem(NOTE_KEY) !== 'off';
-  } catch {
-    on = false;
-  }
-  if (asked !== null) {
-    try {
-      win.history.replaceState(win.history.state, '', `${win.location.pathname}${split.query}${win.location.hash}`);
-    } catch {
-      /* the address keeps the switch; the tab flag still decides */
-    }
-  }
-  return on;
+// Discard the legacy switch without propagating it to shared links or changing router state.
+try {
+  const split = splitParam(window.location.search, 'ink');
+  if (split.value !== null)
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${split.query}${window.location.hash}`);
+} catch {
+  /* Feedback also works where history changes are blocked. */
 }
-
-if (noteToolOn(window))
-  import('./ink.js').then((tool) => tool.mount(window)).catch(() => {});
+import('./ink.js').then((tool) => tool.mount(window)).catch(() => {});

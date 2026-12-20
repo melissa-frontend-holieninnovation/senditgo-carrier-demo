@@ -1,4 +1,4 @@
-// The optional note tool: the loader in index.js, the tab flag, the copied note and the tour guard's exemption.
+// Feedback: the loader in index.js, legacy links, the copied note and the tour guard's exemption.
 // Negative controls: each group was run once against a deliberately broken build and failed (see the change notes).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,12 +6,12 @@ import { registerHooks } from 'node:module';
 
 import { installGuard, setToolRoot, inToolRoot, splitParam, toolBoxes, toolHasFocus } from '../src/guard.js';
 import {
-  composeNote, componentAt, describeMark, pagePath, pageLocale, releaseOf, snapshot, themeOf, unmount, WORDS,
+  composeNote, componentAt, describeMark, pagePath, pageLocale, releaseOf, snapshot, themeOf, WORDS,
 } from '../src/ink.js';
 
 // ---------------------------------------------------------------- loader
 
-// index.js imports './ink.js' only when the tool is on. Swap that one import for a stub that counts.
+// Count the actual loader import and mount.
 const STUB = 'test-stub:note-tool';
 const loads = [];
 registerHooks({
@@ -106,58 +106,32 @@ test('loader: ?ink=true imports and mounts the tool and takes only the switch ou
   const { win, storage, imported } = await loadEntry('on', { search: '?step=2&ink=true&lang=zh-TW&q=a%20b+c', hash: '#x' });
   assert.equal(imported, 1);
   assert.equal(win.mounted, 1);
-  assert.equal(storage.data.get('sg-ink'), 'on');
+  assert.deepEqual(storage.writes, []);
   assert.equal(win.replaced.length, 1);
   assert.equal(win.replaced[0].url, '/senditgo-carrier-demo/run-management/order-status/?step=2&lang=zh-TW&q=a%20b+c#x');
   assert.deepEqual(win.replaced[0].state, { usr: null, key: 'k1', idx: 0 }, 'router state is kept');
 });
 
-test('loader: the tab flag alone keeps it on after the switch has left the address', async () => {
-  const { win, imported } = await loadEntry('remembered', { storage: memoryStorage({ 'sg-ink': 'on' }) });
-  assert.equal(imported, 1);
-  assert.deepEqual(win.replaced, []);
-});
+for (const [name, options] of [
+  ['old opt-out', { storage: memoryStorage({ 'sg-ink': 'off' }), navType: 'reload' }],
+  ['legacy false link', { search: '?ink=false' }],
+  ['old opt-out and true link', { search: '?ink=true', storage: memoryStorage({ 'sg-ink': 'off' }), navType: 'reload' }],
+  ['blocked storage', { blocked: true }],
+]) {
+  test(`loader: Feedback stays available with ${name}`, async () => {
+    const { win, storage, imported } = await loadEntry(name, options);
+    assert.equal(imported, 1);
+    assert.equal(win.mounted, 1);
+    assert.deepEqual(storage.writes, []);
+    assert.equal(win.location.search, '');
+  });
+}
 
-test('loader: ?ink=false keeps Feedback off in this tab after the switch leaves the address', async () => {
-  const { win, storage, imported } = await loadEntry('false', { search: '?ink=false', storage: memoryStorage({ 'sg-ink': 'on' }) });
-  assert.equal(imported, 0);
-  assert.equal(storage.data.get('sg-ink'), 'off');
-  assert.equal((await loadEntry('still-off', { storage })).imported, 0);
-  assert.equal(win.replaced[0].url, '/senditgo-carrier-demo/run-management/order-status/');
-});
-
-test('loader: blocked storage means off, silently', async () => {
-  const { imported, win } = await loadEntry('blocked', { search: '?ink=true', blocked: true });
-  assert.equal(imported, 0);
-  assert.equal(win.mounted, undefined);
-  assert.equal(win.replaced.length, 1, 'the switch still leaves the address');
-});
-
-test('switch: a reload after Turn off stays off even if the old address still asks for it; a new visit turns it on', async () => {
-  const { entry } = await loadEntry('api', {});
-  const reload = fakeWindow({ search: '?ink=true', navType: 'reload', storage: memoryStorage({ 'sg-ink': 'off' }) });
-  assert.equal(entry.noteToolOn(reload.win), false);
-  assert.equal(reload.storage.data.get('sg-ink'), 'off');
-  const visit = fakeWindow({ search: '?ink=true', navType: 'navigate', storage: memoryStorage({ 'sg-ink': 'off' }) });
-  assert.equal(entry.noteToolOn(visit.win), true);
-});
-
-test('Turn off remembers off for the tab and strips a switch left in the address', () => {
-  const { win, storage } = fakeWindow({ search: '?tour=roster&ink=true' });
-  unmount(win, true);
-  assert.equal(storage.data.get('sg-ink'), 'off');
-  assert.equal(win.location.search, '?tour=roster');
-});
-
-test('Turn off also strips an encoded switch key and keeps the rest, the hash and the router state', () => {
-  const { win } = fakeWindow({ search: '?%69nk=true&x=ok', hash: '#keep' });
-  unmount(win, true);
+test('loader: removes an encoded legacy switch and preserves the hash and router state', async () => {
+  const { win } = await loadEntry('encoded', { search: '?%69nk=false&x=ok', hash: '#keep' });
   assert.equal(win.replaced.length, 1);
   assert.equal(win.replaced[0].url, '/senditgo-carrier-demo/run-management/order-status/?x=ok#keep');
   assert.deepEqual(win.replaced[0].state, { usr: null, key: 'k1', idx: 0 });
-  const plain = fakeWindow({ search: '?x=ok' });
-  unmount(plain.win, true);
-  assert.equal(plain.win.replaced.length, 0, 'no switch: the address is left alone');
 });
 
 test('switch split: keys are compared decoded, every other part stays as written', () => {
@@ -339,7 +313,7 @@ test('words: the tool speaks English and Taiwan Chinese, with the same keys', ()
   assert.equal(WORDS.en.title, 'Submit feedback');
   assert.equal(WORDS.en.submit, 'Submit feedback');
   assert.equal(WORDS.en.tab, 'Feedback');
-  assert.equal(WORDS.en.off, 'Done');
+  assert.equal(WORDS.en.off, undefined);
   assert.equal(WORDS.en.copy, 'Copy feedback');
   assert.equal(WORDS.en.placeholder, 'What got in your way?');
   assert.equal(WORDS.en.cantSend, "Can't send from here. Copy it and paste it to your SenditGo contact.");
@@ -347,7 +321,7 @@ test('words: the tool speaks English and Taiwan Chinese, with the same keys', ()
   assert.equal(WORDS.en.privacy, "Your feedback goes to the SenditGo team. Please don't include personal details.");
   assert.equal(WORDS['zh-TW'].title, '提交意見回饋');
   assert.equal(WORDS['zh-TW'].tab, '意見回饋');
-  assert.equal(WORDS['zh-TW'].off, '完成');
+  assert.equal(WORDS['zh-TW'].off, undefined);
   assert.equal(WORDS['zh-TW'].copy, '複製意見回饋');
   assert.equal(WORDS['zh-TW'].placeholder, '哪裡讓你卡住？');
   assert.equal(WORDS['zh-TW'].cantSend, '這裡無法直接送出，請複製後貼給你的 SenditGo 聯絡人。');

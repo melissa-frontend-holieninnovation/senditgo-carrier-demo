@@ -38,8 +38,6 @@ const shots = flag('shots', '');
 const reportFile = flag('report', '');
 
 const rootSelector = '[data-senditgo-tour-root]';
-// An explicit opt-out must prevent even the request for the tool.
-const OPTIONAL_TOOL = `${base.pathname}tour/ink.js`;
 const browsers = { chrome: chromium, chromium, firefox, webkit };
 const engine = process.env.TOUR_BROWSER || 'chrome';
 assert(Object.hasOwn(browsers, engine), 'Choose chrome, chromium, firefox or webkit.');
@@ -356,36 +354,47 @@ async function walk(browser, tour, lang, theme) {
   return result;
 }
 
-// The opt-out survives navigation to a tour link in the same tab.
-async function optionalToolOff(browser) {
-  const key = 'optional tool';
-  const context = await browser.newContext({ viewport: { width, height }, locale: 'en-AU', timezoneId: 'Australia/Sydney', colorScheme: 'light' });
+async function checkFeedbackTab(page, step) {
+  const buttons = page.locator('[data-ink-root] .sgn-bar button');
+  await buttons.first().waitFor({ state: 'visible', timeout: 5000 });
+  assert.deepEqual(await buttons.allTextContents(), ['Feedback'], step);
+}
+
+async function persistentFeedback(browser) {
+  const key = 'Feedback stays visible';
+  const context = await browser.newContext({ viewport: { width, height }, locale: 'en-AU', timezoneId: 'Australia/Sydney' });
   const page = await context.newPage();
-  const asked = [];
-  page.on('request', (request) => {
-    if (new URL(request.url()).pathname === OPTIONAL_TOOL) asked.push(request.url());
-  });
-  const problems = [];
+  const branches = [];
+  const check = async (step) => {
+    await checkFeedbackTab(page, step);
+    branches.push(step);
+  };
   try {
-    for (const link of [new URL('?ink=false', base).href, tourUrl(tours[0], false)]) {
-      // Not networkidle: the published map keeps streaming tiles. The app shell and a short settle are enough.
-      await page.goto(link, { waitUntil: 'load' });
-      await page.waitForSelector('[data-testid="rail"]', { timeout: 30000 });
-      await page.waitForTimeout(1500);
-      if (await page.locator('[data-ink-root]').count()) problems.push(`root element on ${new URL(link).pathname}`);
-    }
-    if (asked.length) problems.push(`${asked.length} request(s) for its file`);
+    await page.goto(base.href, { waitUntil: 'load' });
+    await check('plain link');
+    await page.locator('.sgn-bar button').click();
+    await page.locator('[data-ink-root] [data-sgn="close"]').click();
+    await check('Close');
+    await page.evaluate(() => sessionStorage.setItem('sg-ink', 'off'));
+    await page.reload({ waitUntil: 'load' });
+    await check('reload with stored off');
+    await page.goto(new URL('run-management/route-planning/?ink=false', base).href, { waitUntil: 'load' });
+    await check('navigation with ink=false');
+    await page.goto(tourUrl(tours[0], false), { waitUntil: 'load' });
+    const leave = page.locator(`${rootSelector} [data-sgt="leave"]:visible`).first();
+    await leave.waitFor({ timeout: 30000 });
+    await check('tour entry');
+    await leave.click();
+    await page.locator(rootSelector).waitFor({ state: 'detached' });
+    await check('tour exit');
+    passes.push(key);
+    console.log(`ok   ${key}: ${branches.join(', ')}`);
   } catch (error) {
-    problems.push(String(error).split('\n')[0]);
+    fail(key, `${branches.length} checks passed, then ${String(error).split('\n')[0]}`);
   } finally {
     await context.close();
   }
-  if (problems.length) fail(key, `opted out, yet: ${problems.join('; ')}`);
-  else {
-    passes.push(key);
-    console.log(`ok   ${key}: stays off after ?ink=false (home page and a tour link)`);
-  }
-  return { key, ok: !problems.length, reached: problems.length ? 0 : 2, steps: 2, branches: ['home page', 'tour link'] };
+  return { key, ok: branches.length === 6, reached: branches.length, steps: 6, branches };
 }
 
 /**
@@ -560,10 +569,7 @@ async function optionalToolSave(browser) {
         await page.waitForFunction(() => /without email/.test(document.querySelector('[data-ink-root] .sgn-status')?.textContent || ''), null, { timeout: 5000 });
         if ((await page.evaluate(() => window.__opened.length)) !== 1) problems.push('a refused text still opened the form');
         await page.locator('[data-ink-root] [data-sgn="close"]').click();
-        await page.locator('.sgn-bar').getByRole('button', { name: 'Done', exact: true }).click();
-        await page.reload({ waitUntil: 'load' });
-        await page.waitForSelector('[data-testid="rail"]', { timeout: 30000 });
-        if (await page.locator('[data-ink-root]').count()) problems.push('Done did not persist across reload');
+        await checkFeedbackTab(page, 'after public feedback');
         continue;
       }
       await page.locator('[data-ink-root] [data-sgn="submit"]').click();
@@ -608,8 +614,7 @@ async function tourFeedback(browser, theme) {
   const page = await context.newPage();
   try {
     const link = new URL(tourUrl(tour, false));
-    const optedOut = theme === 'dark';
-    if (optedOut) link.searchParams.set('ink', 'false');
+    if (theme === 'dark') link.searchParams.set('ink', 'false');
     await page.goto(link.href, { waitUntil: 'load' });
     const tip = page.locator(`${rootSelector} .sgt-tip--main[data-placed]`);
     await tip.waitFor({ timeout: 30000 });
@@ -628,7 +633,7 @@ async function tourFeedback(browser, theme) {
       return [...document.querySelectorAll('.sgt-root .sgt-ring[data-placed], .sgt-root .sgt-tip[data-placed]')].filter((n) => hit(n.getBoundingClientRect())).length;
     });
     if (overlap) problems.push(`the panel covers ${overlap} of the tour's cards or rings`);
-    if (await page.locator('[data-ink-root] .sgn-bar').isVisible()) problems.push('the edge tab appeared');
+    await checkFeedbackTab(page, 'docked panel');
     await page.locator('#sgn-note').fill('tour smoke feedback');
     await page.locator('[data-ink-root] [data-sgn="copy"]').click();
     await page.waitForFunction(() => document.querySelector('[data-ink-root] .sgn-status')?.textContent === 'Copied.', null, { timeout: 5000 });
@@ -685,11 +690,7 @@ async function tourFeedback(browser, theme) {
     if ((await page.evaluate(() => JSON.stringify(window.SenditGoTour.current()))) !== before) problems.push('the tour moved while the panel was open');
     await page.locator('[data-ink-root] [data-sgn="close"]').click();
     if (await panel.isVisible()) problems.push('the panel stayed after Close');
-    if (optedOut) {
-      if (await page.locator('[data-ink-root]').count()) problems.push('the tool stayed after Close despite opt-out');
-    } else {
-      await page.locator('[data-ink-root] .sgn-bar').waitFor({ state: 'visible', timeout: 5000 });
-    }
+    await checkFeedbackTab(page, 'after closing card feedback');
     if ((await page.evaluate(() => JSON.stringify(window.SenditGoTour.current()))) !== before) problems.push('the tour moved after Close');
     const focused = await page.evaluate(() => document.activeElement?.getAttribute('data-sgt'));
     if (focused !== 'feedback') problems.push(`after Close the keyboard is on ${focused || 'nothing'}, not the card`);
@@ -1038,7 +1039,7 @@ try {
     for (const lang of langs) for (const theme of themes) results.push(await walk(browser, tour, lang, theme));
   if (width >= 1024 && (!only || ['replan-orders', 'change-driver', 'express-dispatch'].some((id) => only.includes(id))))
     results.push(await replanBranches(browser));
-  results.push(await optionalToolOff(browser));
+  results.push(await persistentFeedback(browser));
   results.push(await optionalToolSave(browser));
   for (const theme of themes) results.push(await tourFeedback(browser, theme));
   for (const theme of themes) results.push(await guidesCheck(browser, theme));

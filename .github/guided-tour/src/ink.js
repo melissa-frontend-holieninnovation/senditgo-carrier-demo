@@ -1,5 +1,4 @@
-// The feedback panel. index.js imports this file only when the current browser tab turned the tool on, or when a
-// visitor presses Feedback in a tour's step card.
+// Feedback is available on every page, including from a tour step card.
 //
 // Feedback opens a small panel: mark a spot, drag an area or keep the whole screen, type what got in the way, then
 // Submit feedback or Copy feedback. The text names the page, language, theme, window size, the marked area, the
@@ -9,7 +8,7 @@
 // Where the opening window hands the page a save function (a private window on the team's own computer), Submit feedback sends the
 // text through it and shows the receipt. On the public site Submit feedback copies the text and opens the public
 // feedback form (feedback-form.js) in a new tab for the visitor to paste it into. Nothing else leaves the page: no
-// network request, no storage other than the tab's on/off flag (written by index.js and by Done), no globals.
+// network request, no storage, no globals.
 //
 // It stays out of the guided tour's way: its layers sit below the tour overlay, the tour guard lets events inside
 // this tool's own root through (guard.js), and it never starts, advances, restarts or ends a tour. A demo menu closes
@@ -17,15 +16,13 @@
 
 import { localeOf, safeId, safeStepTitle } from './engine.js';
 import { FEEDBACK_FORM_URL } from './feedback-form.js';
-import { setToolRoot, splitParam } from './guard.js';
+import { setToolRoot } from './guard.js';
 import { tours } from './tours/index.js';
 
-const KEY = 'sg-ink';
 // This file is served from <base>tour/ink.js: the site base is one folder up. The context line shows paths below it.
 const SITE_BASE = new URL('..', import.meta.url).pathname;
 /** A page path as the visitor reads it: without the site's base folder. */
 export const shortPath = (path, base = SITE_BASE) => (base.length > 1 && path.startsWith(base) ? `/${path.slice(base.length)}` : path);
-const SWITCH = 'ink';
 /** The longest whole text, context included, that a save function accepts. */
 export const NOTE_MAX = 1900;
 const NAME_MAX = 60;
@@ -38,7 +35,6 @@ export const REFUSED = /(?:bearer\s+|password\s*=|[\w.+-]+@[\w-]+\.[\w.]+|https?
 export const WORDS = {
   en: {
     tab: 'Feedback',
-    off: 'Done',
     title: 'Submit feedback',
     about: (c) => `About: ${c.title} · ${c.step ? `step ${c.step} of ${c.total}` : 'end of the tour'} · ${c.path}`,
     modes: 'What to mark',
@@ -78,7 +74,6 @@ export const WORDS = {
   },
   'zh-TW': {
     tab: '意見回饋',
-    off: '完成',
     title: '提交意見回饋',
     about: (c) => `關於：${c.title} · ${c.step ? `第 ${c.step}／${c.total} 步` : '導覽結尾'} · ${c.path}`,
     modes: '要標示的範圍',
@@ -370,7 +365,7 @@ const overlap = (a, b) =>
   Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 
 /** Adds the tool to the page. Safe to call twice. */
-export function mount(win, { panelOnly = false } = {}) {
+export function mount(win) {
   if (current) return current;
   const doc = win.document;
   const words = () => WORDS[pageLocale(doc, win.location.search)];
@@ -380,10 +375,7 @@ export function mount(win, { panelOnly = false } = {}) {
 
   const bar = el(doc, 'div', { className: 'sgn-bar' }, { role: 'group', 'data-undim': '' });
   const flag = el(doc, 'button', { type: 'button', className: 'sgn-btn' }, { 'aria-expanded': 'false', 'aria-controls': 'sgn-panel' });
-  const off = el(doc, 'button', { type: 'button', className: 'sgn-btn' });
-  bar.append(flag, off);
-  // Opened from a tour's step card, the tool is the panel alone: no tab on the edge, and closing it removes the tool.
-  bar.hidden = panelOnly;
+  bar.append(flag);
 
   const panel = el(doc, 'div', { className: 'sgn-panel', id: 'sgn-panel', hidden: true },
     { role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'sgn-title', 'data-undim': '' });
@@ -429,7 +421,6 @@ export function mount(win, { panelOnly = false } = {}) {
     const W = words();
     root.setAttribute('lang', pageLocale(doc, win.location.search));
     flag.textContent = W.tab;
-    off.textContent = W.off;
     bar.setAttribute('aria-label', W.title);
     title.textContent = W.title;
     showAbout();
@@ -644,7 +635,6 @@ export function mount(win, { panelOnly = false } = {}) {
   function collapse() {
     panel.hidden = true;
     s.dock = null;
-    bar.hidden = panelOnly;
     flag.setAttribute('aria-expanded', 'false');
   }
   function clearAll() {
@@ -801,8 +791,7 @@ export function mount(win, { panelOnly = false } = {}) {
   closeBtn.addEventListener('click', () => {
     clearAll();
     const back = s.dock?.querySelector('[data-sgt="feedback"], [data-sgt="end-feedback"]');
-    if (panelOnly) unmount(win, false);
-    else collapse();
+    collapse();
     (back || flag).focus({ preventScroll: true });
   });
   /** The text to copy or send, or null after saying why it cannot go as it is. */
@@ -891,7 +880,6 @@ export function mount(win, { panelOnly = false } = {}) {
       else done('unsaved', result && typeof result.error === 'string' ? result.error : '');
     }, () => done('unsaved', ''));
   }
-  off.addEventListener('click', () => unmount(win, true));
 
   const onResize = () => follow();
   win.addEventListener('resize', onResize);
@@ -924,7 +912,6 @@ export function mount(win, { panelOnly = false } = {}) {
     /** Opens the panel beside a tour card (or where it usually stands) and puts the keyboard in the feedback box. */
     open(card) {
       s.dock = card && card.isConnected ? card : null;
-      bar.hidden = panelOnly || Boolean(s.dock);
       showAbout();
       openPanel();
       note.focus({ preventScroll: true });
@@ -941,32 +928,9 @@ export function mount(win, { panelOnly = false } = {}) {
   return current;
 }
 
-/** Removes the tool. With `remember`, this tab stays off until the address turns it on again. */
-export function unmount(win, remember) {
-  if (current) {
-    current.teardown();
-    current.root.remove();
-    current = null;
-  }
-  setToolRoot(null);
-  if (!remember) return;
-  try {
-    win.sessionStorage.setItem(KEY, 'off');
-  } catch {
-    /* blocked storage: the tool is off for this page anyway */
-  }
-  try {
-    const split = splitParam(win.location.search, SWITCH);
-    if (split.value !== null)
-      win.history.replaceState(win.history.state, '', `${win.location.pathname}${split.query}${win.location.hash}`);
-  } catch {
-    /* nothing to tidy */
-  }
-}
-
-/** Feedback from a tour card: opens the panel docked beside the card, mounting the panel alone if the tool is off. */
+/** Open the same panel beside the tour card. */
 export function openFeedback(win, { anchor } = {}) {
-  const tool = current || mount(win, { panelOnly: true });
+  const tool = mount(win);
   tool.open(anchor);
   return tool;
 }
