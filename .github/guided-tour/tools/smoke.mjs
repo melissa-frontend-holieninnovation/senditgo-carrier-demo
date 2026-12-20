@@ -461,7 +461,7 @@ async function optionalToolKeepsClear(browser) {
           const buttons = [...document.querySelectorAll('[data-ink-root] .sgn-bar button')].filter((n) => n.getClientRects().length);
           return {
             step: document.querySelector('[data-senditgo-tour-root]')?.getAttribute('data-step'),
-            buttons: buttons.length,
+            buttons: buttons.map((n) => n.textContent),
             hidden: buttons.filter((n) => {
               const b = n.getBoundingClientRect();
               return !document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('[data-ink-root]');
@@ -469,7 +469,8 @@ async function optionalToolKeepsClear(browser) {
           };
         });
         if (tab.step !== '5') problems.push(`roster 5: opened at step ${tab.step}`);
-        else if (tab.buttons !== 2) problems.push(`roster 5: the tab shows ${tab.buttons} of its 2 buttons`);
+        else if (tab.buttons.length !== 1 || tab.buttons[0] !== 'Feedback')
+          problems.push(`roster 5: expected only Feedback, saw ${tab.buttons.join(', ') || 'no buttons'}`);
         else if (tab.hidden.length) problems.push(`roster 5: a prompt hides the tab (${tab.hidden.join(', ')})`);
       }
     } catch (error) {
