@@ -18,6 +18,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium, firefox, webkit } from 'playwright-core';
 
+import { ENDPOINT } from '../src/direct-feedback.js';
 import { toSelector } from '../src/anchors.js';
 import { PUBLIC_LOCALES, speaksChinese, TEXT, TEXT_ZH } from '../src/engine.js';
 import { tours } from '../src/tours/index.js';
@@ -518,11 +519,22 @@ async function optionalToolKeepsClear(browser) {
   return { key, ok: !problems.length, reached: problems.length ? 0 : 3, steps: 3, branches: ['panel on a step change', 'tab under a prompt'] };
 }
 
-/**
- * Submit feedback sends only where the opening window hands the page a save function before it loads: there it shows
- * the receipt, and the text it sent is exactly what Copy feedback puts on the clipboard. Without one (the public site)
- * Submit feedback copies the same text and then opens the public feedback form in a new tab, with a link as well.
- */
+// Never submit a smoke note to a live intake. Cover acknowledgement, confirmed retry, and form fallback.
+async function interceptFeedback(context) {
+  await context.addInitScript((endpoint) => {
+    const fetch = window.fetch.bind(window);
+    window.__feedbackPosts = [];
+    window.fetch = (url, options) => {
+      if (String(url) !== endpoint) return fetch(url, options);
+      if (window.__offlineFeedback) return Promise.reject(new TypeError('offline'));
+      window.__feedbackPosts.push(JSON.parse(options.body));
+      const first = window.__feedbackPosts.length === 1;
+      return Promise.resolve(Response.json({ state: first ? 'received' : 'sent', receipt: '12345678-1234' }, { status: first ? 202 : 200 }));
+    };
+  }, ENDPOINT);
+  await context.route('https://*.trycloudflare.com/**', (route) => route.abort());
+}
+
 async function optionalToolSave(browser) {
   const key = 'optional tool save';
   const problems = [];
@@ -530,6 +542,7 @@ async function optionalToolSave(browser) {
   for (const withSaver of [false, true]) {
     const context = await browser.newContext({ viewport: { width, height }, locale: 'en-AU', timezoneId: 'Australia/Sydney', colorScheme: 'light' });
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.origin });
+    await interceptFeedback(context);
     await context.addInitScript(() => {
       window.__opened = [];
       window.open = (url, target, features) => { window.__opened.push([String(url), target, features]); return null; };
@@ -555,6 +568,19 @@ async function optionalToolSave(browser) {
       if (!shown.includes("Your feedback goes to the SenditGo team. Please don't include personal details.")) problems.push('no privacy line');
       await page.locator('#sgn-note').fill('smoke check note');
       if (!withSaver) {
+        const submit = page.locator('[data-ink-root] [data-sgn="submit"]');
+        await submit.click();
+        await page.getByText('Feedback received. · 12345678-1234', { exact: true }).waitFor({ timeout: 5000 });
+        await submit.click();
+        await page.getByText('Thanks, feedback sent. · 12345678-1234', { exact: true }).waitFor({ timeout: 5000 });
+        const requests = await page.evaluate(() => window.__feedbackPosts);
+        assert.equal(requests.length, 2);
+        assert.deepEqual(requests[0], requests[1]);
+        assert.equal(requests[0].note, 'smoke check note');
+        assert.match(requests[0].context, /^Page: /);
+        assert.equal(await page.evaluate(() => window.__opened.length), 0);
+        await page.evaluate(() => { window.__offlineFeedback = true; });
+        await page.locator('#sgn-note').fill('offline smoke check note');
         await page.locator('[data-ink-root] [data-sgn="submit"]').click();
         await page.waitForFunction(() => /^Copied\. Paste it into the feedback form/.test(document.querySelector('[data-ink-root] .sgn-status')?.textContent || ''), null, { timeout: 5000 });
         const opened = await page.evaluate(() => window.__opened);
@@ -595,7 +621,7 @@ async function optionalToolSave(browser) {
   if (problems.length) fail(key, problems.join('; '));
   else {
     passes.push(key);
-    console.log(`ok   ${key}: public: Submit feedback copies and opens the form; with a save function it sends exactly the copied text and shows the receipt`);
+    console.log(`ok   ${key}: public: submit, confirm, fall back to form when offline; with a save function it sends exactly the copied text and shows the receipt`);
   }
   return { key, ok: !problems.length, reached: problems.length ? 0 : 2, steps: 2, branches: ['without a save function', 'with a save function'] };
 }
@@ -611,6 +637,7 @@ async function tourFeedback(browser, theme) {
   const problems = [];
   const context = await browser.newContext({ viewport: { width, height }, locale: 'en-AU', timezoneId: 'Australia/Sydney', colorScheme: theme });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.origin });
+  await interceptFeedback(context);
   await context.addInitScript(() => { window.open = () => null; });
   const page = await context.newPage();
   try {

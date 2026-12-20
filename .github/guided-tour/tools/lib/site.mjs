@@ -2,6 +2,7 @@
 //
 // Prepare the overlay in the publish directory after upstream files have been verified.
 
+import { ENDPOINT } from '../../src/direct-feedback.js';
 import { createHash } from 'node:crypto';
 import {
   cp,
@@ -49,8 +50,9 @@ export function injectTag(html, basePath) {
   const base = basePath ?? match[1];
   const tag = `<script type="module" src="${base}${RUNTIME_DIR}/index.js" ${TAG_MARKER}></script>`;
   const at = match.index + match[0].length;
+  const tagged = `${html.slice(0, at)}\n    ${tag}${html.slice(at)}`;
   return {
-    html: `${html.slice(0, at)}\n    ${tag}${html.slice(at)}`,
+    html: tagged.replace(/connect-src [^;"]+/, (policy) => `${policy} ${ENDPOINT}`),
     changed: true,
     reason: 'injected',
   };

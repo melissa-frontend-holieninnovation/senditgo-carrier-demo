@@ -5,16 +5,15 @@
 // control under it, the demo release and the time and, inside a tour, the tour, the step and its title, followed by
 // the feedback as typed. It carries no name, email address or account.
 //
-// Where the opening window hands the page a save function (a private window on the team's own computer), Submit feedback sends the
-// text through it and shows the receipt. On the public site Submit feedback copies the text and opens the public
-// feedback form (feedback-form.js) in a new tab for the visitor to paste it into. Nothing else leaves the page: no
-// network request, no storage, no globals.
+// A private review window supplies its own saver. The public demo posts only on Submit, and offers the
+// public form and a copy if the intake cannot be reached.
 //
 // It stays out of the guided tour's way: its layers sit below the tour overlay, the tour guard lets events inside
 // this tool's own root through (guard.js), and it never starts, advances, restarts or ends a tour. A demo menu closes
 // when anything outside it is clicked, so to mark an open menu use Whole screen, or start marking from the keyboard.
 
 import { localeOf, safeId, safeStepTitle } from './engine.js';
+import { createSender } from './direct-feedback.js';
 import { FEEDBACK_FORM_URL } from './feedback-form.js';
 import { setToolRoot } from './guard.js';
 import { tours } from './tours/index.js';
@@ -47,7 +46,9 @@ export const WORDS = {
     copy: 'Copy feedback',
     close: 'Close',
     privacy: "Your feedback goes to the SenditGo team. Please don't include personal details.",
-    quiet: 'Submit feedback copies it and opens the feedback form, where you paste it. Copy feedback only copies it.',
+    quiet: 'Submit feedback sends it directly. If unavailable, use the feedback form.',
+    received: (id) => `Feedback received. · ${id}`,
+    pending: (id) => `Delivery pending. · ${id}`,
     quietNoForm: 'Copy feedback, then paste it to your SenditGo contact.',
     quietSave: 'Submit feedback sends it. Copy feedback only copies it.',
     copied: 'Copied.',
@@ -86,7 +87,9 @@ export const WORDS = {
     copy: '複製意見回饋',
     close: '關閉',
     privacy: '你的意見會送給 SenditGo 團隊，請勿填寫個人資料。',
-    quiet: '「提交意見回饋」會複製內容並開啟意見表單，請貼上後送出；「複製意見回饋」只會複製。',
+    quiet: '按「提交意見回饋」即可直接送出。若暫時無法連線，請使用意見表單。',
+    received: (id) => `已收到意見回饋。 · ${id}`,
+    pending: (id) => `等待送出。 · ${id}`,
     quietNoForm: '請複製意見回饋，再貼給你的 SenditGo 聯絡人。',
     quietSave: '「提交意見回饋」會送出內容；「複製意見回饋」只會複製。',
     copied: '已複製。',
@@ -392,9 +395,8 @@ export function mount(win) {
   const privacy = el(doc, 'p', { className: 'sgn-privacy', id: 'sgn-privacy' });
   note.setAttribute('aria-describedby', 'sgn-privacy');
   const actions = el(doc, 'div', { className: 'sgn-actions' });
-  // Submit feedback sends only in a window that hands the page a save function before it loads (a private
-  // window on the team's own computer). On the public site it copies the feedback and opens the public feedback form; without a form it copies.
   const saver = typeof win.__sgtSave === 'function' ? win.__sgtSave : null;
+  const submitPublic = createSender(win);
   const form = saver ? '' : FEEDBACK_FORM_URL;
   const submitBtn = el(doc, 'button', { type: 'button', className: 'sgn-btn sgn-btn--solid' }, { 'data-sgn': 'submit' });
   const copyBtn = el(doc, 'button', { type: 'button', className: 'sgn-btn' }, { 'data-sgn': 'copy' });
@@ -839,6 +841,20 @@ export function mount(win) {
     if (saver) return send();
     const text = ready();
     if (text === null) return;
+    if (submitBtn.getAttribute('aria-busy') === 'true') return;
+    const attempt = ++s.copies;
+    const original = note.value;
+    submitBtn.setAttribute('aria-busy', 'true');
+    if (formLink) formLink.hidden = true;
+    fallback.hidden = true;
+    say('saving');
+    submitPublic(text, original).then(({ state, receipt }) => {
+      if (attempt === s.copies && original === note.value) say(state === 'sent' ? 'saved' : state, receipt);
+    }, () => {
+      if (attempt === s.copies && original === note.value) offerForm(text);
+    }).finally(() => submitBtn.removeAttribute('aria-busy'));
+  });
+  function offerForm(text) {
     if (!form) return copy(text, (ok) => say(ok ? 'cantSend' : 'blocked'));
     copy(text, (ok) => {
       if (formLink) formLink.hidden = false;
@@ -852,7 +868,7 @@ export function mount(win) {
       say('opened');
       reveal(status, formLink || status);
     });
-  });
+  }
   function send() {
     const text = ready();
     if (text === null) return;

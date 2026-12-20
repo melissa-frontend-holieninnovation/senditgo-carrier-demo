@@ -431,7 +431,7 @@ test('focus: the tour can tell when the keyboard is in the tool', () => {
 
 // ---------------------------------------------------------------- what leaves the page
 
-test('outbound: no network call in the tool; the only way out is a save function the opening window hands the page', async () => {
+test('outbound: the panel delegates network calls and preserves the private review saver', async () => {
   const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('../src/ink.js', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
   for (const word of ['fetch(', 'XMLHttpRequest', 'sendBeacon', 'WebSocket', 'EventSource', 'importScripts', 'http://', 'https://', 'localStorage'])
