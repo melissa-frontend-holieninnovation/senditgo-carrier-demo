@@ -47,6 +47,8 @@ export const WORDS = {
     close: 'Close',
     privacy: "Your feedback goes to the SenditGo team. Please don't include personal details.",
     quiet: 'Submit feedback sends it directly. If unavailable, use the feedback form.',
+    retry: 'Retry',
+    unconfirmed: 'Delivery unconfirmed. Retry safely here. Sending through the form may create a duplicate.',
     received: (id) => `Feedback received. · ${id}`,
     pending: (id) => `Delivery pending. · ${id}`,
     quietNoForm: 'Copy feedback, then paste it to your SenditGo contact.',
@@ -88,6 +90,8 @@ export const WORDS = {
     close: '關閉',
     privacy: '你的意見會送給 SenditGo 團隊，請勿填寫個人資料。',
     quiet: '按「提交意見回饋」即可直接送出。若暫時無法連線，請使用意見表單。',
+    retry: '重試',
+    unconfirmed: '尚未確認是否送達。請在這裡重試。改用表單送出可能會重複提交。',
     received: (id) => `已收到意見回饋。 · ${id}`,
     pending: (id) => `等待送出。 · ${id}`,
     quietNoForm: '請複製意見回饋，再貼給你的 SenditGo 聯絡人。',
@@ -433,7 +437,7 @@ export function mount(win) {
     label.textContent = W.note;
     note.placeholder = W.placeholder;
     privacy.textContent = W.privacy;
-    submitBtn.textContent = W.submit;
+    submitBtn.textContent = s.retry ? W.retry : W.submit;
     copyBtn.textContent = W.copy;
     closeBtn.textContent = W.close;
     if (formLink) formLink.textContent = `${W.openForm} ↗`;
@@ -639,6 +643,14 @@ export function mount(win) {
     s.dock = null;
     flag.setAttribute('aria-expanded', 'false');
   }
+  function resetDelivery() {
+    s.retry = false;
+    submitBtn.textContent = words().submit;
+    if (formLink) formLink.hidden = true;
+    fallback.hidden = true;
+    say('');
+  }
+  note.addEventListener('input', resetDelivery);
   function clearAll() {
     s.copies += 1; // a copy still in flight must not bring this note back
     s.mark = null;
@@ -647,7 +659,7 @@ export function mount(win) {
     fallback.value = '';
     fallback.hidden = true;
     drawBox(outline, null);
-    say('');
+    resetDelivery();
     showMarked();
   }
 
@@ -695,6 +707,7 @@ export function mount(win) {
   function choose(mark) {
     const kind = s.mode;
     s.mode = ''; // before the layer hides, so its focus leaving is not read as a cancel
+    resetDelivery();
     s.mark = mark;
     layer.hidden = true; // out of the way while the control under the mark is looked up
     s.component = componentAt(doc, mark.w ? { x: mark.x + Math.floor(mark.w / 2), y: mark.y + Math.floor(mark.h / 2) } : mark, root);
@@ -785,6 +798,7 @@ export function mount(win) {
   spotBtn.addEventListener('click', () => begin('spot'));
   areaBtn.addEventListener('click', () => begin('area'));
   wholeBtn.addEventListener('click', () => {
+    resetDelivery();
     s.mark = null;
     s.component = 'unknown';
     drawBox(outline, null);
@@ -843,16 +857,28 @@ export function mount(win) {
     if (text === null) return;
     if (submitBtn.getAttribute('aria-busy') === 'true') return;
     const attempt = ++s.copies;
-    const original = note.value;
+    const retry = s.retry;
+    resetDelivery();
     submitBtn.setAttribute('aria-busy', 'true');
-    if (formLink) formLink.hidden = true;
-    fallback.hidden = true;
+    note.readOnly = true;
+    const controls = [spotBtn, areaBtn, wholeBtn, copyBtn];
+    for (const control of controls) control.disabled = true;
     say('saving');
-    submitPublic(text, original).then(({ state, receipt }) => {
-      if (attempt === s.copies && original === note.value) say(state === 'sent' ? 'saved' : state, receipt);
+    submitPublic(text, note.value, retry).then(({ state, receipt }) => {
+      if (attempt !== s.copies) return;
+      if (state === 'refused') return offerForm(text);
+      say(state === 'sent' ? 'saved' : state, receipt);
     }, () => {
-      if (attempt === s.copies && original === note.value) offerForm(text);
-    }).finally(() => submitBtn.removeAttribute('aria-busy'));
+      if (attempt !== s.copies) return;
+      s.retry = true;
+      submitBtn.textContent = words().retry;
+      if (formLink) formLink.hidden = false;
+      say('unconfirmed');
+    }).finally(() => {
+      submitBtn.removeAttribute('aria-busy');
+      note.readOnly = false;
+      for (const control of controls) control.disabled = false;
+    });
   });
   function offerForm(text) {
     if (!form) return copy(text, (ok) => say(ok ? 'cantSend' : 'blocked'));

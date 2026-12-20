@@ -526,13 +526,84 @@ async function interceptFeedback(context) {
     window.__feedbackPosts = [];
     window.fetch = (url, options) => {
       if (String(url) !== endpoint) return fetch(url, options);
-      if (window.__offlineFeedback) return Promise.reject(new TypeError('offline'));
       window.__feedbackPosts.push(JSON.parse(options.body));
+      if (window.__offlineFeedback) return Promise.resolve(new Response(null, { status: 429 }));
+      if (window.__dropped) return Promise.reject(new TypeError('response lost'));
+      if (window.__delay) return new Promise((resolve) => {
+        window.__ack = () => resolve(Response.json({ state: 'received', receipt: '12345678-1234' }, { status: 202 }));
+      });
       const first = window.__feedbackPosts.length === 1;
       return Promise.resolve(Response.json({ state: first ? 'received' : 'sent', receipt: '12345678-1234' }, { status: first ? 202 : 200 }));
     };
   }, ENDPOINT);
   await context.route('https://*.trycloudflare.com/**', (route) => route.abort());
+}
+
+async function deliveryOutcomes(browser) {
+  const key = 'Feedback delivery';
+  const problems = [];
+  for (const mode of ['dropped', 'delay']) {
+    const context = await browser.newContext({ viewport: { width, height }, locale: 'en-AU' });
+    await interceptFeedback(context);
+    await context.addInitScript((mode) => {
+      window['__' + mode] = true;
+      window.__opened = window.__copies = 0;
+      window.open = () => { window.__opened++; };
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { window.__copies++; } } });
+    }, mode);
+    const page = await context.newPage();
+    page.setDefaultTimeout(8000);
+    try {
+      await page.goto(base.href, { waitUntil: 'load' });
+      const tab = page.locator('.sgn-bar button');
+      await tab.click();
+      const note = page.locator('#sgn-note');
+      const submit = page.locator('[data-sgn="submit"]');
+      const status = page.locator('.sgn-status');
+      const form = page.locator('[data-sgn="form"]');
+      await note.fill('original draft');
+      await submit.click();
+      if (mode === 'delay') {
+        await page.waitForFunction(() => window.__ack !== undefined);
+        await note.press('End');
+        await note.press('X');
+        assert.equal(await note.inputValue(), 'original draft', 'draft changed in flight');
+        assert.equal(await page.locator('.sgn-modes button:enabled').count(), 0);
+        await page.evaluate(() => window.__ack());
+        await page.getByText('Feedback received. · 12345678-1234', { exact: true }).waitFor();
+        await note.fill('edited draft');
+        assert.equal(await status.textContent(), '', 'stale receipt on edit');
+      } else {
+        await page.waitForFunction(() => window.__feedbackPosts.length === 2);
+        assert.match(await status.innerText(), /delivery unconfirmed.*duplicate/i);
+        assert.equal(await submit.innerText(), 'Retry');
+        assert.equal(await form.isVisible(), true);
+        assert.deepEqual(await page.evaluate(() => [window.__opened, window.__copies]), [0, 0]);
+        await page.evaluate(() => { window.__dropped = false; });
+        await submit.click();
+        await page.getByText('Thanks, feedback sent. · 12345678-1234', { exact: true }).waitFor();
+        const posts = await page.evaluate(() => window.__feedbackPosts);
+        assert.deepEqual(posts, [posts[0], posts[0], posts[0]]);
+        await page.evaluate(() => { window.__dropped = true; });
+        await note.fill('another draft');
+        await submit.click();
+        await form.waitFor();
+        await page.locator('[data-sgn="close"]').click();
+        await tab.click();
+        assert.equal(await form.isVisible(), false, 'stale form on reopen');
+      }
+    } catch (error) {
+      problems.push(`${mode}: ${String(error).split('\n')[0]}`);
+    } finally {
+      await context.close();
+    }
+  }
+  if (problems.length) fail(key, problems.join('; '));
+  else {
+    passes.push(key);
+    console.log(`ok   ${key}: same-id retry, no duplicate, locked draft and receipt reset`);
+  }
+  return { key, ok: !problems.length, reached: 2 - problems.length, steps: 2, branches: ['dropped', 'delay'] };
 }
 
 async function optionalToolSave(browser) {
@@ -1068,6 +1139,7 @@ try {
   if (width >= 1024 && (!only || ['replan-orders', 'change-driver', 'express-dispatch'].some((id) => only.includes(id))))
     results.push(await replanBranches(browser));
   results.push(await persistentFeedback(browser));
+  results.push(await deliveryOutcomes(browser));
   results.push(await optionalToolSave(browser));
   for (const theme of themes) results.push(await tourFeedback(browser, theme));
   for (const theme of themes) results.push(await guidesCheck(browser, theme));
