@@ -6,8 +6,8 @@ import { readFileSync } from 'node:fs';
 
 import { createTourRunner, safeId, safeStepTitle } from '../src/engine.js';
 import { tours } from '../src/tours/index.js';
-import { FEEDBACK_FORM_URL } from '../src/feedback-form.js';
-import { composeNote, NOTE_MAX, pagePath, refusal, shortPath, tourContext, tourLines, WORDS } from '../src/ink.js';
+import { composeNote, refusal, safePath, TEXT_MAX, WORDS } from '../src/feedback/core.js';
+import { FLOWS, pageName, partId, SITE, tourContext, tourLines } from '../src/feedback/site.js';
 
 // A stand-in page whose elements remember their listeners, so a button the engine wires can be pressed.
 function element(tag = 'div', made = []) {
@@ -171,16 +171,12 @@ test('context: tour id, title, step of total and the step title; nothing else, a
   assert.equal(runner.context(), null);
 });
 
-test('copied text: tour and step lines follow the page line; no name, email or account field exists', () => {
-  const text = composeNote({
-    page: '/roster/?tour=roster', tour: { tourId: 'roster', title: 'Who works when: the Roster', step: 2, total: 9, target: 'roster-view', stepTitle: 'Roster view' },
-    language: 'en', theme: 'dark', width: 1440, height: 900, mark: null, component: 'roster-view', release: 'index-x.js',
-    time: '2026-12-20T05:07Z', text: 'The week label is cut off',
-  });
-  const lines = text.split('\n');
-  assert.deepEqual(lines.slice(0, 3), ['Page: /roster/?tour=roster', 'Tour: roster · Who works when: the Roster', 'Step: 2 of 9 · Roster view']);
-  const labels = lines.filter((line) => /^[A-Z][a-z ]+:/.test(line)).map((line) => line.split(':')[0]);
-  assert.deepEqual(labels, ['Page', 'Tour', 'Step', 'Language', 'Theme', 'Window', 'Marked', 'Component', 'Demo release', 'Time', 'Feedback']);
+test('sent text: tour and step lines follow the page line; no name, email or account field exists', () => {
+  const lines = tourLines({ tourId: 'roster', title: 'Who works when: the Roster', step: 2, total: 9, target: 'roster-view', stepTitle: 'Roster view' });
+  const text = composeNote({ page: '/roster/', lines, section: 'Roster', language: 'en', theme: 'dark', width: 1440, height: 900, release: 'index-x', time: '2026-12-20T05:07Z' }, [], 'The week label is cut off');
+  assert.deepEqual(text.split('\n').slice(0, 3), ['Page: /roster/', 'Tour: roster · Who works when: the Roster', 'Step: 2 of 9 · Roster view']);
+  const labels = text.split('\n').filter((line) => /^[A-Z][a-z ]+:/.test(line)).map((line) => line.split(':')[0]);
+  assert.deepEqual(labels, ['Page', 'Tour', 'Step', 'Section', 'Language', 'Theme', 'Window', 'Marked', 'Demo release', 'Time', 'Feedback']);
   assert.deepEqual(tourLines(null), [], 'outside a tour there are no tour lines');
   assert.deepEqual(tourLines({ tourId: 'x', title: 'T', step: null, total: 4, target: '' }), ['Tour: x · T', 'Step: end of the tour (4 steps)']);
   assert.deepEqual(tourLines({ tourId: 'x', title: 'T', step: 1, total: 4, target: 'roster-select', stepTitle: 'Liam Wilson' }), ['Tour: x · T', 'Step: 1 of 4 · Driver selection'], 'a name given as a title is replaced again');
@@ -194,36 +190,36 @@ test('context source: only the tour runner on the page, and only for a real tour
 });
 
 test('refusals: email addresses, credentials and links are refused, and the length is checked on the whole text', () => {
-  assert.equal(refusal('', ''), 'empty');
-  assert.equal(refusal('   ', ''), 'empty');
-  for (const bad of ['mail me at a.b@example.com', 'see https://example.com', 'www.example.com', 'password=hunter2', 'Bearer abc'])
-    assert.equal(refusal(bad, bad), 'refused', bad);
-  assert.equal(refusal('fine', 'x'.repeat(NOTE_MAX + 1)), 'tooLong');
-  // The whole text is read, not only what was typed: an address that reached the context is refused too.
-  assert.equal(refusal('harmless', 'Component: a@b.example\nFeedback:\nharmless'), 'refused');
-  assert.equal(refusal('harmless', 'Page: /p/?x=https://evil.example\nFeedback:\nharmless'), 'refused');
+  assert.equal(refusal(''), 'empty');
+  assert.equal(refusal('   '), 'empty');
+  for (const bad of ['mail me at a.b@example.com', 'see https://example.com', 'www.example.com', 'password=hunter2', 'Bearer abc']) assert.equal(refusal(bad), 'refused', bad);
+  assert.equal(refusal('fine', 'x'.repeat(TEXT_MAX + 1)), 'tooLong');
   assert.equal(refusal('The Assign button is hidden behind the map', 'short'), '');
   for (const locale of ['en', 'zh-TW']) for (const key of ['empty', 'refused', 'tooLong']) assert.equal(typeof WORDS[locale][key], 'string');
 });
 
-test('public form: one address on the form host, and no key or token anywhere in the site code', () => {
-  assert.match(FEEDBACK_FORM_URL, /^https:\/\/[a-z0-9-]+\.notion\.site\/[0-9a-f]{32}$/);
+test('one receiver address, in one file, and no key or token anywhere in the site code', () => {
   const read = (name) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
-  for (const name of ['feedback-form.js', 'ink.js', 'engine.js', 'index.js']) {
+  for (const name of ['feedback/site.js', 'feedback/tool.js', 'feedback/core.js', 'feedback/send.js', 'ink.js', 'engine.js', 'index.js']) {
     const source = read(name);
     assert.doesNotMatch(source, /secret_[A-Za-z0-9]|ntn_[A-Za-z0-9]|Bearer [A-Za-z0-9]|Authorization|\/v1\/(pages|blocks|databases)/, name);
+    if (name.startsWith('feedback/')) assert.equal((source.replace(/https\?:/g, '').match(/https:\/\//g) || []).length, name === 'feedback/site.js' ? 1 : 0, name);
+    if (name !== 'feedback/send.js') assert.doesNotMatch(source, /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource/, name);
   }
-  // The only address in the panel's code path is the form's, and it lives in one file.
-  assert.equal((read('feedback-form.js').match(/https:\/\//g) || []).length, 1);
-  assert.ok(!read('ink.js').includes('notion.site'));
+  assert.equal(SITE, 'carrier');
 });
 
-test('context line: paths are shown below the site folder', () => {
-  assert.equal(shortPath('/senditgo-carrier-demo/roster/?tour=roster', '/senditgo-carrier-demo/'), '/roster/?tour=roster');
-  assert.equal(shortPath('/senditgo-carrier-demo/', '/senditgo-carrier-demo/'), '/');
-  assert.equal(shortPath('/elsewhere/', '/senditgo-carrier-demo/'), '/elsewhere/');
-  assert.equal(shortPath('/roster/', '/'), '/roster/');
-  assert.equal(WORDS.en.about({ title: 'Roster', step: 2, total: 9, path: '/roster/' }), 'About: Roster · step 2 of 9 · /roster/');
+test('screens: every screen has a name that carries no record, and every step of a ready flow is a real screen', () => {
+  assert.deepEqual(['', 'roster', 'roster/driver-leave', 'run-management/route-planning', 'run-management/order-status', 'run-management/order-status/S0170044', 'fleets/nsw-metro/drivers/drv-01', 'something/else/123'].map(pageName),
+    ['Home', 'Roster', 'Driver Leave', 'Route Planning', 'Order Status', 'Order details', 'Driver details', 'Another screen']);
+  const known = ['', 'roster', 'roster/driver-leave', 'run-management/route-planning', 'run-management/order-management', 'run-management/run-sheets', 'run-management/order-status', 'run-management/order-status/x'].map(pageName);
+  for (const flow of FLOWS) for (const step of flow.steps) assert.ok(known.includes(step), `${flow.id}: ${step}`);
+});
+
+test('a marked part is told by the safe id of its control only', () => {
+  const at = (testid) => partId({ closest: () => (testid ? { getAttribute: () => testid } : null) });
+  assert.deepEqual([at('os-search'), at('os-row-S0170024'), at('stop-lock-48214-s3'), at('Driver-Liam'), at('')], ['os-search', 'os-row', 'stop-lock', '', '']);
+  assert.equal(partId(null), '');
 });
 
 test('step titles: every step of every tour is named by a safe id, never by its label (a label can name a person)', () => {
@@ -283,9 +279,7 @@ test('step titles: reviewed labels stay, personal ones become the control\'s rol
   assert.ok(titles.has('Driver selection') && titles.has('Stop on the map') && titles.has('Order row'));
 });
 
-test('page path: an address in the path, plain or percent-encoded, is withheld', () => {
-  const at = (pathname, search = '?tour=roster&step=2') => pagePath({ pathname, search, hash: '' });
-  assert.equal(at('/senditgo-carrier-demo/roster/'), '/senditgo-carrier-demo/roster/?tour=roster&step=2');
-  for (const bad of ['/x/a@b.example/', '/x/a%40b.example/', '/x/%E0%A4%A/', '/x/www.example.org/'])
-    assert.equal(at(bad), '/(path withheld)/?tour=roster&step=2', bad);
+test('page path: an address or a record number in the path, plain or percent-encoded, is withheld', () => {
+  assert.equal(safePath('/senditgo-carrier-demo/roster/'), '/senditgo-carrier-demo/roster/');
+  for (const bad of ['/x/a@b.example/', '/x/a%40b.example/', '/x/%E0%A4%A/', '/x/www.example.org/', '/run-management/order-status/S0170044']) assert.equal(safePath(bad), '/(path withheld)/', bad);
 });

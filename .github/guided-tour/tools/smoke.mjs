@@ -18,7 +18,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium, firefox, webkit } from 'playwright-core';
 
-import { ENDPOINT } from '../src/direct-feedback.js';
+import { ENDPOINT } from '../src/feedback/site.js';
 import { toSelector } from '../src/anchors.js';
 import { PUBLIC_LOCALES, speaksChinese, TEXT, TEXT_ZH } from '../src/engine.js';
 import { tours } from '../src/tours/index.js';
@@ -519,7 +519,7 @@ async function optionalToolKeepsClear(browser) {
   return { key, ok: !problems.length, reached: problems.length ? 0 : 3, steps: 3, branches: ['panel on a step change', 'tab under a prompt'] };
 }
 
-// Never submit a smoke note to a live intake. Cover acknowledgement, confirmed retry, and form fallback.
+// Never send a smoke note to the live receiver: the page's own fetch is held here.
 async function interceptFeedback(context) {
   await context.addInitScript((endpoint) => {
     const fetch = window.fetch.bind(window);
@@ -527,189 +527,103 @@ async function interceptFeedback(context) {
     window.fetch = (url, options) => {
       if (String(url) !== endpoint) return fetch(url, options);
       window.__feedbackPosts.push(JSON.parse(options.body));
-      if (window.__offlineFeedback) return Promise.resolve(new Response(null, { status: 429 }));
-      if (window.__dropped) return Promise.reject(new TypeError('response lost'));
-      if (window.__delay) return new Promise((resolve) => {
-        window.__ack = () => resolve(Response.json({ state: 'received', receipt: '12345678-1234' }, { status: 202 }));
-      });
-      const first = window.__feedbackPosts.length === 1;
-      return Promise.resolve(Response.json({ state: first ? 'received' : 'sent', receipt: '12345678-1234' }, { status: first ? 202 : 200 }));
+      return window.__offlineFeedback ? Promise.reject(new TypeError('offline')) : Promise.resolve(new Response(null));
     };
   }, ENDPOINT);
-  await context.route('https://*.trycloudflare.com/**', (route) => route.abort());
+  await context.route(`${new URL(ENDPOINT).origin}/**`, (route) => route.abort());
 }
+const RECEIPT = /^Thanks, feedback sent\. · [0-9a-f]{8}-[0-9a-f]{4}$/;
+const posts = (page) => page.evaluate(() => window.__feedbackPosts);
+const waitStatus = (page, pattern) => page.waitForFunction((source) => new RegExp(source).test(document.querySelector('[data-ink-root] .sgn-status')?.textContent || ''), pattern.source, { timeout: 5000 });
 
-async function deliveryOutcomes(browser) {
+/** One press sends: several marks as one feedback, a retry under the same number, and a walk over several screens as one report. */
+async function directDelivery(browser) {
   const key = 'Feedback delivery';
-  const problems = [];
-  for (const mode of ['dropped', 'delay']) {
-    const context = await browser.newContext({ viewport: { width, height }, locale: 'en-AU' });
-    await interceptFeedback(context);
-    await context.addInitScript((mode) => {
-      window['__' + mode] = true;
-      window.__opened = window.__copies = 0;
-      window.open = () => { window.__opened++; };
-      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { window.__copies++; } } });
-    }, mode);
-    const page = await context.newPage();
-    page.setDefaultTimeout(8000);
-    try {
-      await page.goto(base.href, { waitUntil: 'load' });
-      const tab = page.locator('.sgn-bar button');
-      await tab.click();
-      const note = page.locator('#sgn-note');
-      const submit = page.locator('[data-sgn="submit"]');
-      const status = page.locator('.sgn-status');
-      const form = page.locator('[data-sgn="form"]');
-      await note.fill('original draft');
-      await submit.click();
-      if (mode === 'delay') {
-        await page.waitForFunction(() => window.__ack !== undefined);
-        await note.press('End');
-        await note.press('X');
-        assert.equal(await note.inputValue(), 'original draft', 'draft changed in flight');
-        assert.equal(await page.locator('.sgn-modes button:enabled').count(), 0);
-        await page.evaluate(() => window.__ack());
-        await page.getByText('Feedback received. · 12345678-1234', { exact: true }).waitFor();
-        await note.fill('edited draft');
-        assert.equal(await status.textContent(), '', 'stale receipt on edit');
-      } else {
-        await page.waitForFunction(() => window.__feedbackPosts.length === 2);
-        assert.match(await status.innerText(), /delivery unconfirmed.*duplicate/i);
-        assert.equal(await submit.innerText(), 'Retry');
-        assert.equal(await form.isVisible(), true);
-        assert.deepEqual(await page.evaluate(() => [window.__opened, window.__copies]), [0, 0]);
-        await page.evaluate(() => { window.__dropped = false; });
-        await submit.click();
-        await page.getByText('Thanks, feedback sent. · 12345678-1234', { exact: true }).waitFor();
-        const posts = await page.evaluate(() => window.__feedbackPosts);
-        assert.deepEqual(posts, [posts[0], posts[0], posts[0]]);
-        await page.evaluate(() => { window.__dropped = true; });
-        await note.fill('another draft');
-        await submit.click();
-        await form.waitFor();
-        await page.locator('[data-sgn="close"]').click();
-        await tab.click();
-        assert.equal(await form.isVisible(), false, 'stale form on reopen');
-      }
-    } catch (error) {
-      problems.push(`${mode}: ${String(error).split('\n')[0]}`);
-    } finally {
-      await context.close();
-    }
-  }
-  if (problems.length) fail(key, problems.join('; '));
-  else {
-    passes.push(key);
-    console.log(`ok   ${key}: same-id retry, no duplicate, locked draft and receipt reset`);
-  }
-  return { key, ok: !problems.length, reached: 2 - problems.length, steps: 2, branches: ['dropped', 'delay'] };
-}
+  const done = [];
+  const context = await browser.newContext({ viewport: { width, height }, locale: 'en-AU', timezoneId: 'Australia/Sydney', colorScheme: 'light' });
+  await interceptFeedback(context);
+  await context.addInitScript(() => { window.__opened = 0; window.open = () => { window.__opened += 1; return null; }; });
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  try {
+    await page.goto(new URL('run-management/order-management/', base).href, { waitUntil: 'load' });
+    const tab = page.locator('.sgn-bar button');
+    const note = page.locator('#sgn-note');
+    const submit = page.locator('[data-sgn="submit"]');
+    const button = (name) => page.locator('[data-ink-root]').getByRole('button', { name, exact: true });
+    await tab.click();
+    const shown = await page.locator('[data-ink-root]').innerText();
+    assert.doesNotMatch(shown, /copy|paste|form/i, 'the panel asks for a copy');
+    assert.match(shown, /Please don't write names, phone numbers/);
+    await note.fill('write to me at someone@example.com');
+    await submit.click();
+    await waitStatus(page, /without email/);
+    assert.equal((await posts(page)).length, 0);
+    await button('Mark a spot').click();
+    for (const [x, y] of [[0.3, 0.1], [0.5, 0.5]]) await page.mouse.click(width * x, height * y);
+    await page.mouse.move(width * 0.6, height * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(width * 0.7, height * 0.45, { steps: 4 });
+    await page.mouse.up();
+    await button('Done').click();
+    assert.equal(await page.locator('[data-ink-root] .sgn-list li').count(), 3);
+    await note.fill('smoke 1, 2 and 3');
+    await page.evaluate(() => { window.__offlineFeedback = true; });
+    await submit.click();
+    await waitStatus(page, /^Not sent\./);
+    assert.equal(await note.inputValue(), 'smoke 1, 2 and 3');
+    assert.equal(await submit.innerText(), 'Retry');
+    await page.evaluate(() => { window.__offlineFeedback = false; });
+    await submit.click();
+    await waitStatus(page, RECEIPT);
+    const sent = await posts(page);
+    assert.equal(sent.length, 2);
+    assert.equal(sent[0].id, sent[1].id);
+    assert.deepEqual([sent[1].site, sent[1].kind, sent[1].section], ['carrier', 'note', 'Order Management']);
+    assert.match(sent[1].text, /^Page: [\s\S]*Marked: 3\n1 /);
+    assert.equal(await note.inputValue(), '');
+    done.push('several marks, retry, sent');
 
-async function optionalToolSave(browser) {
-  const key = 'optional tool save';
-  const problems = [];
-  const link = new URL('', base);
-  for (const withSaver of [false, true]) {
-    const context = await browser.newContext({ viewport: { width, height }, locale: 'en-AU', timezoneId: 'Australia/Sydney', colorScheme: 'light' });
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.origin });
-    await interceptFeedback(context);
-    await context.addInitScript(() => {
-      window.__opened = [];
-      window.open = (url, target, features) => { window.__opened.push([String(url), target, features]); return null; };
-    });
-    if (withSaver)
-      await context.addInitScript(() => {
-        window.__savedNotes = [];
-        window.__sgtSave = (data) => { window.__savedNotes.push(data); return Promise.resolve({ receipt: 'smoke-receipt' }); };
-      });
-    const page = await context.newPage();
-    try {
-      await page.goto(link.href, { waitUntil: 'load' });
-      await page.waitForSelector('[data-ink-root] .sgn-bar button', { timeout: 30000 });
-      await page.locator('[data-ink-root] .sgn-bar button').first().click();
-      const labels = await page.locator('[data-ink-root] .sgn-actions button').allTextContents();
-      const expected = ['Submit feedback', 'Copy feedback', 'Close'];
-      if (labels.join('|') !== expected.join('|')) {
-        problems.push(`${withSaver ? 'with' : 'without'} a save function the buttons are ${labels.join(', ') || 'missing'}`);
-        continue;
-      }
-      const shown = await page.locator('[data-ink-root]').innerText();
-      if (/flag|Copy note/i.test(shown)) problems.push('the panel still says flag or note');
-      if (!shown.includes("Your feedback goes to the SenditGo team. Please don't include personal details.")) problems.push('no privacy line');
-      await page.locator('#sgn-note').fill('smoke check note');
-      if (!withSaver) {
-        const submit = page.locator('[data-ink-root] [data-sgn="submit"]');
-        await submit.click();
-        await page.getByText('Feedback received. · 12345678-1234', { exact: true }).waitFor({ timeout: 5000 });
-        await submit.click();
-        await page.getByText('Thanks, feedback sent. · 12345678-1234', { exact: true }).waitFor({ timeout: 5000 });
-        const requests = await page.evaluate(() => window.__feedbackPosts);
-        assert.equal(requests.length, 2);
-        assert.deepEqual(requests[0], requests[1]);
-        assert.equal(requests[0].note, 'smoke check note');
-        assert.match(requests[0].context, /^Page: /);
-        assert.equal(await page.evaluate(() => window.__opened.length), 0);
-        await page.evaluate(() => { window.__offlineFeedback = true; });
-        await page.locator('#sgn-note').fill('offline smoke check note');
-        await page.locator('[data-ink-root] [data-sgn="submit"]').click();
-        await page.waitForFunction(() => /^Copied\. Paste it into the feedback form/.test(document.querySelector('[data-ink-root] .sgn-status')?.textContent || ''), null, { timeout: 5000 });
-        const opened = await page.evaluate(() => window.__opened);
-        const copied = await page.evaluate(() => navigator.clipboard.readText());
-        const linkShown = await page.locator('[data-ink-root] [data-sgn="form"]').isVisible();
-        if (opened.length !== 1 || !/^https:\/\/[a-z0-9-]+\.notion\.site\/[0-9a-f]{32}$/.test(opened[0][0])) problems.push(`the form opened ${opened.length} times (${opened.map((o) => o[0]).join(', ')})`);
-        else if (!/noopener/.test(opened[0][2] || '')) problems.push('the form opens without noopener');
-        if (!copied.includes('smoke check note') || !copied.startsWith('Page: ')) problems.push('Submit feedback did not copy the feedback with its context');
-        if (!linkShown) problems.push('no link to the form after Submit feedback');
-        // A refused text is neither copied nor sent.
-        await page.locator('#sgn-note').fill('write to me at someone@example.com');
-        await page.locator('[data-ink-root] [data-sgn="submit"]').click();
-        await page.waitForFunction(() => /without email/.test(document.querySelector('[data-ink-root] .sgn-status')?.textContent || ''), null, { timeout: 5000 });
-        if ((await page.evaluate(() => window.__opened.length)) !== 1) problems.push('a refused text still opened the form');
-        await page.locator('[data-ink-root] [data-sgn="close"]').click();
-        await checkFeedbackTab(page, 'after public feedback');
-        continue;
-      }
-      await page.locator('[data-ink-root] [data-sgn="submit"]').click();
-      await page.waitForFunction(() => document.querySelector('[data-ink-root] .sgn-status')?.textContent === 'Thanks, feedback sent. · smoke-receipt', null, { timeout: 5000 });
-      const saved = await page.evaluate(() => window.__savedNotes);
-      if ((await page.evaluate(() => window.__opened.length)) !== 0) problems.push('a page with a save function opened the public form');
-      await page.locator('[data-ink-root] [data-sgn="copy"]').click();
-      await page.waitForFunction(() => document.querySelector('[data-ink-root] .sgn-status')?.textContent === 'Copied.', null, { timeout: 5000 });
-      const copied = await page.evaluate(() => navigator.clipboard.readText());
-      if (saved.length !== 1) problems.push(`the save function was called ${saved.length} times`);
-      else {
-        if (saved[0].note !== copied) problems.push('the saved text differs from the copied text');
-        if (!/^[0-9a-f-]{36}$/.test(saved[0].nonce || '')) problems.push('no one-time id with the save');
-        if (!copied.includes('smoke check note')) problems.push('the note text is missing');
-      }
-    } catch (error) {
-      problems.push(String(error).split('\n')[0]);
-    } finally {
-      await context.close();
-    }
-  }
-  if (problems.length) fail(key, problems.join('; '));
-  else {
+    await button('Test a flow').click();
+    await page.locator('.sgn-goal').first().click();
+    await page.locator('[data-ink-root] .sgn-bar button').filter({ hasText: 'Step 1' }).waitFor();
+    await page.locator('a[href*="run-management/run-sheets"]').first().click();
+    await page.locator('[data-ink-root] .sgn-bar button').filter({ hasText: 'Step 2' }).waitFor();
+    await tab.click();
+    await button('Problem').click();
+    await note.fill('smoke flag');
+    await button('Add to report').click();
+    await button('Finish').click();
+    await submit.click();
+    await waitStatus(page, RECEIPT);
+    const report = (await posts(page)).at(-1);
+    assert.equal(report.kind, 'flow');
+    assert.match(report.text, /1 Order Management: not tested\n2 Run Sheets: problem\n {2}F1: smoke flag/);
+    assert.equal(await page.evaluate(() => window.__opened), 0);
+    await checkFeedbackTab(page, 'after sending');
+    done.push('a flow over two screens');
     passes.push(key);
-    console.log(`ok   ${key}: public: submit, confirm, fall back to form when offline; with a save function it sends exactly the copied text and shows the receipt`);
+    console.log(`ok   ${key}: ${done.join('; ')}`);
+  } catch (error) {
+    fail(key, `${done.length} of 2 checks, then ${String(error).split('\n')[0]}`);
+    if (shots) await page.screenshot({ path: join(shots, 'feedback-delivery-FAIL.png') }).catch(() => {});
+  } finally {
+    await context.close();
   }
-  return { key, ok: !problems.length, reached: problems.length ? 0 : 2, steps: 2, branches: ['without a save function', 'with a save function'] };
+  return { key, ok: done.length === 2, reached: done.length, steps: 2, branches: done };
 }
 
 /**
  * Feedback inside a tour (20 Dec 2026): the step card's Feedback button opens the panel beside the card, with the
  * tour and step it is about, never over the card or the highlighted control, and the tour stays on the same step.
- * Copy feedback carries the tour lines; Close removes the panel and the keyboard returns to the card.
+ * The sent feedback carries the tour lines; Close removes the panel and the keyboard returns to the card.
  */
 async function tourFeedback(browser, theme) {
   const tour = tours.find((t) => t.id === 'dispatcher-day') || tours[0];
   const key = `tour feedback · ${theme}`;
   const problems = [];
   const context = await browser.newContext({ viewport: { width, height }, locale: 'en-AU', timezoneId: 'Australia/Sydney', colorScheme: theme });
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.origin });
   await interceptFeedback(context);
-  await context.addInitScript(() => { window.open = () => null; });
   const page = await context.newPage();
   try {
     const link = new URL(tourUrl(tour, false));
@@ -725,7 +639,7 @@ async function tourFeedback(browser, theme) {
     await panel.waitFor({ state: 'visible', timeout: 15000 });
     await page.waitForTimeout(500);
     const about = await page.locator('[data-ink-root] [data-sgn="about"]').innerText();
-    if (about !== `About: ${tour.title} · step 1 of ${tour.steps.length} · /?tour=${tour.id}`) problems.push(`the context line reads "${about}"`);
+    if (about !== `About: ${tour.title} · step 1 of ${tour.steps.length}`) problems.push(`the context line reads "${about}"`);
     const overlap = await page.evaluate(() => {
       const p = document.querySelector('[data-ink-root] .sgn-panel').getBoundingClientRect();
       const hit = (r) => r.width > 0 && r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top;
@@ -733,12 +647,6 @@ async function tourFeedback(browser, theme) {
     });
     if (overlap) problems.push(`the panel covers ${overlap} of the tour's cards or rings`);
     await checkFeedbackTab(page, 'docked panel');
-    await page.locator('#sgn-note').fill('tour smoke feedback');
-    await page.locator('[data-ink-root] [data-sgn="copy"]').click();
-    await page.waitForFunction(() => document.querySelector('[data-ink-root] .sgn-status')?.textContent === 'Copied.', null, { timeout: 5000 });
-    const copied = await page.evaluate(() => navigator.clipboard.readText());
-    if (!copied.includes(`Tour: ${tour.id} · `) || !copied.includes(`Step: 1 of ${tour.steps.length}`)) problems.push('the copied text has no tour or step line');
-    if (/@|user ?id|email/i.test(copied.replace('tour smoke feedback', ''))) problems.push('the copied context carries personal fields');
     // The panel grows (a refusal line, then a long text and its status) and must stay clear of the card and the
     // ring on every frame, over several of its 400 ms placement ticks. calibration (20 Dec 2026): measuring the
     // docked spot with the cap of the previous spot (a632e9d) overlapped the card on 66 of 163 frames.
@@ -757,24 +665,13 @@ async function tourFeedback(browser, theme) {
       };
       tick();
     });
-    // Refusals, then a text one character over the limit, then one exactly at it (1,900 characters in all).
+    // Refusals, then the longest text the panel takes.
     await page.locator('#sgn-note').fill('test note');
-    for (const k of ['ArrowRight', 'ArrowDown', 'Enter', 'Escape']) await page.locator('#sgn-note').press(k);
+    for (const k of ['ArrowRight', 'ArrowDown', 'Enter']) await page.locator('#sgn-note').press(k);
     for (const bad of ['demo@example.test', 'https://example.test', 'www.example.test', 'password=example', 'Bearer placeholder', 'a'.repeat(1900)]) {
       await page.locator('#sgn-note').fill(bad);
-      await page.locator('[data-ink-root] [data-sgn="copy"]').click();
-      await page.locator('[data-ink-root] [data-sgn="submit"]').click();
+      if (!bad.startsWith('aa')) await page.locator('[data-ink-root] [data-sgn="submit"]').click();
     }
-    await page.locator('#sgn-note').fill('LIMIT_PROBE');
-    await page.locator('[data-ink-root] [data-sgn="copy"]').click();
-    await page.waitForFunction(() => document.querySelector('[data-ink-root] .sgn-status')?.textContent === 'Copied.', null, { timeout: 5000 });
-    const probe = await page.evaluate(() => navigator.clipboard.readText());
-    const room = 1900 - probe.length + 'LIMIT_PROBE'.length;
-    await page.locator('#sgn-note').fill('a'.repeat(room + 1));
-    await page.locator('[data-ink-root] [data-sgn="submit"]').click();
-    await page.locator('[data-ink-root] [data-sgn="copy"]').click();
-    await page.locator('#sgn-note').fill('a'.repeat(room));
-    await page.locator('[data-ink-root] [data-sgn="submit"]').click();
     await page.waitForTimeout(1700);
     const geometry = await page.evaluate(() => {
       const r = document.querySelector('[data-ink-root] .sgn-panel').getBoundingClientRect();
@@ -783,9 +680,13 @@ async function tourFeedback(browser, theme) {
     console.log(`     ${key}: ${geometry.overlaps} of ${geometry.frames} frames overlapped; panel at ${geometry.panel}`);
     if (geometry.frames < 30) problems.push(`only ${geometry.frames} frames sampled`);
     if (geometry.overlaps) problems.push(`the panel covered the card or the ring on ${geometry.overlaps} of ${geometry.frames} frames`);
+    if ((await posts(page)).length) problems.push('a refused text was sent');
     await page.locator('#sgn-note').fill('tour smoke feedback');
-    await page.locator('[data-ink-root] [data-sgn="copy"]').click();
-    await page.waitForFunction(() => document.querySelector('[data-ink-root] .sgn-status')?.textContent === 'Copied.', null, { timeout: 5000 });
+    await page.locator('[data-ink-root] [data-sgn="submit"]').click();
+    await waitStatus(page, RECEIPT);
+    const [sent] = await posts(page);
+    if (!sent.text.includes(`Tour: ${tour.id} · `) || !sent.text.includes(`Step: 1 of ${tour.steps.length}`) || !sent.tourStep.startsWith(tour.id)) problems.push('the sent text has no tour or step line');
+    if (/@|user ?id|email/i.test(sent.text)) problems.push('the sent context carries personal fields');
     if ((await page.evaluate(() => JSON.stringify(window.SenditGoTour.current()))) !== before) problems.push('the tour moved while the panel was open');
     await page.locator('[data-ink-root] [data-sgn="close"]').click();
     if (await panel.isVisible()) problems.push('the panel stayed after Close');
@@ -804,7 +705,7 @@ async function tourFeedback(browser, theme) {
     passes.push(key);
     console.log(`ok   ${key}: Feedback opens beside the card with its context, the tour stays on its step, Close returns to the card`);
   }
-  return { key, ok: !problems.length, reached: problems.length ? 0 : 1, steps: 1, branches: ['open, copy, close'] };
+  return { key, ok: !problems.length, reached: problems.length ? 0 : 1, steps: 1, branches: ['open, send, close'] };
 }
 
 /**
@@ -1139,8 +1040,7 @@ try {
   if (width >= 1024 && (!only || ['replan-orders', 'change-driver', 'express-dispatch'].some((id) => only.includes(id))))
     results.push(await replanBranches(browser));
   results.push(await persistentFeedback(browser));
-  results.push(await deliveryOutcomes(browser));
-  results.push(await optionalToolSave(browser));
+  results.push(await directDelivery(browser));
   for (const theme of themes) results.push(await tourFeedback(browser, theme));
   for (const theme of themes) results.push(await guidesCheck(browser, theme));
   if (!only || ['order-status', 'roster'].some((id) => only.includes(id))) results.push(await optionalToolKeepsClear(browser));

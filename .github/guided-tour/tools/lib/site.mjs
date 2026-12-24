@@ -2,7 +2,7 @@
 //
 // Prepare the overlay in the publish directory after upstream files have been verified.
 
-import { ENDPOINT } from '../../src/direct-feedback.js';
+import { ENDPOINT } from '../../src/feedback/site.js';
 import { createHash } from 'node:crypto';
 import {
   cp,
