@@ -32,7 +32,7 @@ try {
 const problems = [];
 const accepted = [];
 const host = new URL(ENDPOINT).host;
-if (!/^https:\/\/[a-z0-9-]+\.webhook\.notionusercontent\.com\/webhooks\/worker\/[\w/-]+\/feedback$/.test(ENDPOINT)) problems.push('Unexpected feedback address');
+if (!/^https:\/\/senditgo-review-feedback\.[a-z0-9-]+\.workers\.dev\/feedback$/.test(ENDPOINT)) problems.push('Unexpected feedback address');
 const mapSources = JSON.parse(await readFile(join(dirname(resolve(auditArg)), 'mapbox-connect-sources.json'), 'utf8'));
 const policy = ["'self'", 'blob:', 'data:', ...mapSources, ENDPOINT].sort().join(' ');
 const reviewed = new Set();

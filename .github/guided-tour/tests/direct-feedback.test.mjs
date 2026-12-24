@@ -23,6 +23,7 @@ test('a retry keeps the number and sends no account, a changed feedback gets a n
     assert.deepEqual([options.method, options.credentials, options.referrerPolicy], ['POST', 'omit', 'no-referrer']);
     requests.push(JSON.parse(options.body));
     if (!online) throw new TypeError('offline');
+    return new Response(null, { status: online === 'refused' ? 502 : 200 });
   } });
   const item = { kind: 'note', note: 'Too small', text: 'Feedback:\nToo small', marks: [mark(1)] };
   await assert.rejects(send(item), 'a lost connection never reads as sent');
@@ -32,6 +33,8 @@ test('a retry keeps the number and sends no account, a changed feedback gets a n
   assert.equal(requests[0].id, requests[1].id);
   assert.notEqual(requests[1].id, requests[2].id);
   assert.equal(requests[0].site, 'carrier');
+  online = 'refused';
+  await assert.rejects(send({ ...item, note: 'Refused' }), 'only a filed feedback reads as sent');
 });
 
 test('several marks are one feedback; a marked control is named by its safe id', () => {
