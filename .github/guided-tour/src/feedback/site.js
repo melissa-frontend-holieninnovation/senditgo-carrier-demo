@@ -10,7 +10,7 @@ import { tours } from '../tours/index.js';
 
 /** Which list the feedback goes to, and the receiver that files it there. The page policy allows this address only. */
 export const SITE = 'carrier';
-export const ENDPOINT = 'https://feedback-receiver.invalid/feedback';
+export const ENDPOINT = 'https://senditgo-review-feedback.review-feedback-receiver.workers.dev/feedback';
 /** The site's base folder; this file is served from <base>tour/feedback/. */
 export const BASE = new URL('../..', import.meta.url).pathname;
 export const OPEN_AT_START = false;
