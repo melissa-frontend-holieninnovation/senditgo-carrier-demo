@@ -82,11 +82,16 @@ export const safeName = (text) => {
   const name = clip(once(text), 40).replace(/["“”]/g, '');
   return REFUSED.test(name) || /\d{6,}/.test(name.replace(/[\s()+-]/g, '')) ? '' : name;
 };
-/** The page's path only: no query, no hash, and nothing when the path itself holds an address or a long number. */
+const WITHHELD = '/(path withheld)/';
+/**
+ * The page's path only: no query, no hash, and nothing when the path itself holds an address or a long number.
+ * A menu link may lack the final slash that a reload adds: both are the same page, and so is its index.html.
+ */
 export const safePath = (pathname) => {
   let plain = pathname;
-  try { plain = decodeURIComponent(pathname); } catch { return '/(path withheld)/'; }
-  return /[%@]/.test(plain) || REFUSED.test(plain) || /\d{5,}|[0-9a-f]{8}-[0-9a-f]{4}/i.test(plain) ? '/(path withheld)/' : pathname;
+  try { plain = decodeURIComponent(pathname); } catch { return WITHHELD; }
+  if (plain === WITHHELD || /[%@]/.test(plain) || REFUSED.test(plain) || /\d{5,}|[0-9a-f]{8}-[0-9a-f]{4}/i.test(plain)) return WITHHELD;
+  return pathname.replace(/\/index\.html$/, '/').replace(/(.)\/$/, '$1');
 };
 
 export function refusal(typed, whole = typed, max = TEXT_MAX) {

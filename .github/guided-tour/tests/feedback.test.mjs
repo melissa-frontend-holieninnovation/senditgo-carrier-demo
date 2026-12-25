@@ -280,6 +280,6 @@ test('step titles: reviewed labels stay, personal ones become the control\'s rol
 });
 
 test('page path: an address or a record number in the path, plain or percent-encoded, is withheld', () => {
-  assert.equal(safePath('/senditgo-carrier-demo/roster/'), '/senditgo-carrier-demo/roster/');
+  assert.equal(safePath('/senditgo-carrier-demo/roster/'), '/senditgo-carrier-demo/roster');
   for (const bad of ['/x/a@b.example/', '/x/a%40b.example/', '/x/%E0%A4%A/', '/x/www.example.org/', '/run-management/order-status/S0170044']) assert.equal(safePath(bad), '/(path withheld)/', bad);
 });

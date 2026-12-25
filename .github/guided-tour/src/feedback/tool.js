@@ -37,7 +37,11 @@ let state = { draft: fresh(), flow: null };
 let stores = true;
 try {
   const kept = JSON.parse(localStorage.getItem(KEY) || 'null');
-  if (kept?.draft) state = kept;
+  if (kept?.draft) {
+    // Kept before a page had one path only: a saved flow goes on at the same step.
+    for (const item of [...kept.draft.marks, ...(kept.flow?.steps ?? []), ...(kept.flow?.flags ?? []).flatMap(flag => flag.marks)]) if (item.path) item.path = safePath(item.path);
+    state = kept;
+  }
 } catch { stores = false; }
 const empty = () => !state.draft.text.trim() && !state.draft.marks.length;
 const save = () => {
@@ -48,7 +52,8 @@ const save = () => {
 
 const pageHeight = () => Math.max(1, doc.documentElement.scrollHeight - innerHeight);
 function place() {
-  const rest = location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length).replace(/\/$/, '') : location.pathname;
+  const full = location.pathname.replace(/\/index\.html$/, '/');
+  const rest = full.startsWith(BASE) ? full.slice(BASE.length).replace(/\/$/, '') : full;
   const path = safePath(location.pathname);
   if (rest || !SECTIONS.length) return { path, screen: site.pageName(rest) || safeName(rest.split('/').pop()) || 'Page' };
   let screen = SECTIONS[0][1];
