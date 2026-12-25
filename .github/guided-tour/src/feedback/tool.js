@@ -39,6 +39,7 @@ try {
   const kept = JSON.parse(localStorage.getItem(KEY) || 'null');
   if (kept?.draft) state = kept;
 } catch { stores = false; }
+const empty = () => !state.draft.text.trim() && !state.draft.marks.length;
 const save = () => {
   try { localStorage.setItem(KEY, JSON.stringify(state)); stores = true; } catch { stores = false; }
 };
@@ -57,6 +58,8 @@ function place() {
     // The footer waits unseen behind the whole page, so only what can be seen counts.
     if (!node?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
     const { top } = node.getBoundingClientRect();
+    // It is uncovered from below: until then the section before it is what the reader sees.
+    if (name === SECTIONS.at(-1)[1] && doc.querySelector(SECTIONS.at(-2)?.[0])?.getBoundingClientRect().bottom > innerHeight / 2) continue;
     if (top <= innerHeight / 2 && top >= nearest) { nearest = top; screen = name; }
   }
   // The end of the page belongs to the last section, however short it is.
@@ -164,10 +167,12 @@ function makeMark(kind, box, node, film) {
 root.className = 'sgn-root';
 root.translate = false;
 const bar = h('div', { className: 'sgn-bar', 'data-undim': '' });
-const tab = button('', () => (panel.hidden ? open() : shut()), { 'aria-expanded': 'false', 'aria-controls': 'sgn-panel' });
+const tab = button('', () => (panel.hidden ? open() : state.flow ? close() : shut()), { 'aria-expanded': 'false', 'aria-controls': 'sgn-panel' });
 bar.append(tab);
 const panel = h('div', { className: 'sgn-panel', id: 'sgn-panel', hidden: true, role: 'dialog', 'aria-labelledby': 'sgn-title', 'data-lenis-prevent': '', 'data-undim': '' });
-const note = h('textarea', { id: 'sgn-note', rows: 3, autocomplete: 'off', oninput: () => { state.draft.text = note.value; reset(); save(); } });
+const note = h('textarea', { id: 'sgn-note', rows: 3, autocomplete: 'off', oninput: () => { bind(); state.draft.text = note.value; reset(); save(); } });
+/** While a flow runs and the panel is away: where the reader is, what is in the report, and how to go on. */
+const strip = h('section', { className: 'sgn-walk', hidden: true, 'data-undim': '' });
 const status = h('p', { className: 'sgn-status', role: 'status' });
 const pins = h('div', { 'aria-hidden': 'true' });
 const outline = h('div', { className: 'sgn-box', hidden: true });
@@ -180,11 +185,12 @@ const undoButton = button('', undo);
 const doneButton = button('', () => stopMarking(), { className: 'sgn-btn sgn-btn--solid' });
 const tool = h('div', { className: 'sgn-tool', 'data-undim': '' }, count, hint, undoButton, doneButton);
 const layer = h('div', { className: 'sgn-layer', hidden: true, tabIndex: 0, role: 'application', 'aria-describedby': 'sgn-keys' }, keys, outline, cross, tool);
-root.append(h('style', { textContent: STYLE }), pins, bar, panel, layer, live);
+root.append(h('style', { textContent: STYLE }), pins, bar, strip, panel, layer, live);
 
 let view = 'single'; // single, choose, walk, report
 let step = -1; // the step the reader stands at, in a running flow
 let visitNumber = 0;
+let added = 0; // the flag that was just put in the report
 let brief = false; // at the start on a window without room beside the text: only the first choices
 let sure = false;
 let retry = false;
@@ -216,7 +222,8 @@ function open(focus = true) {
   tab.setAttribute('aria-expanded', 'true');
   view = state.flow ? (view === 'report' ? 'report' : 'walk') : view === 'choose' ? 'choose' : 'single';
   if (state.flow && step < 0) step = state.flow.steps.length - 1;
-  render();
+  // A flag belongs to the screen the reader looks at now, also right after a change.
+  if (view === 'walk' && empty()) record(); else render();
   if (focus) (panel.querySelector('#sgn-note') ?? panel.querySelector('button'))?.focus({ preventScroll: true });
 }
 /** The reader closed it, so it stays closed on the next page and the next visit. */
@@ -229,10 +236,10 @@ function close(focus = true) {
   panel.hidden = true;
   tab.setAttribute('aria-expanded', 'false');
   if (view === 'report') view = 'walk';
-  position();
-  if (focus) (returnTo?.isConnected ? returnTo : tab).focus({ preventScroll: true });
-  beside = returnTo = null;
   render();
+  position();
+  if (focus) (returnTo?.isConnected ? returnTo : strip.hidden ? tab : strip.querySelector('[data-sgn=flag]')).focus({ preventScroll: true });
+  beside = returnTo = null;
 }
 
 const marksList = () => {
@@ -247,6 +254,15 @@ const marksList = () => {
 const choices = (label, entries, chosen, pick) => h('div', { className: 'sgn-row', role: 'group', 'aria-label': label },
   ...entries.map(([value, text]) => button(text, () => { pick(value); reset(); save(); render(value); }, { 'aria-pressed': String(value === chosen), 'data-v': String(value) })));
 
+/** A flag about the way between two steps is listed where the reader wrote it: at the step the way led to. */
+const shownAt = flag => flag.toStepId ?? flag.stepId;
+const flagRow = (flag) => {
+  const w = W();
+  const nth = id => state.flow.steps.findIndex(item => item.id === id) + 1;
+  return h('li', { className: 'sgn-flag' }, h('span', { textContent: `F${flag.number}`, style: 'font-weight:700' }),
+    h('span', { textContent: `${flag.toStepId ? `${nth(flag.stepId)} → ${nth(flag.toStepId)}, ${w.reasons[flag.reason]}: ` : ''}${flag.note}${flag.marks.length ? ` (${w.count(flag.marks.length)})` : ''}` }),
+    button('×', () => removeFlag(flag), { className: 'sgn-btn sgn-x', 'aria-label': w.removeFlag(flag.number) }));
+};
 function chooseFlow() {
   brief = false;
   view = 'choose';
@@ -255,6 +271,26 @@ function chooseFlow() {
   panel.querySelector('.sgn-goal').focus({ preventScroll: true });
 }
 
+function drawStrip() {
+  const w = W();
+  const { flow } = state;
+  const away = !flow || step < 0 || !panel.hidden || !layer.hidden || state.closed;
+  strip.hidden = away;
+  if (away) return;
+  const at = flow.steps[step];
+  const goal = FLOWS.find(item => item.id === flow.id)?.goal[locale() === 'zh-TW' ? 1 : 0];
+  const waiting = !empty();
+  const line = waiting ? w.waiting(flagAt() + 1) : added ? w.goOn(added) : flow.steps.length > 1 || flow.flags.length ? w.steps(flow.steps.length, flow.flags.length) : w.begin;
+  const had = strip.contains(doc.activeElement) ? doc.activeElement.dataset.sgn : '';
+  strip.setAttribute('aria-label', flow.name);
+  strip.replaceChildren(
+    h('div', { className: 'sgn-top' }, h('b', { textContent: w.walk(step + 1, at.screen) }), button('×', () => { shut(); tab.focus({ preventScroll: true }); }, { className: 'sgn-btn sgn-x', 'aria-label': w.hide, title: w.hide, 'data-sgn': 'hide' })),
+    ...(goal && flow.steps.length === 1 && !flow.flags.length && !waiting ? [h('p', { className: 'sgn-goalline', textContent: goal })] : []),
+    h('p', { className: 'sgn-q', role: 'status', textContent: line }),
+    h('div', { className: 'sgn-act' }, button(waiting ? w.goOnFlag : w.flagHere, () => open(), { className: 'sgn-btn sgn-btn--solid', 'data-sgn': 'flag' }), button(w.finish, () => { open(); finish(); }, { 'data-sgn': 'finish' })));
+  if (had) strip.querySelector(`[data-sgn=${had}]`)?.focus({ preventScroll: true });
+  followPins();
+}
 /** Draws the panel for what is going on now. `focus` is the value of the choice that was just pressed. */
 function render(focus) {
   const w = W();
@@ -265,6 +301,7 @@ function render(focus) {
   note.maxLength = flow ? FLAG_MAX : NOTE_MAX;
   note.placeholder = w.placeholder;
   if (note.value !== draft.text) note.value = draft.text;
+  drawStrip();
   if (panel.hidden) return;
   const title = text => h('h2', { id: 'sgn-title', textContent: text });
   const about = site.about?.();
@@ -293,14 +330,17 @@ function render(focus) {
       node.append(item ? item.name[zh] : w.free, h('span', { textContent: item ? item.goal[zh] : w.freeGoal }));
     });
   } else if (view === 'walk' && flow) {
-    const at = flow.steps[step];
-    parts = [title(w.walk(step + 1, at.screen)),
+    const index = flagAt();
+    const at = flow.steps[index];
+    const here = flow.flags.filter(flag => shownAt(flag) === at.id);
+    parts = [title(w.walk(index + 1, at.screen)),
+      here.length ? h('ol', { className: 'sgn-list', 'aria-label': w.already, style: 'margin-bottom:8px' }, ...here.map(flagRow)) : null,
       h('p', { className: 'sgn-lab', textContent: w.result, style: 'margin-top:0' }), choices(w.result, RESULTS.map(value => [value, w.results[value]]), at.result, value => setResult(at, value)),
-      ...(step ? [h('p', { className: 'sgn-lab', textContent: w.about }), choices(w.about, [[false, w.here], [true, w.between(step, step + 1)]], draft.between, value => { draft.between = value; })] : []),
-      ...(draft.between && step ? [h('p', { className: 'sgn-lab', textContent: w.reason }), choices(w.reason, Object.keys(REASONS).map(value => [value, w.reasons[value]]), draft.reason, value => { draft.reason = value; })] : []),
+      ...(index ? [h('p', { className: 'sgn-lab', textContent: w.about }), choices(w.about, [[false, w.here], [true, w.between(index, index + 1)]], draft.between, value => { draft.between = value; })] : []),
+      ...(draft.between && index ? [h('p', { className: 'sgn-lab', textContent: w.reason }), choices(w.reason, Object.keys(REASONS).map(value => [value, w.reasons[value]]), draft.reason, value => { draft.reason = value; })] : []),
       ...writing(),
-      h('div', { className: 'sgn-act' }, button(w.add, () => addFlag(), { className: 'sgn-btn sgn-btn--solid' }), button(w.keep, () => close()), button(w.finish, finish)),
-      status, h('div', { className: 'sgn-foot' }, h('div', { className: 'sgn-row' }, button(w.step, () => { record(true); render(); }))), kept];
+      h('div', { className: 'sgn-act' }, button(w.add, () => addFlag(), { className: 'sgn-btn sgn-btn--solid' }), button(w.keep, () => close()), empty() ? null : button(w.clear, () => { state.draft = fresh(); reset(); drawPins(); record(); }), empty() ? button(w.finish, finish) : null),
+      status, h('div', { className: 'sgn-foot' }, h('div', { className: 'sgn-row' }, button(w.step, () => record(true), { disabled: !empty() }))), kept];
   } else if (view === 'report' && flow) {
     const missed = missedSteps(flow, FLOWS);
     parts = [title(`${w.report} · ${flow.name}`), h('p', { className: 'sgn-q', style: 'margin:0 0 8px', textContent: w.steps(flow.steps.length, flow.flags.length) }),
@@ -309,9 +349,7 @@ function render(focus) {
           h('select', { 'aria-label': `${w.walk(index + 1, item.screen)}. ${w.result}`, onchange: (event) => { setResult(item, event.target.value); reset(); save(); } },
             ...RESULTS.map(value => h('option', { value, textContent: w.results[value], selected: value === item.result }))),
           flow.steps.length > 1 && !flow.flags.some(flag => flag.stepId === item.id || flag.toStepId === item.id) && button('×', () => removeStep(index), { className: 'sgn-btn sgn-x', 'aria-label': w.removeStep(index + 1) })),
-        ...flow.flags.filter(flag => flag.stepId === item.id).map(flag => h('li', { className: 'sgn-flag' }, h('span', { textContent: `F${flag.number}`, style: 'font-weight:700' }),
-          h('span', { textContent: `${flag.toStepId ? `${w.reasons[flag.reason]}: ` : ''}${flag.note}${flag.marks.length ? ` (${w.count(flag.marks.length)})` : ''}` }),
-          button('×', () => removeFlag(flag), { className: 'sgn-btn sgn-x', 'aria-label': w.removeFlag(flag.number) }))),
+        ...flow.flags.filter(flag => shownAt(flag) === item.id).map(flagRow),
       ])),
       missed.length ? h('p', { className: 'sgn-q', textContent: w.missed(missed.join(', ')) }) : null,
       h('div', { className: 'sgn-act' }, deliver('flow'), button(w.file, saveFile)),
@@ -344,11 +382,12 @@ function position() {
     if (box && box.top > innerHeight * 0.5) { taken = innerHeight - box.top; break; }
   }
   const small = innerWidth <= 560 || matchMedia('(pointer:coarse)').matches;
-  bar.hidden = small && (!panel.hidden || !layer.hidden);
+  bar.hidden = !strip.hidden || (small && (!panel.hidden || !layer.hidden));
   bar.style.bottom = `${Math.max(64, taken + 12)}px`;
   const low = small ? taken + 12 : Math.max(64, taken + 12);
   panel.style.bottom = `${low}px`;
   panel.style.maxHeight = `${innerHeight - low - 64}px`;
+  strip.style.bottom = `${small ? low : Math.max(20, taken + 12)}px`;
   tool.style.bottom = `${taken + (small ? 12 : 20)}px`;
   if (site.obstacles && !small) keepClear(site.obstacles(), low);
 }
@@ -357,6 +396,13 @@ function keepClear(boxes, low) {
   const tall = bar.offsetHeight;
   const covered = bottom => boxes.some(box => box.left < 30 && box.right > 0 && box.top < innerHeight - bottom + 4 && box.bottom > innerHeight - bottom - tall - 4);
   for (let bottom = Math.max(64, low); covered(bottom) && bottom < innerHeight - tall - 60;) bar.style.bottom = `${bottom += 12}px`;
+  if (!strip.hidden) {
+    // Left, or right when a tour's card stands there; with no room for either, the tab is enough.
+    const free = side => { strip.dataset.side = side; const own = strip.getBoundingClientRect(); return !boxes.some(box => box.left < own.right + 8 && box.right > own.left - 8 && box.top < own.bottom + 8 && box.bottom > own.top - 8); };
+    const room = free('left') || free('right');
+    strip.style.visibility = room ? '' : 'hidden';
+    if (!room) bar.hidden = false;
+  }
   for (const side of ['left', 'top', 'bottom', 'width']) panel.style[side] = side === 'bottom' ? `${low}px` : '';
   if (panel.hidden || !boxes.length) return;
   const card = beside?.isConnected ? beside.getBoundingClientRect() : null;
@@ -394,6 +440,7 @@ function keepClear(boxes, low) {
 
 function addMark(mark) {
   if (state.draft.marks.length >= MARKS_MAX) { live.textContent = hint.textContent = W().limit; say('limit'); return false; }
+  bind(true);
   state.draft.marks.push(mark);
   attempt += 1;
   save();
@@ -435,8 +482,10 @@ function goTo(mark) {
 }
 let pinned = [];
 function drawPins() {
-  pinned = state.draft.marks.filter(mark => mark.kind !== 'screen').map((mark) => {
-    const node = h('div', { className: `sgn-box${mark.w ? '' : ' sgn-box--spot'}`, hidden: true }, h('span', { className: 'sgn-num', textContent: mark.n }));
+  // In a flow the flags already in the report stay on their screens, so the reader sees what is done when coming back.
+  const all = [...(state.flow?.flags ?? []).flatMap(flag => flag.marks.map(mark => [mark, `F${flag.number}`])), ...state.draft.marks.map(mark => [mark, mark.n])];
+  pinned = all.filter(([mark]) => mark.kind !== 'screen').map(([mark, name]) => {
+    const node = h('div', { className: `sgn-box${mark.w ? '' : ' sgn-box--spot'}${name === mark.n ? '' : ' sgn-box--in'}`, hidden: true }, h('span', { className: 'sgn-num', textContent: name }));
     return { mark, node };
   });
   pins.replaceChildren(...pinned.map(pin => pin.node));
@@ -445,7 +494,7 @@ function drawPins() {
 let following = 0;
 function followPins() {
   cancelAnimationFrame(following);
-  const showing = pinned.length && (!panel.hidden || !layer.hidden);
+  const showing = pinned.length && (!panel.hidden || !layer.hidden || !strip.hidden);
   pins.hidden = !showing;
   if (!showing) return;
   const here = safePath(location.pathname);
@@ -505,6 +554,7 @@ function mark(kind) {
   panel.hidden = true;
   bar.inert = true;
   layer.hidden = false;
+  drawStrip();
   cross.hidden = true;
   doc.documentElement.dataset.sgnMarking = '';
   position();
@@ -631,19 +681,33 @@ function start(item) {
   state.draft.between = false;
   visitNumber = 0;
   step = -1;
+  added = 0;
+  state.closed = false;
   view = 'walk';
   record();
   reset();
   close();
+}
+/** The step a flag goes to: where it was begun, also when the reader has gone on since. */
+function flagAt() {
+  const begun = empty() ? -1 : state.flow.steps.findIndex(item => item.id === state.draft.step);
+  return begun < 0 ? step : begun;
+}
+/** The first mark or letter ties the flag to its screen. Typing draws nothing new, or a Chinese word being composed would break. */
+function bind(look = false) {
+  if (!state.flow || view === 'report' || !empty()) return;
+  if (look) record();
+  state.draft.step = state.flow.steps[step].id;
 }
 /** Adds the place where the reader is as a step, or goes back to the step it already is. */
 function record(force = false) {
   const { flow } = state;
   const result = visit(flow, { ...place(), visit: visitNumber }, FLOWS.find(item => item.id === flow.id)?.steps, uuid(), now(), force);
   if (!result) { live.textContent = W().full; say('full'); return; }
-  if (result.index !== step) { state.draft.between = false; state.draft.reason = ''; }
+  if (result.index !== step) { added = 0; state.draft.between = false; state.draft.reason = ''; }
   step = result.index;
   save();
+  drawPins();
   render();
 }
 function setResult(item, value) {
@@ -652,15 +716,16 @@ function setResult(item, value) {
 }
 function addFlag(quiet = false) {
   const { flow, draft } = state;
-  const between = draft.between && step > 0;
+  const index = flagAt();
+  const between = draft.between && index > 0;
   const why = refusal(draft.text, draft.text, FLAG_MAX);
   if (why) { say(why); note.focus({ preventScroll: true }); return false; }
   if (between && !draft.reason) { say('pick'); return false; }
-  const item = flow.steps[between ? step - 1 : step];
+  const item = flow.steps[between ? index - 1 : index];
   const time = now();
   const number = flow.flags.reduce((most, flag) => Math.max(most, flag.number), 0) + 1;
   flow.flags.push({
-    number, id: uuid(), stepId: item.id, ...(between ? { toStepId: flow.steps[step].id, reason: draft.reason } : {}), note: draft.text.trim(), marks: draft.marks,
+    number, id: uuid(), stepId: item.id, ...(between ? { toStepId: flow.steps[index].id, reason: draft.reason } : {}), note: draft.text.trim(), marks: draft.marks,
     size: `${innerWidth} x ${innerHeight}`, scroll: Math.round(scrollY), theme: theme(), local: localTime(), edited: time,
   });
   if (item.result === 'not-tested') setResult(item, 'problem');
@@ -668,8 +733,8 @@ function addFlag(quiet = false) {
   state.draft = fresh();
   save();
   drawPins();
-  render();
-  if (!quiet) { say('addedFlag', number); note.focus({ preventScroll: true }); }
+  // Back to the page: the strip says the flag is in, and the next screen can come.
+  if (!quiet) { added = number; reset(); close(); }
   return true;
 }
 function finish() {
@@ -692,8 +757,10 @@ function removeStep(index) {
 function removeFlag(flag) {
   state.flow.flags = state.flow.flags.filter(item => item !== flag);
   state.flow.goneFlags[flag.id] = state.flow.time = now();
+  added = 0;
   reset();
   save();
+  drawPins();
   render();
 }
 function dropFlow() {
@@ -721,10 +788,10 @@ setInterval(() => {
   if (location.pathname !== lastPath) {
     lastPath = location.pathname;
     visitNumber += 1;
-    still = Date.now() - 1000; // another page counts after half a second
+    still = Date.now() - 500; // another page counts after half a second
     drawPins();
   }
-  if (!state.flow || !panel.hidden || !layer.hidden || doc.hidden || Date.now() - still < 1500) return;
+  if (!state.flow || view === 'report' || !layer.hidden || doc.hidden || (!panel.hidden && !empty()) || Date.now() - still < 1000) return;
   const here = place();
   const current = state.flow.steps[step];
   if (current?.screen !== here.screen || current.path !== here.path || current.visit !== visitNumber) record();
@@ -776,7 +843,7 @@ function saveFile() {
 }
 
 addEventListener('resize', position);
-panel.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.stopPropagation(); shut(); } });
+panel.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.stopPropagation(); if (state.flow) close(); else shut(); } });
 if (state.flow) { step = state.flow.steps.length - 1; visitNumber = Math.max(0, ...state.flow.steps.map(item => item.visit)) + (state.flow.steps.at(-1)?.path === safePath(location.pathname) ? 0 : 1); view = 'walk'; }
 doc.body.append(root);
 site.setup?.(root, position);

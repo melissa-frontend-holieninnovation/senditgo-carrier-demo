@@ -586,10 +586,10 @@ async function directDelivery(browser) {
 
     await button('Test a flow').click();
     await page.locator('.sgn-goal').first().click();
-    await page.locator('[data-ink-root] .sgn-bar button').filter({ hasText: 'Step 1' }).waitFor();
+    await page.locator('.sgn-walk').filter({ hasText: 'Step 1' }).waitFor();
     await page.locator('a[href*="run-management/run-sheets"]').first().click();
-    await page.locator('[data-ink-root] .sgn-bar button').filter({ hasText: 'Step 2' }).waitFor();
-    await tab.click();
+    await page.locator('.sgn-walk').filter({ hasText: 'Step 2' }).waitFor();
+    await button('Flag this screen').click();
     await button('Problem').click();
     await note.fill('smoke flag');
     await button('Add to report').click();
