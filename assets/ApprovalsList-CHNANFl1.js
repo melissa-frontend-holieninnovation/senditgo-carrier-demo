@@ -1,0 +1,80 @@
+import{r as f,I as we,_ as $e,j as e,bd as ie,b5 as K,cF as je,cD as ke,dy as be,A as C,aF as Se,k as j,U as $,V as w,am as re,dz as J,aN as Ce,dA as Ae,dB as Fe,dC as Z,bq as E,bn as le,dD as Ie,dE as Ne,dF as Re,B as W,bD as De,bm as ze,bS as Te,aa as Le,$ as Oe,aW as V,C as Pe,F as Ve,o as ee,cg as qe,aj as Me}from"./index-CQibyZWX.js";import{F as Be,s as Ee,a as We,b as Ge,r as _e,f as Ke,c as He,A as G,d as Ue,e as Qe,g as Xe,h as Ye,i as Je,j as Ze,k as q,l as et,m as tt,p as st,n as nt,o as at,q as ot}from"./approvalsModel-CekhYYbR.js";import{B as M,P as it,u as rt}from"./parts-BW4gf5LU.js";import{c as ce,d as de,u as _}from"./index-D99XEQFr.js";import{useWidth as lt,Work as ct,OVERLAY as dt}from"./DriversVehiclesPage-DGBMek_s.js";import"./CopyOutlined-CsBytcTV.js";var ht={icon:{tag:"svg",attrs:{viewBox:"64 64 896 896",focusable:"false"},children:[{tag:"path",attrs:{d:"M880 305H624V192c0-17.7-14.3-32-32-32H184v-40c0-4.4-3.6-8-8-8h-56c-4.4 0-8 3.6-8 8v784c0 4.4 3.6 8 8 8h56c4.4 0 8-3.6 8-8V640h248v113c0 17.7 14.3 32 32 32h416c17.7 0 32-14.3 32-32V337c0-17.7-14.3-32-32-32z"}}]},name:"flag",theme:"filled"},pt=function(a,p){return f.createElement(we,$e({},a,{ref:p,icon:ht}))},gt=f.forwardRef(pt);const te=500;function mt({open:t,name:a,first:p,onDecline:k,onClose:h}){const[x,v]=f.useState(""),[g,c]=f.useState();ce(t,"decline-keep");const d=()=>{if(!x.trim())return c(`Say why, so ${p} knows.`);k(x.trim())};return e.jsx(ie,{open:t,size:"sm",tone:"danger",title:`Decline ${a}’s application?`,lead:`This can’t be undone. ${p} is told at once, with your reason.`,onRequestClose:h,initialFocus:"dismiss",dismiss:{label:"Keep Application",onClick:h,testId:"decline-keep"},primary:{label:"Decline",danger:!0,onClick:d,testId:"decline-confirm"},"data-testid":"decline-dialog",children:e.jsx(K,{label:`Reason ${p} will see`,value:x,onChange:y=>{v(y),c(void 0)},error:g,helper:g?void 0:`${x.length} of ${te}.`,maxLength:te,size:"lg",testId:"decline-reason"})})}const xt=j.div`
+  display: grid;
+  gap: ${$.textActionGap}px;
+`,ut=j.span`
+  flex: 1 1 auto;
+`;function ft({row:t,flag:a,onSave:p,onRemove:k,testId:h}){const[x,v]=f.useState(!1),[g,c]=f.useState(a==null?void 0:a.reason),[d,y]=f.useState((a==null?void 0:a.note)??""),[i,u]=f.useState(),F=m=>{v(m),m&&(c(a==null?void 0:a.reason),y((a==null?void 0:a.note)??""),u(void 0))},A=()=>{if(!g)return u("Pick what’s wrong.");if(g==="other"&&!d.trim())return u("Say what’s wrong, so the driver knows what to fix.");p({reason:g,note:d.trim()||void 0}),v(!1)};return e.jsx(je,{open:x,onOpenChange:F,trigger:"click",placement:"bottomRight",width:360,title:`What’s wrong with the ${t}?`,content:e.jsxs(xt,{"data-testid":`${h}-popover`,children:[e.jsx(Se,{label:`What’s wrong with the ${t}`,value:g,columns:2,testId:`${h}-reasons`,onChange:m=>{c(m),u(void 0)},options:Be.map(m=>({value:m.value,title:m.label}))}),e.jsx(K,{label:g==="other"?"Note for the driver":"Note for the driver (optional)",value:d,onChange:m=>{y(m),u(void 0)},maxLength:200,error:i,testId:`${h}-note`})]}),footer:e.jsxs(e.Fragment,{children:[a&&e.jsx(C,{size:"small",kind:"quiet",onClick:()=>{k(),v(!1)},"data-testid":`${h}-remove`,children:"Remove Flag"}),e.jsx(ut,{}),e.jsx(C,{size:"small",kind:"primary",onClick:A,"data-testid":`${h}-save`,children:"Save"})]}),children:e.jsx(ke,{size:"sm",label:`Flag ${t}`,icon:a?e.jsx(gt,{}):e.jsx(be,{}),"aria-pressed":!!a,"data-testid":h})})}const se=500,vt=j.ul`
+  display: grid;
+  gap: ${$.stackTight}px;
+  margin: 0 0 ${$.textActionGap}px;
+  padding-left: ${$.sectionGap}px;
+  font-size: 14px;
+  line-height: 20px;
+  color: ${w("color-text-primary")};
+`;function yt({open:t,first:a,changes:p,onSend:k,onClose:h}){const[x,v]=f.useState(""),[g,c]=f.useState();ce(t,"changes-message");const d=p.length,y=()=>{if(!d&&!x.trim())return c(`Say what ${a} needs to fix.`);k(x.trim())};return e.jsxs(ie,{open:t,size:"sm",title:d?`Send ${d} ${d===1?"change":"changes"} to ${a}?`:`Ask ${a} for changes?`,onRequestClose:h,dismiss:{label:"Keep Reviewing",onClick:h,testId:"changes-keep"},primary:{label:"Send Changes",onClick:y,testId:"changes-send"},"data-testid":"changes-dialog",children:[d>0&&e.jsx(vt,{"data-testid":"changes-list",children:p.map(i=>e.jsxs("li",{children:[i.words,": ",i.reason,i.note?` · ${i.note}`:""]},i.path))}),e.jsx(K,{label:d?`Message to ${a} (optional)`:`Message to ${a}`,helper:g?void 0:`${d?`${a} sees this with the list above in the Driver App.`:`Say what ${a} needs to fix.`} ${x.length} of ${se}.`,value:x,onChange:i=>{v(i),c(void 0)},error:g,maxLength:se,size:"lg",autoFocus:!0,testId:"changes-message"})]})}const wt=j.span`
+  display: block;
+  white-space: normal;
+  & > [data-brand-part] { display: inline-flex; vertical-align: middle; margin-left: ${$.inlineGap}px; white-space: nowrap; }
+`,ne=j.dl`
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: ${$.inlineGap}px ${$.textActionGap}px;
+  margin: 0;
+  & > dt { font-size: 13px; line-height: 20px; color: ${w("color-text-secondary")}; }
+  & > dd { margin: 0; min-width: 0; font-size: 14px; line-height: 20px; color: ${w("color-text-primary")}; overflow-wrap: anywhere; }
+  & > dd.ar-flag { display: grid; place-items: center; }
+  & > dd.ar-note { grid-column: 2 / 4; margin-top: -${$.stackTight}px; font-size: 13px; line-height: 18px; font-weight: 600; color: ${w("color-status-warning-text")}; }
+  & > dd.ar-quiet { grid-column: 2 / 4; margin-top: -${$.stackTight}px; font-size: 13px; line-height: 18px; color: ${w("color-text-secondary")}; }
+  & .ar-before { color: ${w("color-text-secondary")}; text-decoration: line-through; }
+`,B=j.p`
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: ${w("color-text-secondary")};
+`,ae=j.div`
+  flex: 1 1 auto;
+  display: grid;
+  gap: ${$.inlineGap}px;
+  min-width: 0;
+  white-space: normal;
+  & > p { margin: 0; font-size: 13px; line-height: 18px; color: ${w("color-text-secondary")}; }
+  & > .fs-row { display: flex; align-items: center; gap: ${$.buttonGap}px; white-space: nowrap; }
+  & > .fs-row > .fs-gap { flex: 1 1 auto; }
+`,$t=j.div`
+  display: grid;
+  gap: ${$.inlineGap}px;
+  justify-items: start;
+`;function jt({app:t,onClose:a}){var Y;const{fleet:p,viewer:k}=de(),[h]=re(),x=_(n=>n.vans),v=t.pickedVanId?x.find(n=>n.id===t.pickedVanId):void 0,g=v?J(v):"picked",c=_.getState,d=Ce(),y=Ee(t),i=We(t),u=Ae(t.name),F=k==="admin",A=t.status==="review",m=F&&A,R=t.kind==="new"&&t.van==="company"&&!t.pickedVanId&&A&&F,N=((Y=y.find(n=>Ge(t,n)>0))==null?void 0:Y.key)??(R?"van":"about"),[I,D]=f.useState({about:N==="about",licence:N==="licence",van:N==="van",insurance:N==="insurance",history:!1,more:!1}),[z,s]=f.useState(null),[S,b]=f.useState(null),[he,pe]=f.useState(h.get("fail")==="approve"),L=n=>D(o=>({...o,[n]:!o[n]})),H=Fe(t.startWarehouseId),O=_e(t,k),T=Ke(t,k),P=He(t),U=G[t.status],Q=()=>{var o;const n=Ye(t);if(n)return n.code===146&&(D(r=>({...r,van:!0})),requestAnimationFrame(()=>{var l;const r=document.querySelector("[data-testid=app-van-pick]");r==null||r.scrollIntoView({block:"center"}),(l=r==null?void 0:r.querySelector("input"))==null||l.focus()})),b({text:n.text,hideApprove:n.hideApprove});if(he)return pe(!1),b({text:Je(t),hideApprove:!0,retry:!0});b(null),c().approve(t.id),d.done(t.kind==="profile"?`${u}’s new ${(t.changes??[]).map(r=>r.key).join(" and ")} ${((o=t.changes)==null?void 0:o.length)===1?"is":"are"} saved.`:`${u} is now a driver in ${p.name}.`)},ge=n=>{const o=t.flags.length;P.filter(l=>!q(t,l.path)).forEach(l=>c().setFlag(t.id,{path:l.path,reason:"missing"})),c().sendChanges(t.id,n),s(null);const r=o+P.filter(l=>!q(t,l.path)).length;d.done(r?`Sent ${r} ${r===1?"change":"changes"} to ${u}. The application comes back here when ${i} ${r===1?"fixes it":"fixes them"}.`:`Sent your message to ${u}. The application comes back here when ${i} sends it again.`)},me=n=>{c().decline(t.id,n),s(null),d.done(`Declined ${u}’s application. ${i} has been told why.`)},X=(n,o)=>{const r=q(t,o.path),l=et(o),ve=o.before!==void 0?e.jsxs("span",{children:[e.jsx("span",{className:"ar-before",children:o.before})," → ",o.value]}):l?e.jsx(W,{status:"Missing",tone:"warning",size:"sm","data-testid":`missing-${o.path}`}):o.photo?e.jsx(it,{title:`${n.key==="licence"?"Licence":n.key==="van"?"Vehicle":n.key==="insurance"?"Insurance":i}, ${o.label.toLowerCase()}`,testId:`photo-${o.path}`}):o.value;return e.jsxs(f.Fragment,{children:[e.jsx("dt",{children:o.label}),e.jsx("dd",{children:ve}),e.jsx("dd",{className:"ar-flag",children:m&&o.flaggable&&e.jsx(E,{id:"fleets:flag",n:4,at:"topLeft",show:o.path==="about.name",children:e.jsx(ft,{row:`${n.key==="about"?"":`${n.key==="licence"?"licence":n.key} `}${o.label.toLowerCase()}`,flag:r,onSave:ye=>{c().setFlag(t.id,{path:o.path,...ye}),b(null)},onRemove:()=>c().removeFlag(t.id,o.path),testId:`flag-${o.path}`})})}),r&&e.jsxs("dd",{className:"ar-note","data-testid":`flagged-${o.path}`,children:["⚑ ",tt(r.reason),r.note?` · ${r.note}`:""]})]},o.path)},xe=n=>{const o=n.rows.filter(l=>!l.more),r=n.rows.filter(l=>l.more);return e.jsxs(e.Fragment,{children:[n.note&&e.jsx(B,{children:n.note}),n.key==="van"&&t.kind==="new"&&t.van==="company"&&(A&&F?e.jsx(De,{label:`Vehicle to assign to ${i}`,children:e.jsx(ze,{"aria-label":`Vehicle to assign to ${i}`,placeholder:"Pick a company vehicle",value:t.pickedVanId,"data-testid":"app-van-pick",onChange:l=>{c().pickVan(t.id,l),b(null)},options:Ze(p.id,x).map(l=>({value:l.id,label:J(l)}))})}):e.jsx(B,{children:t.pickedVanId?`Vehicle: ${g}.`:"No company vehicle picked yet."})),o.length>0&&e.jsx(ne,{children:o.map(l=>X(n,l))}),r.length>0&&e.jsx(M,{title:"More vehicle details",open:I.more,onToggle:()=>L("more"),testId:"app-van-more",children:e.jsx(ne,{children:r.map(l=>X(n,l))})}),n.key==="about"&&t.kind==="new"&&m&&e.jsx(B,{children:"Mobile and email are checked in the Driver App, so they can’t be flagged."})]})},ue=S&&e.jsx(Z,{tone:"danger",lead:!1,testId:"app-refusal",children:e.jsxs($t,{children:[e.jsx("span",{children:S.text}),S.retry&&e.jsx(C,{size:"small",onClick:()=>{b(null),Q()},"data-testid":"app-retry",children:"Try Again"})]})}),fe=T.kind==="none"?void 0:T.kind==="send"?e.jsxs(ae,{children:[e.jsx("p",{"data-testid":"app-foot-line",children:"Approve comes back when nothing is flagged."}),e.jsxs("div",{className:"fs-row",children:[t.kind==="new"&&e.jsx(C,{kind:"danger",onClick:()=>s("decline"),"data-testid":"app-decline",children:"Decline"}),e.jsx("span",{className:"fs-gap"}),e.jsx(C,{kind:"primary",onClick:()=>s("changes"),"data-testid":"app-send",children:Ue(T.count)})]})]}):e.jsxs(ae,{children:[ue,e.jsxs("div",{className:"fs-row",children:[t.kind==="new"&&e.jsx(C,{kind:"danger",onClick:()=>s("decline"),"data-testid":"app-decline",children:"Decline"}),e.jsx("span",{className:"fs-gap"}),e.jsx(C,{onClick:()=>s("changes"),"data-testid":"app-request",children:"Request Changes"}),!(S!=null&&S.hideApprove)&&e.jsx(E,{id:"fleets:approve",n:3,at:"topLeft",children:e.jsx(C,{kind:"primary",onClick:Q,"data-testid":"app-approve",children:T.profile?"Approve Changes":"Approve"})})]})]});return e.jsxs(le,{open:!0,onClose:a,testId:"application-panel",eyebrow:t.kind==="new"?"New driver":"Profile change",title:u,footer:fe,facts:e.jsxs(wt,{"data-testid":"app-facts",children:["Sent ",Xe(t.sentAt).replace(/^Yesterday$/,"yesterday"),t.kind==="new"?` · ${t.van==="own"?"Driver’s vehicle":"Company vehicle"}`:"",H?` · ${`Starts from ${Re(H.name)}`.replace(/ /g," ")}`:"",e.jsx(W,{status:U.label,tone:U.tone,size:"sm"})]}),children:[e.jsx(Z,{tone:O.tone==="danger"?"danger":O.tone==="warning"?"warning":"info",lead:!1,testId:"app-read-first",children:O.text}),y.map(n=>{const o=Qe(t,n);return e.jsx(M,{title:n.title,open:I[n.key],onToggle:()=>L(n.key),summary:o,summaryTone:o?"warning":void 0,testId:`app-${n.key}`,children:xe(n)},n.key)}),e.jsx(M,{title:`History (${t.history.length})`,open:I.history,onToggle:()=>L("history"),testId:"app-history",children:e.jsx(Ie,{label:`${u}’s application history`,items:t.history.map((n,o)=>({key:`${n.at}-${o}`,time:Ne(n.at),text:n.text}))})}),e.jsx(yt,{open:z==="changes",first:i,changes:P,onSend:ge,onClose:()=>s(null)}),e.jsx(mt,{open:z==="decline",name:u,first:i,onDecline:me,onClose:()=>s(null)})]})}const kt=j.div`
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: ${$.textActionGap}px;
+  min-width: 0;
+  white-space: nowrap;
+  & > .ap-asof { margin-left: auto; font-size: 13px; line-height: 18px; color: ${w("color-text-secondary")}; }
+  /* On a phone the search has a line of its own. */
+  @media (max-width: 599px) {
+    flex-wrap: wrap;
+    & [data-search-field] { order: 1; flex: 1 1 100%; max-width: none; }
+  }
+`,oe=j.p`
+  flex: none;
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: ${w("color-text-secondary")};
+`,bt=j.p`
+  flex: none;
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: ${w("color-text-secondary")};
+  font-variant-numeric: tabular-nums;
+`,St=j.span`
+  font-weight: 600;
+  color: ${w("color-text-primary")};
+`,Ct=j.span`
+  font-weight: ${({$long:t})=>t?600:400};
+  color: ${w("color-text-primary")};
+`;function zt(){const{fleet:t}=de(),{applicationId:a}=Te(),p=rt(),k=Le(),[h,x]=re(),v=_(s=>s.applicants),g=st(h.get("show")),c=h.get("q")??"",d=nt(t.id,v),y=f.useMemo(()=>at(t.id,v,g,c),[t.id,v,g,c]),i=a?v.find(s=>s.id===a&&s.fleetId===t.id):void 0,u=Oe("(max-width: 1279px)"),[F,A]=lt(),m=u&&a&&A>0?Math.max(0,A-dt):void 0,R=(s,S)=>{const b=new URLSearchParams(h);S?b.set(s,S):b.delete(s),x(b,{replace:!0})},N=s=>k({pathname:`/fleets/${t.slug}/approvals/${s}`,search:h.toString()}),I=()=>k({pathname:`/fleets/${t.slug}/approvals`,search:h.toString()}),D=[{key:"name",title:"Name",render:s=>e.jsx(St,{children:s.name})},{key:"type",title:"Type",width:184,render:s=>e.jsx(Me,{tone:s.type==="New driver"?"neutral":"info",children:s.type})},{key:"sent",title:"Sent",width:130,render:s=>e.jsx(Ct,{$long:s.long,children:s.sent})},...g==="done"?[{key:"status",title:"Status",kind:"status",width:140,render:s=>e.jsx(W,{status:G[s.status].label,tone:G[s.status].tone})}]:[],{key:"van",title:"Vehicle",width:176,priority:2}],z=c.trim()?e.jsx(V,{art:"search",title:`No applications match “${c.trim()}”.`,body:"Check the spelling, or clear the search."}):g==="review"?e.jsx(V,{art:"search",title:"Nobody is waiting for you.",body:"New applications from the Driver App show up here."}):e.jsx(V,{art:"search",title:"No applications here.",body:"Applications move here as they go back to drivers or are decided."});return e.jsxs(ct,{ref:F,"data-testid":"approvals-page",children:[e.jsxs("div",{className:"fl-list",style:m!==void 0?{flex:"none",width:m}:void 0,"data-testid":"approvals-list",children:[e.jsx(oe,{children:"Drivers who applied in the Driver App wait here for you."}),e.jsxs(kt,{children:[e.jsx(E,{id:"fleets:approval-lists",n:2,children:e.jsx(Pe,{label:"Applications",value:g,onChange:s=>R("show",s==="review"?null:s),"data-testid":"approvals-lists",options:ot.map(s=>({value:s.key,testId:`approvals-list-${s.key}`,aria:d[s.key]?`${s.label}, ${d[s.key]}`:s.label,label:d[s.key]?`${s.label} ${d[s.key]}`:s.label}))})}),e.jsx(Ve,{value:c,onChange:s=>R("q",s||null),placeholder:"Search by name",testId:"approvals-search"}),m===void 0&&e.jsxs("span",{className:"ap-asof",children:["As of ",ee]})]}),y.length===0?z:e.jsx(qe,{testId:"approvals-table",loading:p.loading,error:p.failed?{message:"The list didn’t load. Nothing you approved is lost.",onRetry:p.retry}:void 0,rowKey:"id",rows:p.loading||p.failed?[]:y,columns:D,flexKey:"name",noun:y.length===1?"application":"applications",openedKey:i==null?void 0:i.id,onRowClick:s=>N(s.id),rowTestId:s=>`app-row-${s.id}`}),m!==void 0&&e.jsxs(bt,{"data-testid":"approvals-as-of",children:["As of ",ee]})]}),a&&i&&e.jsx(jt,{app:i,onClose:I},i.id),a&&!i&&e.jsx(le,{open:!0,onClose:I,eyebrow:"Application",title:"Application not found",testId:"application-panel",footer:e.jsx(C,{onClick:I,children:"Close"}),children:e.jsx(oe,{children:"It may have been withdrawn, or sent to another Fleet."})})]})}export{zt as ApprovalsList};
