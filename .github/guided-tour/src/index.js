@@ -28,7 +28,7 @@ if (!document.querySelector('link[data-senditgo-tour]')) {
 }
 
 // Feedback inside a tour: the step card's Feedback button opens the same panel as the edge tab, docked beside the card.
-const openFeedback = ({ anchor }) => import('./ink.js').then((tool) => tool.openFeedback(window, { anchor }));
+const openFeedback = ({ anchor } = {}) => import('./ink.js').then((tool) => tool.openFeedback(window, { anchor }));
 // Progress is kept in this browser only: done, the step and the time per tour (progress.js).
 const onProgress = ({ tourId, step, finished }) => recordProgress(window, tourId, { step, finished });
 const runner = createTourRunner({ tours, win: window, basePath, onFeedback: openFeedback, onProgress });
@@ -53,7 +53,7 @@ const startTour = (id, step) => runner.start(id, { step });
 whenReady(() => {
   try {
     watchAccountCard(window, (button) =>
-      showGuides(window, { start: startTour, returnFocus: document.querySelector('[data-testid="account-button"]') || button }));
+      showGuides(window, { start: startTour, returnFocus: document.querySelector('[data-testid="account-button"]') || button }), openFeedback);
     // The welcome shows only on Home and never with tour= in the address (even empty or unknown), and follows the
     // demo's own route changes: on a working page a card in the corner could sit on the page's own action.
     const isHome = () => window.location.pathname === basePath || window.location.pathname === `${basePath}index.html`;

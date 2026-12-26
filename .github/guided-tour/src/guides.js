@@ -18,6 +18,7 @@ import { tours } from './tours/index.js';
 export const GUIDE_WORDS = {
   en: {
     open: 'Guides and tours',
+    feedback: 'Feedback',
     title: 'Guides and tours',
     count: (done, total) => `${done} of ${total} done`,
     notStarted: 'Not started',
@@ -41,6 +42,7 @@ export const GUIDE_WORDS = {
   },
   'zh-TW': {
     open: '導覽與教學',
+    feedback: '意見回饋',
     title: '導覽與教學',
     count: (done, total) => `已完成 ${done}／${total}`,
     notStarted: '尚未開始',
@@ -256,27 +258,42 @@ export function showGuides(win, { start, returnFocus } = {}) {
   return openDialog;
 }
 
-/** Adds Guides and tours to the account card whenever the demo opens it. Returns a function that stops watching. */
-export function watchAccountCard(win, open) {
+/**
+ * Adds Guides and tours to the account card whenever the demo opens it, and Feedback under it. On a phone every screen
+ * reaches the left edge, so Feedback's edge tab would stand on text: there it is this button instead (tour.css shows
+ * it, feedback/style.js hides the tab, both at 599 px). Returns a function that stops watching.
+ */
+export function watchAccountCard(win, open, openFeedback) {
   const doc = win.document;
   function add() {
     const card = doc.querySelector('[data-testid="account-card"]');
     if (!card || card.querySelector('[data-sgt-guides]')) return;
     const profile = card.querySelector('[data-testid="account-profile"]');
     const W = GUIDE_WORDS[guideLocale(doc)];
-    const button = el(doc, 'button', { type: 'button', textContent: W.open }, { 'data-sgt-guides': 'open' });
-    // Looks like the card's own buttons (same class and roles), on a row of its own above them.
-    if (profile) {
-      button.className = profile.className;
-      for (const name of ['data-kind', 'data-button-role']) if (profile.hasAttribute(name)) button.setAttribute(name, profile.getAttribute(name));
-    }
-    button.style.width = '100%';
-    button.style.margin = '8px 0';
-    button.addEventListener('click', () => open(button));
     const row = profile?.parentElement && profile.parentElement !== card ? profile.parentElement : null;
-    if (row) row.before(button);
-    else card.append(button);
-    registerGuideNode(button);
+    // Looks like the card's own buttons (same class and roles), on a row of its own above them.
+    const addButton = (textContent, mark, margin, onClick) => {
+      const button = el(doc, 'button', { type: 'button', textContent }, { 'data-sgt-guides': mark });
+      if (profile) {
+        button.className = profile.className;
+        for (const name of ['data-kind', 'data-button-role']) if (profile.hasAttribute(name)) button.setAttribute(name, profile.getAttribute(name));
+      }
+      button.style.width = '100%';
+      button.style.margin = margin;
+      button.addEventListener('click', () => onClick(button));
+      if (row) row.before(button);
+      else card.append(button);
+      registerGuideNode(button);
+    };
+    addButton(W.open, 'open', '8px 0', open);
+    if (openFeedback)
+      addButton(W.feedback, 'feedback', '0 0 8px', () => {
+        // The card closes first, so it is not in the way of the panel; closing the panel returns to the account button.
+        const account = doc.querySelector('[data-testid="account-button"]');
+        account?.click();
+        account?.focus({ preventScroll: true });
+        openFeedback();
+      });
   }
   const watch = win.MutationObserver ? new win.MutationObserver(add) : null;
   watch?.observe(doc.body, { childList: true, subtree: true });

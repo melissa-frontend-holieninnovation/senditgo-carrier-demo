@@ -399,6 +399,57 @@ async function persistentFeedback(browser) {
 }
 
 /**
+ * On a phone no edge tab stands on the page: Feedback is in the account card, opens the same panel, sends, and closing
+ * gives the keyboard back to the account button. At the computer width the card has no second Feedback button.
+ */
+async function phoneFeedback(browser) {
+  const key = 'Feedback on a phone';
+  const done = [];
+  const entry = '[data-testid="account-card"] [data-sgt-guides="feedback"]';
+  const open = async (size) => {
+    const context = await browser.newContext({ viewport: size, locale: 'en-AU', timezoneId: 'Australia/Sydney' });
+    await interceptFeedback(context);
+    const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    return page;
+  };
+  const phone = await open({ width: 390, height: 844 });
+  const wide = await open({ width: 1440, height: 900 });
+  try {
+    for (const path of ['', 'run-management/route-planning/', 'run-management/order-management/', 'run-management/run-sheets/']) {
+      await phone.goto(new URL(path, base).href, { waitUntil: 'load' });
+      await phone.locator('.sgn-bar').waitFor({ state: 'attached' });
+      assert.equal(await phone.locator('.sgn-bar').isVisible(), false, `the edge tab stands on ${path || 'Home'}`);
+    }
+    done.push('no edge tab on four screens');
+    await phone.getByTestId('account-button').click();
+    await phone.locator(entry).click();
+    await phone.locator('#sgn-note').fill('smoke phone');
+    await phone.getByTestId('account-card').waitFor({ state: 'hidden' });
+    await phone.locator('[data-sgn="submit"]').click();
+    await waitStatus(phone, RECEIPT);
+    assert.equal((await posts(phone)).length, 1);
+    await phone.locator('[data-ink-root] [data-sgn="close"]').click();
+    assert.equal(await phone.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'account-button');
+    done.push('from the account card: open, send, close');
+    await wide.goto(base.href, { waitUntil: 'load' });
+    await checkFeedbackTab(wide, 'computer width');
+    await wide.getByTestId('account-button').click();
+    await wide.locator('[data-sgt-guides="open"]').waitFor();
+    assert.equal(await wide.locator(entry).isVisible(), false, 'a second Feedback button at the computer width');
+    done.push('computer width as before');
+    passes.push(key);
+    console.log(`ok   ${key}: ${done.join('; ')}`);
+  } catch (error) {
+    fail(key, `${done.length} of 3 checks, then ${String(error).split('\n')[0]}`);
+    if (shots) await phone.screenshot({ path: join(shots, 'feedback-phone-FAIL.png') }).catch(() => {});
+  } finally {
+    await Promise.all([phone, wide].map((page) => page.context().close()));
+  }
+  return { key, ok: done.length === 3, reached: done.length, steps: 3, branches: done };
+}
+
+/**
  * With the optional tool turned on in its own browser context, the tool keeps out of the tour's way as the tour moves:
  * the open panel never takes a click meant for a new step's highlighted control, not even for a frame, and a prompt
  * that lands on the tool's tab moves the tab up its rail instead of hiding it. Small window, dark system.
@@ -1041,6 +1092,7 @@ try {
     results.push(await replanBranches(browser));
   results.push(await persistentFeedback(browser));
   results.push(await directDelivery(browser));
+  results.push(await phoneFeedback(browser));
   for (const theme of themes) results.push(await tourFeedback(browser, theme));
   for (const theme of themes) results.push(await guidesCheck(browser, theme));
   if (!only || ['order-status', 'roster'].some((id) => only.includes(id))) results.push(await optionalToolKeepsClear(browser));

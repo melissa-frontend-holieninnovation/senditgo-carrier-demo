@@ -54,6 +54,8 @@ export const STYLE = `
   .sgn-walk,.sgn-walk[data-side=right]{left:12px;right:12px;width:auto;max-width:none;padding:2px 12px 10px}.sgn-walk .sgn-act{margin-top:4px}.sgn-walk .sgn-q{margin-top:-6px}.sgn-walk .sgn-goalline{margin:-6px 0 6px}
   .sgn-root textarea{font-size:16px}.sgn-tool{left:12px;right:12px;bottom:12px;transform:none;flex-wrap:wrap}.sgn-hint{order:1;flex:1 0 100%}.sgn-tool b{margin-right:auto}
 }
+/* A phone's screens reach the left edge: the tab would stand on text. There Feedback is in the account card (guides.js). */
+@media (max-width:599px){.sgn-bar{display:none}}
 @media (forced-colors:active){.sgn-btn{border:1px solid ButtonText}.sgn-box{border-color:Highlight;forced-color-adjust:none}}
 @media (prefers-reduced-motion:reduce){.sgn-root *{transition:none!important;animation:none!important}}
 html[data-sgn-marking] body *:not(.sgt-root,.sgt-root *){pointer-events:auto!important}

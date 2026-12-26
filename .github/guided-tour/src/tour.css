@@ -782,3 +782,10 @@
 @media (forced-colors: active) {
   .sgt-tip__feedback, .sgt-link { color: LinkText; }
 }
+
+/* Feedback in the account card: only where its edge tab is away (feedback/style.js, the same 599 px). */
+@media (min-width: 600px) {
+  [data-sgt-guides='feedback'] {
+    display: none !important;
+  }
+}
