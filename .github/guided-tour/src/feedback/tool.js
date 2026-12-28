@@ -203,7 +203,7 @@ let visitNumber = 0;
 let added = 0; // the flag that was just put in the report
 let brief = false; // at the start on a window without room beside the text: only the first choices
 let sure = false;
-let sureUnsent = false;
+let sureUnsent = null; // the reports the person saw when pressing Delete the first time
 let retry = false;
 let busy = false;
 let attempt = 0;
@@ -212,8 +212,8 @@ let returnTo = null;
 const outbox = createSender(window, {
   key: `sgn-unsent-1:${BASE}`,
   changed: (sent) => {
-    const words = state.draft.text ? '' : outbox.takeBack();
-    if (words) { state.draft.text = words; save(); }
+    const words = state.draft.text || state.draft.marks.length ? null : outbox.takeBack();
+    if (words) { state.draft.text = words.note; state.draft.marks = words.marks; save(); drawPins(); }
     render();
     if (words) say('notTaken'); else if (sent.length) say('lateSent', sent.join(', '));
   },
@@ -336,7 +336,7 @@ function render(focus) {
   const unsent = outbox.waiting();
   /** What is written down here and not sent yet. */
   const waitingLine = unsent ? h('div', { className: 'sgn-foot', 'data-sgn': 'waiting' }, h('p', { className: 'sgn-q', textContent: w.unsent(unsent) }), h('div', { className: 'sgn-row' },
-    button(w.sendNow, async () => { say('saving'); if (!(await outbox.flush(true)).length) say('stillWaiting'); }), button(sureUnsent ? w.sure : w.dropUnsent, () => { if (sureUnsent) outbox.drop(); sureUnsent = !sureUnsent; render(); }))) : null;
+    button(w.sendNow, async () => { say('saving'); if (!(await outbox.flush(true)).length) say('stillWaiting'); }), button(sureUnsent ? w.sure : w.dropUnsent, () => { if (sureUnsent) outbox.drop(sureUnsent); sureUnsent = sureUnsent ? null : outbox.ids(); render(); }))) : null;
   const deliver = kind => button(retry ? w.retry : w.submit, () => submit(kind), { className: 'sgn-btn sgn-btn--solid', disabled: busy, 'data-sgn': 'submit' });
   let parts;
   if (brief && view === 'single') {
@@ -827,7 +827,6 @@ setInterval(() => {
 async function submit(kind) {
   if (busy) return;
   const { draft, flow } = state;
-  const facts = await factsNow().catch(() => null);
   const about = context();
   const typed = note.value.trim();
   const text = kind === 'flow' ? composeReport(flow, about, FLOWS) : composeNote(about, draft.marks, typed);
@@ -841,6 +840,8 @@ async function submit(kind) {
   say('saving');
   let answer;
   try {
+    // The words are fixed above, at the press: what is typed while the browser answers is not sent with them.
+    const facts = await factsNow().catch(() => null);
     answer = await outbox.send({
       kind, text, facts, page: about.page, language: about.language, marks: draft.marks,
       tourStep: site.tourStep?.() ?? '',

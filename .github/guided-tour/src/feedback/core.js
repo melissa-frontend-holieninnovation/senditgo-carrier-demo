@@ -7,8 +7,8 @@ export const MARKS_MAX = 8;
 export const STEPS_MAX = 60;
 /** The refusals of the Carrier demo: no email address, credential or link in a feedback. */
 export const REFUSED = /(?:bearer\s+|password\s*=|[\w.+-]+@[\w-]+\.[\w.]+|https?:\/\/|www\.|[\x00-\x08\x0b-\x1f])/i;
-/** Nine or more figures that belong together: a phone number. Dates and places on the page are shorter or have other signs between them. */
-export const PHONE = /(?<![\w.])\+?\d(?:[ ()-]{0,2}\d){8,}(?!\w)/;
+/** Nine or more figures that belong together are a phone number. A date is not. */
+export const hasPhone = text => /(?:^|[^\w.])\+?\d(?:[ ()-]{0,2}\d){8,}(?!\w)/.test(String(text).replace(/\d{4}-\d\d-\d\d/g, ' · '));
 export const RESULTS = ['works', 'problem', 'not-tested'];
 /** Reasons between two steps. The app's starter knows four codes; the web's own go in `webReason`. */
 export const REASONS = { 'tap-did-nothing': {}, 'wrong-screen': {}, 'too-many-steps': {}, 'lost-place': { code: 'other' }, slow: { code: 'other' }, other: {} };
@@ -104,7 +104,7 @@ export const safePath = (pathname) => {
 
 export function refusal(typed, whole = typed, max = TEXT_MAX) {
   if (!String(typed || '').trim()) return 'empty';
-  if (REFUSED.test(typed) || PHONE.test(typed)) return 'refused';
+  if (REFUSED.test(typed) || hasPhone(typed)) return 'refused';
   return whole.length > max ? 'tooLong' : '';
 }
 

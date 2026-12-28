@@ -31,6 +31,7 @@ const sound = item => item && typeof item.id === 'string' && item.body && typeof
 export function createSender(win, { key = `sgn-unsent-1:${SITE}`, endpoint = ENDPOINT, site = SITE, changed = () => {} } = {}) {
   let last; // only for a browser that keeps nothing
   let timer = 0;
+  let quiet = 0; // after a failed try, also when this browser could not write that down
   // One entry for each report, so that two tabs never write over each other's.
   const own = id => `${key}:${id}`;
   const read = () => {
@@ -71,6 +72,7 @@ export function createSender(win, { key = `sgn-unsent-1:${SITE}`, endpoint = END
       if (Date.now() < (item.busy ?? 0)) return 'busy';
       update(id, { busy: Date.now() + BUSY });
       const result = await post(id, item.body);
+      if (result !== 'sent') quiet = Date.now() + WAITS[0];
       if (result === 'sent') forget(id);
       else {
         const tries = (item.tries ?? 0) + 1;
@@ -87,7 +89,7 @@ export function createSender(win, { key = `sgn-unsent-1:${SITE}`, endpoint = END
     win.clearTimeout(timer);
     const open = read().filter(item => !item.stopped);
     if (!open.length) return;
-    const next = Math.min(...open.map(item => Math.max(item.next ?? 0, item.busy ?? 0)));
+    const next = Math.min(...open.map(item => Math.max(item.next ?? 0, item.busy ?? 0, quiet)));
     timer = win.setTimeout(() => flush(), Math.min(Math.max(next - Date.now(), 0) + 50, 900_000));
   }
 
@@ -108,10 +110,10 @@ export function createSender(win, { key = `sgn-unsent-1:${SITE}`, endpoint = END
     const rest = { ...body };
     delete rest.marks; // told in the text already
     if (JSON.stringify(rest).length > BODY_MAX) return { state: 'refused', receipt: '' };
-    // The same number only for exactly the same report. Its time may differ, its page and its words may not.
-    const words = JSON.stringify([body.kind, body.note, body.marks, body.page, body.section]);
+    // The same number only for exactly the same report. Only its time may differ.
+    const words = JSON.stringify([body.kind, body.note, body.marks, body.page, String(body.text).replace(/^Time: .*$/m, '')]);
     const id = last?.words === words ? last.id : newId(win);
-    const stored = read().length < UNSENT_MAX && keep({ id, body: rest, at: Date.now() });
+    const stored = read().length < UNSENT_MAX && keep({ id, body: rest, marks: body.marks, at: Date.now() });
     last = stored ? undefined : { words, id };
     const result = stored ? await tryOne(id) : await post(id, rest);
     if (result === 'sent') last = undefined;
@@ -120,15 +122,15 @@ export function createSender(win, { key = `sgn-unsent-1:${SITE}`, endpoint = END
     plan();
     return { state: result === 'sent' ? 'sent' : result === 'refused' ? 'refused' : stored ? 'saved' : 'failed', receipt: receiptOf(id) };
   }
-  /** One that was refused only later: its words go back into the form, where they can be changed. */
+  /** One that was refused only later: its words and marks go back into the form, where they can be changed. */
   function takeBack() {
     const item = read().find(other => other.stopped && other.body.kind === 'note');
     if (item) forget(item.id);
-    return item?.body.note ?? '';
+    return item ? { note: item.body.note, marks: item.marks ?? [] } : null;
   }
 
   win.addEventListener?.('online', () => flush(true));
   win.addEventListener?.('storage', (event) => { if (event.key?.startsWith(`${key}:`)) { plan(); changed([]); } });
   plan();
-  return { send, flush, takeBack, waiting: () => read().length, drop: () => { read().forEach(item => forget(item.id)); plan(); } };
+  return { send, flush, takeBack, waiting: () => read().length, ids: () => read().map(item => item.id), drop: (ids) => { ids.forEach(forget); plan(); } };
 }
