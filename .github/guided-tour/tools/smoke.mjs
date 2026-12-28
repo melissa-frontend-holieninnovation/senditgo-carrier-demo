@@ -577,8 +577,9 @@ async function interceptFeedback(context) {
     window.__feedbackPosts = [];
     window.fetch = (url, options) => {
       if (String(url) !== endpoint) return fetch(url, options);
-      window.__feedbackPosts.push(JSON.parse(options.body));
-      return window.__offlineFeedback ? Promise.reject(new TypeError('offline')) : Promise.resolve(new Response(null));
+      const sent = JSON.parse(options.body);
+      window.__feedbackPosts.push(sent);
+      return window.__offlineFeedback ? Promise.reject(new TypeError('offline')) : Promise.resolve(Response.json({ receipt: sent.id.slice(0, 13) }));
     };
   }, ENDPOINT);
   await context.route(`${new URL(ENDPOINT).origin}/**`, (route) => route.abort());
@@ -621,16 +622,18 @@ async function directDelivery(browser) {
     await note.fill('smoke 1, 2 and 3');
     await page.evaluate(() => { window.__offlineFeedback = true; });
     await submit.click();
-    await waitStatus(page, /^Not sent\./);
-    assert.equal(await note.inputValue(), 'smoke 1, 2 and 3');
-    assert.equal(await submit.innerText(), 'Retry');
-    await page.evaluate(() => { window.__offlineFeedback = false; });
-    await submit.click();
-    await waitStatus(page, RECEIPT);
+    await waitStatus(page, /^Not sent yet\./);
+    // Saved here, sent by itself when the connection is back, under the same number, and then forgotten.
+    assert.equal(await note.inputValue(), '');
+    assert.equal(await page.locator('[data-sgn="waiting"]').count(), 1);
+    await page.evaluate(() => { window.__offlineFeedback = false; window.dispatchEvent(new Event('online')); });
+    await waitStatus(page, /^Your saved feedback has now been sent\. · [0-9a-f]{8}-[0-9a-f]{4}$/);
+    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter((name) => name.startsWith('sgn-'))), []);
     const sent = await posts(page);
     assert.equal(sent.length, 2);
     assert.equal(sent[0].id, sent[1].id);
     assert.deepEqual([sent[1].site, sent[1].kind, sent[1].section], ['carrier', 'note', 'Order Management']);
+    assert.deepEqual([sent[1].facts.part, sent[1].facts.browser, sent[1].facts.device, sent[1].facts.page], ['carrier', 'Chrome', 'computer', '/senditgo-carrier-demo/run-management/order-management']);
     assert.match(sent[1].text, /^Page: [\s\S]*Marked: 3\n1 /);
     assert.equal(await note.inputValue(), '');
     done.push('several marks, retry, sent');

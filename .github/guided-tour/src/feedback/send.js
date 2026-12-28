@@ -1,20 +1,134 @@
 // Sends one feedback to the receiver, which files it as one row in Notion. No key is needed here and none is in the page.
+// A feedback is written down in this browser before it is sent and forgotten when the receiver confirms its number.
+// Until then it goes again by itself, always under the same number, so it is never filed twice.
 import { ENDPOINT, SITE } from './site.js';
 
 export const receiptOf = id => id.slice(0, 13);
+export const UNSENT_MAX = 20;
+/** One try takes at most 20 seconds here and 12 in the receiver. Nobody starts another one for the same feedback before that is over. */
+const TRY = 20_000;
+const BUSY = 30_000;
+const WAITS = [15_000, 60_000, 300_000, 900_000];
+/** The receiver takes 60,000 characters. A longer one would come back after the person has gone. */
+export const BODY_MAX = 55_000;
 
-/** The same feedback keeps its number when it is sent again, so a retry never makes a second row. */
-export function createSender(win) {
-  let last;
-  return async ({ marks, ...rest }) => {
-    const key = JSON.stringify([rest.kind, rest.note, marks]);
-    if (last?.key !== key) last = { key, id: win.crypto.randomUUID() };
-    // Plain text, so the browser asks no extra question first. The receiver answers only when the row is in Notion.
-    const answer = await win.fetch(ENDPOINT, {
-      method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ id: last.id, site: SITE, ...rest }),
-      credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(20000),
-    });
-    if (!answer.ok) throw new Error(`Not filed (${answer.status})`);
-    return receiptOf(last.id);
+const newId = (win) => {
+  if (win.crypto.randomUUID) return win.crypto.randomUUID();
+  const bytes = win.crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  return [...bytes].map((byte, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + byte.toString(16).padStart(2, '0')).join('');
+};
+const within = (time) => {
+  if (AbortSignal.timeout) return AbortSignal.timeout(time);
+  const stop = new AbortController();
+  setTimeout(() => stop.abort(), time);
+  return stop.signal;
+};
+
+const sound = item => item && typeof item.id === 'string' && item.body && typeof item.body === 'object';
+
+export function createSender(win, { key = `sgn-unsent-1:${SITE}`, endpoint = ENDPOINT, site = SITE, changed = () => {} } = {}) {
+  let last; // only for a browser that keeps nothing
+  let timer = 0;
+  // One entry for each report, so that two tabs never write over each other's.
+  const own = id => `${key}:${id}`;
+  const read = () => {
+    try {
+      const store = win.localStorage;
+      const names = Array.from({ length: store.length }, (_, i) => store.key(i)).filter(name => name?.startsWith(`${key}:`));
+      return names.map((name) => { try { return JSON.parse(store.getItem(name)); } catch { return null; } }).filter(sound).sort((a, b) => a.at - b.at);
+    } catch { return []; }
   };
+  const one = (id) => { try { return JSON.parse(win.localStorage.getItem(own(id))); } catch { return null; } };
+  /** False when this browser keeps nothing. */
+  const keep = (item) => { try { win.localStorage.setItem(own(item.id), JSON.stringify(item)); return true; } catch { return false; } };
+  const forget = (id) => { try { win.localStorage.removeItem(own(id)); } catch { /* it keeps nothing */ } };
+  // Saved by the first version of this part, all in one entry.
+  try {
+    const before = JSON.parse(win.localStorage.getItem(key) || '[]');
+    if (Array.isArray(before) && before.filter(sound).every(keep)) win.localStorage.removeItem(key);
+  } catch { /* nothing was saved */ }
+  const update = (id, more) => { const item = one(id); if (item) keep({ ...item, ...more }); };
+
+  async function post(id, body) {
+    let answer;
+    try {
+      // Plain text, so the browser asks no extra question first. The receiver answers only when the row is in Notion.
+      answer = await win.fetch(endpoint, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ id, site, ...body }),
+        credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', signal: within(TRY),
+      });
+    } catch { return 'later'; }
+    if (answer.ok) return (await answer.json().catch(() => null))?.receipt === receiptOf(id) ? 'sent' : 'later';
+    return [400, 403, 413].includes(answer.status) ? 'refused' : 'later';
+  }
+
+  async function tryOne(id) {
+    const run = async () => {
+      const item = one(id);
+      if (!item) return 'gone';
+      if (Date.now() < (item.busy ?? 0)) return 'busy';
+      update(id, { busy: Date.now() + BUSY });
+      const result = await post(id, item.body);
+      if (result === 'sent') forget(id);
+      else {
+        const tries = (item.tries ?? 0) + 1;
+        update(id, { busy: 0, tries, next: Date.now() + WAITS[Math.min(tries, WAITS.length) - 1], stopped: result === 'refused' });
+      }
+      return result;
+    };
+    // Two tabs never send the same one at the same moment.
+    const locks = win.navigator?.locks;
+    return locks ? locks.request(own(id), { ifAvailable: true }, lock => (lock ? run() : 'busy')) : run();
+  }
+
+  function plan() {
+    win.clearTimeout(timer);
+    const open = read().filter(item => !item.stopped);
+    if (!open.length) return;
+    const next = Math.min(...open.map(item => Math.max(item.next ?? 0, item.busy ?? 0)));
+    timer = win.setTimeout(() => flush(), Math.min(Math.max(next - Date.now(), 0) + 50, 900_000));
+  }
+
+  /** Sends what waits. `now` is a person's press or a new connection: it does not wait for the next turn. */
+  async function flush(now = false) {
+    const sent = [];
+    for (const item of read()) {
+      if (!now && (item.stopped || Date.now() < (item.next ?? 0))) continue;
+      if (await tryOne(item.id) === 'sent') sent.push(receiptOf(item.id));
+    }
+    plan();
+    if (sent.length || now || read().some(item => item.stopped)) changed(sent);
+    return sent;
+  }
+
+  /** `sent` with its number, `saved` when it waits here, `refused` or `failed` when the text must stay in the form. */
+  async function send(body) {
+    const rest = { ...body };
+    delete rest.marks; // told in the text already
+    if (JSON.stringify(rest).length > BODY_MAX) return { state: 'refused', receipt: '' };
+    // The same number only for exactly the same report. Its time may differ, its page and its words may not.
+    const words = JSON.stringify([body.kind, body.note, body.marks, body.page, body.section]);
+    const id = last?.words === words ? last.id : newId(win);
+    const stored = read().length < UNSENT_MAX && keep({ id, body: rest, at: Date.now() });
+    last = stored ? undefined : { words, id };
+    const result = stored ? await tryOne(id) : await post(id, rest);
+    if (result === 'sent') last = undefined;
+    // The receiver does not take it as it is: back to the person, who still sees the text.
+    if (stored && result === 'refused') forget(id);
+    plan();
+    return { state: result === 'sent' ? 'sent' : result === 'refused' ? 'refused' : stored ? 'saved' : 'failed', receipt: receiptOf(id) };
+  }
+  /** One that was refused only later: its words go back into the form, where they can be changed. */
+  function takeBack() {
+    const item = read().find(other => other.stopped && other.body.kind === 'note');
+    if (item) forget(item.id);
+    return item?.body.note ?? '';
+  }
+
+  win.addEventListener?.('online', () => flush(true));
+  win.addEventListener?.('storage', (event) => { if (event.key?.startsWith(`${key}:`)) { plan(); changed([]); } });
+  plan();
+  return { send, flush, takeBack, waiting: () => read().length, drop: () => { read().forEach(item => forget(item.id)); plan(); } };
 }

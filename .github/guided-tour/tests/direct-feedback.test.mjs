@@ -15,26 +15,35 @@ test('the injected page permits only the exact feedback path in addition to the 
   assert.equal(injectTag(html).html, html);
 });
 
-test('a retry keeps the number and sends no account, a changed feedback gets a new number', async () => {
+/** A browser's store, as the feedback uses it. */
+const store = () => {
+  const kept = new Map();
+  return { get length() { return kept.size; }, key: (index) => [...kept.keys()][index] ?? null, getItem: (name) => kept.get(name) ?? null, setItem: (name, value) => kept.set(name, value), removeItem: (name) => kept.delete(name) };
+};
+
+test('a feedback waits for the connection, keeps its number, sends no account, and is forgotten once it is filed', async () => {
   const requests = [];
-  let online = false;
-  const send = createSender({ crypto, fetch: async (url, options) => {
+  let answer = 'offline';
+  const localStorage = store();
+  const sender = createSender({ crypto, navigator: {}, localStorage, setTimeout: () => 0, clearTimeout: () => {}, fetch: async (url, options) => {
     assert.equal(url, ENDPOINT);
     assert.deepEqual([options.method, options.credentials, options.referrerPolicy], ['POST', 'omit', 'no-referrer']);
     requests.push(JSON.parse(options.body));
-    if (!online) throw new TypeError('offline');
-    return new Response(null, { status: online === 'refused' ? 502 : 200 });
+    if (answer === 'offline') throw new TypeError('offline');
+    return answer === 'filed' ? Response.json({ receipt: requests.at(-1).id.slice(0, 13) }) : new Response(null, { status: answer });
   } });
   const item = { kind: 'note', note: 'Too small', text: 'Feedback:\nToo small', marks: [mark(1)] };
-  await assert.rejects(send(item), 'a lost connection never reads as sent');
-  online = true;
-  assert.equal(await send(item), requests[0].id.slice(0, 13));
-  await send({ ...item, note: 'Changed' });
-  assert.equal(requests[0].id, requests[1].id);
+  assert.equal((await sender.send(item)).state, 'saved', 'a lost connection never reads as sent');
+  answer = 'filed';
+  assert.deepEqual(await sender.flush(true), [requests[0].id.slice(0, 13)]);
+  assert.deepEqual([requests[0].id === requests[1].id, localStorage.length], [true, 0]);
+  assert.equal((await sender.send({ ...item, note: 'Changed' })).state, 'sent');
   assert.notEqual(requests[1].id, requests[2].id);
   assert.equal(requests[0].site, 'carrier');
-  online = 'refused';
-  await assert.rejects(send({ ...item, note: 'Refused' }), 'only a filed feedback reads as sent');
+  for (const status of [200, 502]) {
+    answer = status;
+    assert.equal((await sender.send({ ...item, note: `Answer ${status}` })).state, 'saved', 'only a confirmed number reads as sent');
+  }
 });
 
 test('several marks are one feedback; a marked control is named by its safe id', () => {

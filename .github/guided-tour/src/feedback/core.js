@@ -7,6 +7,8 @@ export const MARKS_MAX = 8;
 export const STEPS_MAX = 60;
 /** The refusals of the Carrier demo: no email address, credential or link in a feedback. */
 export const REFUSED = /(?:bearer\s+|password\s*=|[\w.+-]+@[\w-]+\.[\w.]+|https?:\/\/|www\.|[\x00-\x08\x0b-\x1f])/i;
+/** Nine or more figures that belong together: a phone number. Dates and places on the page are shorter or have other signs between them. */
+export const PHONE = /(?<![\w.])\+?\d(?:[ ()-]{0,2}\d){8,}(?!\w)/;
 export const RESULTS = ['works', 'problem', 'not-tested'];
 /** Reasons between two steps. The app's starter knows four codes; the web's own go in `webReason`. */
 export const REASONS = { 'tap-did-nothing': {}, 'wrong-screen': {}, 'too-many-steps': {}, 'lost-place': { code: 'other' }, slow: { code: 'other' }, other: {} };
@@ -20,7 +22,10 @@ export const WORDS = {
     privacy: "Please don't write names, phone numbers or other personal details.",
     quiet: 'Submit feedback sends it straight to the team.',
     retry: 'Retry', failed: 'Not sent. Your feedback is still here: check the connection and press Retry.', sent: id => `Thanks, feedback sent. · ${id}`, saving: 'Sending…',
-    empty: 'Type your feedback first.', refused: 'Use a short description without email, credentials or links.', tooLong: 'Too long. Shorten the text or remove a mark.',
+    saved: id => `Not sent yet. It is saved in this browser and goes by itself once you are online with this page open. · ${id}`,
+    lateSent: ids => `Your saved feedback has now been sent. · ${ids}`, unsent: n => `${n} saved ${n === 1 ? 'feedback is' : 'feedback are'} not sent yet.`, sendNow: 'Send now', dropUnsent: 'Delete unsent',
+    stillWaiting: 'Still not sent. It stays saved in this browser.', notTaken: 'Not sent. The receiver does not accept this text. Change it and press Submit again.',
+    empty: 'Type your feedback first.', refused: 'Use a short description without email, phone number, credentials or links.', tooLong: 'Too long. Shorten the text or remove a mark.',
     layer: 'Marking', hintSpot: 'Click what you mean. Scroll to find more.', hintSpotTouch: 'Tap what you mean. Swipe to scroll.',
     hintArea: 'Drag, or click two corners.', hintAreaTouch: 'Tap two opposite corners.', hintCorner: 'Now the opposite corner.',
     keys: 'Arrow keys go from part to part, Shift and arrow moves 10 pixels, Enter marks, Page Up and Page Down scroll, Escape goes back.',
@@ -45,7 +50,10 @@ export const WORDS = {
     privacy: '請勿填寫姓名、電話或其他個人資料。',
     quiet: '按「提交意見回饋」即可直接送給團隊。',
     retry: '重試', failed: '尚未送出，內容仍保留在這裡。請確認網路後按「重試」。', sent: id => `已送出，謝謝你的回饋。· ${id}`, saving: '傳送中…',
-    empty: '請先輸入你的意見。', refused: '請簡短描述，不要包含電子郵件、帳號密碼或連結。', tooLong: '內容太長，請縮短文字或移除標記。',
+    saved: id => `尚未送出，已保存在這個瀏覽器。恢復連線並開啟此頁面後會自動送出。· ${id}`,
+    lateSent: ids => `先前保存的意見已送出。· ${ids}`, unsent: n => `有 ${n} 則意見尚未送出。`, sendNow: '立即送出', dropUnsent: '刪除未送出的意見',
+    stillWaiting: '仍未送出，內容會繼續保存在這個瀏覽器。', notTaken: '尚未送出，系統無法接受這段文字。請修改後再送出一次。',
+    empty: '請先輸入你的意見。', refused: '請簡短描述，不要包含電子郵件、電話、帳號密碼或連結。', tooLong: '內容太長，請縮短文字或移除標記。',
     layer: '標示中', hintSpot: '點選你要說明的地方，捲動可以找更多。', hintSpotTouch: '點一下你要說明的地方，滑動可以捲動。',
     hintArea: '拖曳，或點選兩個對角。', hintAreaTouch: '點選兩個對角。', hintCorner: '再點選對角。',
     keys: '方向鍵切換到下一個元件，按住 Shift 一次移動 10 像素，Enter 標示，Page Up 和 Page Down 捲動，Esc 返回。',
@@ -96,7 +104,7 @@ export const safePath = (pathname) => {
 
 export function refusal(typed, whole = typed, max = TEXT_MAX) {
   if (!String(typed || '').trim()) return 'empty';
-  if (REFUSED.test(typed)) return 'refused';
+  if (REFUSED.test(typed) || PHONE.test(typed)) return 'refused';
   return whole.length > max ? 'tooLong' : '';
 }
 
