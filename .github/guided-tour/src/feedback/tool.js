@@ -4,6 +4,8 @@ import * as site from './site.js';
 import { createSender } from './send.js';
 import { STYLE } from './style.js';
 import { NOTICE, detect, readFacts } from './facts.js';
+import { watchFaults } from './faults.js';
+import { createCare } from './care.js';
 import {
   FLAG_MAX, MARKS_MAX, NOTE_MAX, REASONS, REFUSED, RESULTS, WORDS, composeNote, composeReport, localeOf, missedSteps, nameOfMark, nextNumber, refusal, reportFile, safeName, safePath, visit,
 } from './core.js';
@@ -84,7 +86,8 @@ function place() {
 let version = '';
 Promise.resolve(site.version?.()).then((found) => { version = found || ''; }).catch(() => {});
 const bundleName = () => [...doc.querySelectorAll('script[src],link[rel=modulepreload]')].map(node => /assets\/(index-[\w-]+)\.js/.exec(node.src || node.href)?.[1]).find(Boolean) ?? '';
-const factsNow = () => readFacts(window, { part: site.part?.() ?? site.SITE, version: version || bundleName(), language: locale(), theme: theme(), path: site.address?.() });
+const aboutNow = () => ({ part: site.part?.() ?? site.SITE, version: version || bundleName(), language: locale(), theme: theme(), path: site.address?.() });
+const factsNow = () => readFacts(window, aboutNow());
 const context = () => {
   const { path, screen } = place();
   return {
@@ -216,8 +219,23 @@ const outbox = createSender(window, {
     if (words) { state.draft.text = words.note; state.draft.marks = words.marks; save(); drawPins(); }
     render();
     if (words) say('notTaken'); else if (sent.length) say('lateSent', sent.join(', '));
+    if (sent.length) care?.sent(sent.length); else care?.settle();
   },
 });
+
+/** The calm line for a lost connection. A site shows it when its own file says so. */
+const LOOK = () => (theme() === 'dark'
+  ? { paper: '#10182b', ink: '#f2f6ff', quiet: '#aab6cf', line: '#3a4866', main: '#3d72ff', on: '#fff' }
+  : { paper: '#fff', ink: '#0b1833', quiet: '#56627a', line: '#aebbd2', main: '#003df2', on: '#fff' });
+let found = null; // what the page had found when the person pressed Report this
+const care = site.SHOW_LOSS ? createCare(window, {
+  sender: outbox, language: locale, look: site.careLook ?? LOOK, nameOf: site.nameOf,
+  report: (words, fault) => { found = fault ?? null; if (words && !state.draft.text) { state.draft.text = words; save(); } open(); },
+}) : null;
+const faults = site.FIND_FAULTS === false ? null : watchFaults(window, { send: outbox.sendFault, newId: outbox.newId, about: aboutNow, told: fault => (['empty', 'script', 'request'].includes(fault.what) ? care?.failed(fault) ?? false : false) });
+
+/** A page tells here how its own requests ended, for browsers that do not say it themselves. */
+export const requestAnswered = (address, status) => faults?.answered(address, status);
 
 function say(key, ...args) {
   const word = key ? W()[key] : '';
@@ -411,6 +429,8 @@ function position() {
   bar.style.bottom = `${Math.max(64, taken + 12)}px`;
   const low = small ? taken + 12 : Math.max(64, taken + 12);
   panel.style.bottom = `${low}px`;
+  // The open panel says the same itself, and the line stands clear of a cookie notice.
+  if (care) { care.box.style.visibility = panel.hidden && layer.hidden ? '' : 'hidden'; care.box.style.bottom = `${taken + 16}px`; }
   panel.style.maxHeight = `${innerHeight - low - 64}px`;
   strip.style.bottom = `${small ? low : Math.max(20, taken + 12)}px`;
   tool.style.bottom = `${taken + (small ? 12 : 20)}px`;
@@ -843,7 +863,7 @@ async function submit(kind) {
     // The words are fixed above, at the press: what is typed while the browser answers is not sent with them.
     const facts = await factsNow().catch(() => null);
     answer = await outbox.send({
-      kind, text, facts, page: about.page, language: about.language, marks: draft.marks,
+      kind, text, facts, ...(found ? { fault: found } : {}), page: about.page, language: about.language, marks: draft.marks,
       tourStep: site.tourStep?.() ?? '',
       note: kind === 'flow' ? `${flow.name}${flags ? `: ${flags}` : ''}` : typed, section: kind === 'flow' ? '' : about.section,
       reason: kind === 'flow' ? [...new Set(flow.flags.map(flag => WORDS.en.reasons[flag.reason]).filter(Boolean))].join(', ') : '',
@@ -852,6 +872,9 @@ async function submit(kind) {
   busy = false;
   const away = answer?.state === 'sent' || answer?.state === 'saved';
   if (mine !== attempt) return render(); // changed while it was being sent: what is new stays
+  if (away) found = null;
+  if (answer?.state === 'failed') care?.notKept(typed || text); else care?.kept();
+  care?.settle();
   if (away) {
     state = { draft: fresh(), flow: null };
     step = -1;

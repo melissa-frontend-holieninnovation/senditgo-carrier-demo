@@ -93,11 +93,14 @@ export function createSender(win, { key = `sgn-unsent-1:${SITE}`, endpoint = END
     timer = win.setTimeout(() => flush(), Math.min(Math.max(next - Date.now(), 0) + 50, 900_000));
   }
 
-  /** Sends what waits. `now` is a person's press or a new connection: it does not wait for the next turn. */
-  async function flush(now = false) {
+  /**
+   * Sends what waits. `now` is a person's press or a new connection: it does not wait for the next turn.
+   * What the receiver has refused goes again only when a person asks for it.
+   */
+  async function flush(now = false, refused = now) {
     const sent = [];
     for (const item of read()) {
-      if (!now && (item.stopped || Date.now() < (item.next ?? 0))) continue;
+      if ((item.stopped && !refused) || (!now && Date.now() < (item.next ?? 0))) continue;
       if (await tryOne(item.id) === 'sent') sent.push(receiptOf(item.id));
     }
     plan();
@@ -129,8 +132,16 @@ export function createSender(win, { key = `sgn-unsent-1:${SITE}`, endpoint = END
     return item ? { note: item.body.note, marks: item.marks ?? [] } : null;
   }
 
-  win.addEventListener?.('online', () => flush(true));
+  /** A fault the page found by itself. True when it is in the list. Nothing of it stays in the browser. */
+  const sendFault = async (fault, facts, id) => await post(id, { kind: 'fault', fault, facts }) === 'sent';
+
+  /** What was refused, still kept: it is given up only when the changed words are sent or saved. */
+  const refused = () => { const item = read().find(other => other.stopped && other.body.kind === 'note'); return item ? { id: item.id, note: item.body.note } : null; };
+
+  win.addEventListener?.('online', () => flush(true, false));
   win.addEventListener?.('storage', (event) => { if (event.key?.startsWith(`${key}:`)) { plan(); changed([]); } });
   plan();
-  return { send, flush, takeBack, waiting: () => read().length, ids: () => read().map(item => item.id), drop: (ids) => { ids.forEach(forget); plan(); } };
+  /** Can this browser save a report at all? */
+  const keeps = () => { try { win.localStorage.setItem(`${key}?`, '1'); win.localStorage.removeItem(`${key}?`); return true; } catch { return false; } };
+  return { send, sendFault, keeps, newId: () => newId(win), refused, flush, takeBack, waiting: () => read().length, texts: () => read().map(item => item.body.note), ids: () => read().map(item => item.id), drop: (ids) => { ids.forEach(forget); plan(); } };
 }

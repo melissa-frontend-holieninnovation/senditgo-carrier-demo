@@ -142,7 +142,7 @@ export const shortHints = (hints) => {
 const HINTS = /^[A-Za-z0-9 ,.·]{0,160}$/;
 
 /** The words our own pages use in their addresses. Everything else could be an order, a tracking code or a person, so it becomes ":id". */
-const PAGE_WORDS = new Set(('tms-official-web-preview front-page contact privacy-policy design-review company about install account-deletion data-safety walkthrough '
+const PAGE_WORDS = new Set(('api v1 v2 graphql assets static public feedback tms-official-web-preview front-page contact privacy-policy design-review company about install account-deletion data-safety walkthrough '
   + 'customer-pages screens orders orders-attention orders-search orders-import new-day new-day-calendar new-day-sent new-order new-order-size new-order-warehouse new-order-warehouse-other billing billing-states receiver receiver-proof guest track portal '
   + 'senditgo-carrier-demo senditgo-fleet-demo demo run-management route-planning order-management run-sheets order-status roster driver-leave insight action fleets notification permissions profile settings geo sam-review '
   + 'login auth setup units-of-measure vehicle-age governance vendors add edit customers categories contacts products scn product-taxonomy sales-orders claims purchase-orders demand-pool occ shipments shipping-notices goods-receipts stock-ledger finance accounting-integration reorder policy receipt-match invoices ap ar gl pricing simulator engines costing dev address-autocomplete reports workstreams senditsell '
