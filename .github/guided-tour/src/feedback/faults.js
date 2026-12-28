@@ -83,7 +83,8 @@ export function watchFaults(win, { send, about, newId, told = () => {}, root = '
 
   /**
    * The second failure in a row counts: one can be a tunnel or a tap at the wrong moment. The whole address stays here.
-   * No answer can also mean that the page itself gave up a request, so the same address is asked once more, without its values: only no answer again counts.
+   * No answer can also mean that the page itself gave up a request, so the same page address is asked once more, without values or a referrer. Only no answer
+   * again counts, only a clear answer clears it, and an address that could name a person is never asked again.
    */
   let asked = 0;
   async function count(address, status) {
@@ -94,10 +95,12 @@ export function watchFaults(win, { send, about, newId, told = () => {}, root = '
     failed.set(path, times);
     if (times < 2) return;
     if (status === 0) {
-      if (Date.now() - asked < 60_000) return;
+      if (Date.now() - asked < 60_000) return void failed.set(path, 1);
       asked = Date.now();
-      const there = await win.fetch(own + path, { method: 'HEAD', cache: 'no-store', credentials: 'omit' }).then(answer => answer.status < 500, () => false);
-      if (there) return void failed.delete(path);
+      const plain = safeAddress(path) === path.replace(/(.)\/$/, '$1');
+      const answer = await win.fetch(plain ? own + path : `${own}/`, { method: 'HEAD', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }).then(got => got.status, () => 0);
+      if (answer >= 200 && answer < 400) return void (plain ? failed.delete(path) : failed.set(path, 1));
+      if (answer >= 400 && answer < 500) return void failed.set(path, 1); // it says nothing about this request: the next failure asks again
     }
     void found({ what: 'request', where: address, status });
   }

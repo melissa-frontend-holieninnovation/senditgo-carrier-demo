@@ -229,7 +229,7 @@ const LOOK = () => (theme() === 'dark'
   : { paper: '#fff', ink: '#0b1833', quiet: '#56627a', line: '#aebbd2', main: '#003df2', on: '#fff' });
 let found = null; // what the page had found when the person pressed Report this
 const care = site.SHOW_LOSS ? createCare(window, {
-  sender: outbox, language: locale, look: site.careLook ?? LOOK, nameOf: site.nameOf,
+  sender: outbox, panel: '.sgn-panel:not([hidden])', language: locale, look: site.careLook ?? LOOK, nameOf: site.nameOf,
   report: (words, fault) => { found = fault ?? null; if (words && !state.draft.text) { state.draft.text = words; save(); } open(); },
 }) : null;
 const faults = site.FIND_FAULTS === false ? null : watchFaults(window, { send: outbox.sendFault, newId: outbox.newId, about: aboutNow, told: fault => (['empty', 'script', 'request'].includes(fault.what) ? care?.failed(fault) ?? false : false) });
@@ -429,8 +429,8 @@ function position() {
   bar.style.bottom = `${Math.max(64, taken + 12)}px`;
   const low = small ? taken + 12 : Math.max(64, taken + 12);
   panel.style.bottom = `${low}px`;
-  // The open panel says the same itself, and the line stands clear of a cookie notice.
-  if (care) { care.box.style.visibility = panel.hidden && layer.hidden ? '' : 'hidden'; care.box.style.bottom = `${taken + 16}px`; }
+  // The open panel says the same itself.
+  if (care) { care.box.style.visibility = panel.hidden && layer.hidden ? '' : 'hidden'; }
   panel.style.maxHeight = `${innerHeight - low - 64}px`;
   strip.style.bottom = `${small ? low : Math.max(20, taken + 12)}px`;
   tool.style.bottom = `${taken + (small ? 12 : 20)}px`;
