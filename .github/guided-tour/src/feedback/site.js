@@ -50,6 +50,14 @@ export const FLOWS = [
   { id: 'carrier-leave', name: ['Cover a day off', '安排請假代班'], goal: ['A driver is off tomorrow. Record it and see who can work.', '有司機明天請假。登記請假並找出可以上班的人。'], steps: ['Roster', 'Driver Leave'] },
 ];
 
+/** Every guide of the demo can be started again from the feedback panel. The list with the progress stays in the profile menu. */
+export const GUIDES = tours.map((tour) => ({
+  name: [tour.title, tour.titleZh ?? tour.title],
+  goal: [`${tour.steps.length} steps`, `${tour.steps.length} 個步驟`],
+  isNew: tour.isNew === true,
+  start: () => globalThis.SenditGoTour?.start(tour.id, { step: 1 }),
+}));
+
 /** The language the demo shows wins over an old link's. */
 export const language = () => localeOf(document.documentElement.getAttribute('lang') || new URLSearchParams(location.search).get('lang'));
 

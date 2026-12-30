@@ -30,7 +30,7 @@ export const STYLE = `
 .sgn-x{padding:0;width:28px;color:var(--q)}
 .sgn-list select{height:28px;max-width:112px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--tx);font:inherit;font-size:13px}
 .sgn-list .sgn-flag{padding-left:30px;color:var(--q)}.sgn-list .sgn-flag span:nth-child(2){flex:1;overflow-wrap:anywhere;padding:5px 0}
-.sgn-goal{display:block;width:100%;margin:0 0 6px;padding:7px 10px;border-color:var(--bd);text-align:left;white-space:normal}.sgn-goal span{display:block;font-weight:400;font-size:13px;color:var(--q)}
+.sgn-goal,.sgn-guide{display:block;width:100%;margin:0 0 6px;padding:7px 10px;border-color:var(--bd);text-align:left;white-space:normal}.sgn-guide em{font-style:normal;font-size:12px;font-weight:600;padding:0 6px;margin-left:4px;border:1px solid var(--bd);border-radius:6px}.sgn-goal span,.sgn-guide span{display:block;font-weight:400;font-size:13px;color:var(--q)}
 .sgn-root label{display:block;margin:10px 0 4px;font:inherit;font-weight:600;color:inherit}
 .sgn-root textarea{display:block;width:100%;min-height:76px;resize:vertical;margin:0;padding:6px 8px;border:1px solid var(--bd);border-radius:6px;font:inherit;color:var(--tx);background:transparent}
 .sgn-root #sgn-who{display:block;width:100%;margin:0;padding:6px 8px;border:1px solid var(--bd);border-radius:6px;font:inherit;color:var(--tx);background:transparent}

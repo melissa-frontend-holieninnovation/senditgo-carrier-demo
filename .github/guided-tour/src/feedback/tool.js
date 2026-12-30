@@ -314,12 +314,19 @@ const flagRow = (flag) => {
     h('span', { textContent: `${flag.toStepId ? `${nth(flag.stepId)} → ${nth(flag.toStepId)}, ${w.reasons[flag.reason]}: ` : ''}${flag.note}${flag.marks.length ? ` (${w.count(flag.marks.length)})` : ''}` }),
     button('×', () => removeFlag(flag), { className: 'sgn-btn sgn-x', 'aria-label': w.removeFlag(flag.number) }));
 };
+/** The guides of this product, the new ones first. A site names them in site.js: { name, goal, isNew, start } or { name, goal, isNew, href }. */
+const GUIDES = [...(site.GUIDES ?? [])].sort((a, b) => Number(!!b.isNew) - Number(!!a.isNew));
+/** The feedback being written stays. The panel makes room for the guide. */
+function showGuide(guide) {
+  shut();
+  if (guide.start) guide.start(); else location.assign(guide.href);
+}
 function chooseFlow() {
   brief = false;
   view = 'choose';
   reset();
   render();
-  panel.querySelector('.sgn-goal').focus({ preventScroll: true });
+  panel.querySelector('.sgn-guide,.sgn-goal').focus({ preventScroll: true });
 }
 
 function drawStrip() {
@@ -377,12 +384,20 @@ function render(focus) {
     parts = [title(w.title),
       h('div', { className: 'sgn-row', role: 'group', 'aria-label': w.modes },
         button(w.spot, () => mark('spot')), button(w.area, () => mark('area')), button(w.whole, () => { brief = false; addMark(makeMark('screen', { x: 0, y: 0 })); open(); })),
-      h('div', { className: 'sgn-act' }, button(w.note, () => open()), button(w.flow, chooseFlow), button(w.close, shut, { 'data-sgn': 'close' }))];
+      h('div', { className: 'sgn-act' }, button(w.note, () => open()), button(GUIDES.length ? w.guides : w.flow, chooseFlow), button(w.close, shut, { 'data-sgn': 'close' }))];
   } else if (view === 'choose') {
-    parts = [title(w.flow), h('p', { className: 'sgn-q', style: 'margin:0 0 10px', textContent: w.flowAbout }),
+    const now = locale() === 'zh-TW' ? 1 : 0;
+    parts = [title(GUIDES.length ? w.guides : w.flow),
+      ...(GUIDES.length ? [h('p', { className: 'sgn-lab', textContent: w.guide }), h('p', { className: 'sgn-q', style: 'margin:0 0 10px', textContent: w.guideAbout }),
+        ...GUIDES.map(item => button('', () => showGuide(item), { className: 'sgn-btn sgn-guide', 'data-sgn': 'guide' })), h('p', { className: 'sgn-lab', textContent: w.flow })] : []),
+      h('p', { className: 'sgn-q', style: 'margin:0 0 10px', textContent: w.flowAbout }),
       ...FLOWS.map(item => button('', () => start(item), { className: 'sgn-btn sgn-goal' })), button('', () => start(null), { className: 'sgn-btn sgn-goal' }),
       h('div', { className: 'sgn-act' }, button(w.back, () => { view = 'single'; render(); panel.querySelector('#sgn-note').focus({ preventScroll: true }); }))];
     const zh = locale() === 'zh-TW' ? 1 : 0;
+    parts.filter(node => node.classList.contains('sgn-guide')).forEach((node, index) => {
+      const item = GUIDES[index];
+      node.append(item.name[now], ...(item.isNew ? [' ', h('em', { textContent: w.isNew })] : []), h('span', { textContent: item.goal[now] }));
+    });
     parts.filter(node => node.classList.contains('sgn-goal')).forEach((node, index) => {
       const item = FLOWS[index];
       node.append(item ? item.name[zh] : w.free, h('span', { textContent: item ? item.goal[zh] : w.freeGoal }));
@@ -419,7 +434,7 @@ function render(focus) {
       h('div', { className: 'sgn-act' }, deliver('note'),
         (draft.text || draft.marks.length) ? button(w.clear, () => { state.draft = fresh(); reset(); save(); render(); note.focus({ preventScroll: true }); }) : null, button(w.close, shut, { 'data-sgn': 'close' })),
       status, waitingLine, h('p', { className: 'sgn-q', textContent: w.quiet }), kept,
-      h('div', { className: 'sgn-foot' }, h('div', { className: 'sgn-row' }, button(w.flow, chooseFlow)))];
+      h('div', { className: 'sgn-foot' }, h('div', { className: 'sgn-row' }, button(GUIDES.length ? w.guides : w.flow, chooseFlow)))];
   }
   const scrolled = panel.scrollTop;
   const typing = doc.activeElement === note;
@@ -867,7 +882,10 @@ async function submit(kind) {
   const { draft, flow } = state;
   const about = context();
   const typed = note.value.trim();
-  const person = typed || kind === 'flow' ? named(typed || flow?.name || '') : null;
+  // What may not be sent is said first, then who writes.
+  const early = kind === 'flow' ? '' : refusal(typed);
+  if (early) { say(early); note.focus({ preventScroll: true }); return; }
+  const person = named(typed || flow?.name || '');
   if (person === false) return;
   const from = isTest(typed) ? [] : [fromLine(person)];
   const lined = { ...about, lines: [...from, ...(about.lines ?? [])] };

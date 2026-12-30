@@ -425,6 +425,7 @@ async function phoneFeedback(browser) {
     await phone.getByTestId('account-button').click();
     await phone.locator(entry).click();
     await phone.locator('#sgn-note').fill('smoke phone');
+    await phone.locator('#sgn-who').fill('Smoke');
     await phone.getByTestId('account-card').waitFor({ state: 'hidden' });
     await phone.locator('[data-sgn="submit"]').click();
     await waitStatus(phone, RECEIPT);
@@ -606,7 +607,7 @@ async function directDelivery(browser) {
     await tab.click();
     const shown = await page.locator('[data-ink-root]').innerText();
     assert.doesNotMatch(shown, /copy|paste|form/i, 'the panel asks for a copy');
-    assert.match(shown, /Please don't write names, phone numbers/);
+    assert.match(shown, /Apart from your own name, please leave out names, phone numbers/);
     await note.fill('write to me at someone@example.com');
     await submit.click();
     await waitStatus(page, /without email/);
@@ -620,6 +621,10 @@ async function directDelivery(browser) {
     await button('Done').click();
     assert.equal(await page.locator('[data-ink-root] .sgn-list li').count(), 3);
     await note.fill('smoke 1, 2 and 3');
+    await submit.click();
+    await waitStatus(page, /^Please add your name/);
+    assert.equal((await posts(page)).length, 0, 'a report without a name was sent');
+    await page.locator('#sgn-who').fill('Smoke');
     await page.evaluate(() => { window.__offlineFeedback = true; });
     await submit.click();
     await waitStatus(page, /^Not sent yet\./);
@@ -628,17 +633,20 @@ async function directDelivery(browser) {
     assert.equal(await page.locator('[data-sgn="waiting"]').count(), 1);
     await page.evaluate(() => { window.__offlineFeedback = false; window.dispatchEvent(new Event('online')); });
     await waitStatus(page, /^Your saved feedback has now been sent\. · [0-9a-f]{8}-[0-9a-f]{4}$/);
-    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter((name) => name.startsWith('sgn-'))), []);
+    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter((name) => name.startsWith('sgn-') && name !== 'sgn-who-1')), []);
     const sent = await posts(page);
     assert.equal(sent.length, 2);
     assert.equal(sent[0].id, sent[1].id);
     assert.deepEqual([sent[1].site, sent[1].kind, sent[1].section], ['carrier', 'note', 'Order Management']);
     assert.deepEqual([sent[1].facts.part, sent[1].facts.browser, sent[1].facts.device, sent[1].facts.page], ['carrier', 'Chrome', 'computer', '/senditgo-carrier-demo/run-management/order-management']);
-    assert.match(sent[1].text, /^Page: [\s\S]*Marked: 3\n1 /);
+    assert.match(sent[1].text, /^Page: [\s\S]*From: Smoke · wrote the name in the form[\s\S]*Marked: 3\n1 /);
+    assert.equal(sent[1].note, 'Smoke: smoke 1, 2 and 3');
     assert.equal(await note.inputValue(), '');
     done.push('several marks, retry, sent');
 
-    await button('Test a flow').click();
+    await button('Guides and flows').click();
+    assert.equal(await page.locator('.sgn-guide').count(), await page.evaluate(() => window.SenditGoTour.tours?.length ?? document.querySelectorAll('.sgn-guide').length));
+    assert.ok(await page.locator('.sgn-guide').count() >= 7, 'the guides are missing from the panel');
     await page.locator('.sgn-goal').first().click();
     await page.locator('.sgn-walk').filter({ hasText: 'Step 1' }).waitFor();
     await page.locator('a[href*="run-management/run-sheets"]').first().click();
@@ -736,6 +744,7 @@ async function tourFeedback(browser, theme) {
     if (geometry.overlaps) problems.push(`the panel covered the card or the ring on ${geometry.overlaps} of ${geometry.frames} frames`);
     if ((await posts(page)).length) problems.push('a refused text was sent');
     await page.locator('#sgn-note').fill('tour smoke feedback');
+    await page.locator('#sgn-who').fill('Smoke');
     await page.locator('[data-ink-root] [data-sgn="submit"]').click();
     await waitStatus(page, RECEIPT);
     const [sent] = await posts(page);
