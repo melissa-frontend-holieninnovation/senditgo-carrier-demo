@@ -58,6 +58,9 @@ export const GUIDES = tours.map((tour) => ({
   start: () => globalThis.SenditGoTour?.start(tour.id, { step: 1 }),
 }));
 
+/** The demo's colour and typeface, for the shared look of the tool. */
+export const LOOK = { main: '#033be9', on: '#fff', radius: '8px', title: "'Magistral','Saira','Inter Variable'", titleStyle: 'italic' };
+
 /** The language the demo shows wins over an old link's. */
 export const language = () => localeOf(document.documentElement.getAttribute('lang') || new URLSearchParams(location.search).get('lang'));
 
@@ -91,6 +94,14 @@ export const tourStep = (kept) => lines(kept).map(line => line.replace(/^\w+: /,
 export function about(c = tourContext()) {
   if (!c) return '';
   return language() === 'zh-TW' ? `關於：${c.title} · ${c.step ? `第 ${c.step}／${c.total} 步` : '導覽結尾'}` : `About: ${c.title} · ${c.step ? `step ${c.step} of ${c.total}` : 'end of the tour'}`;
+}
+
+/** For the subject "The user guide": the open step with its number, or the first window. */
+export function guideNow() {
+  if (document.querySelector('.sgs')) return { at: 'hello', id: 'hello', title: '', chapter: '', label: language() === 'zh-TW' ? '第一個視窗' : 'First window' };
+  const c = tourContext();
+  if (!c) return null;
+  return { at: 'step', id: `${c.tourId}/${c.step || 'end'}`, chapter: c.title, step: c.step || undefined, of: c.step ? c.total : undefined, title: c.step ? safeStepTitle(c.stepTitle, c.target) : 'end of the tour', label: about(c).replace(/^[^:：]{1,12}[:：]\s*/, '') };
 }
 
 /** What the open panel must not cover: the tour's cards and rings, and parts of the demo that ask for it. */

@@ -47,9 +47,10 @@ export const TEXT = {
   next: 'Next',
   finish: 'Finish',
   continue: 'Continue',
-  leave: 'Leave tour',
+  leave: 'Skip',
+  guideOnly: 'Guide only. Nothing is saved.',
   clickHint: 'Click the highlighted control to continue.',
-  count: (step, total) => `${step} / ${total}`,
+  count: (step, total) => `${step} of ${total}`,
   stepLabel: (step, total) => `Tour step ${step} of ${total}`,
   lostTitle: (label) => `Can't find ${label} on this screen`,
   lostBody: 'The tour is waiting for it. Bring it back, or leave the tour.',
@@ -76,7 +77,8 @@ export const TEXT_ZH = {
   next: '下一步',
   finish: '完成',
   continue: '繼續',
-  leave: '離開導覽',
+  leave: '略過',
+  guideOnly: '導覽中，不會儲存任何內容',
   clickHint: '點選醒目標示的控制項即可繼續。',
   count: (step, total) => `${step} / ${total}`,
   stepLabel: (step, total) => `導覽步驟 ${step}／${total}`,
@@ -599,20 +601,21 @@ export function createTourRunner({
       tip.setAttribute('aria-label', W.stepLabel(seen, all));
       tip.setAttribute('aria-describedby', textId);
       tip.tabIndex = -1;
+      const skip = `<button type="button" class="sgt-btn sgt-btn--ghost sgt-btn--skip" data-sgt="leave">${W.leave}</button>`;
       tip.innerHTML =
-        `<div class="sgt-tip__head"><span class="sgt-tip__count">${W.count(seen, all)}</span>` +
+        `<div class="sgt-tip__head"><span class="sgt-tip__only">${W.guideOnly}</span>` +
         (speaksChinese(state.tour) ?
           `<button type="button" class="sgt-language" data-sgt="language" lang="${state.locale==='zh-TW'?'en':'zh-TW'}" aria-label="${state.locale==='zh-TW'?'Switch page and guide to English':'將畫面和導覽切換為繁體中文'}">${state.locale==='zh-TW'?'English':'繁體中文'}</button>` : '') +
         (onFeedback ? `<button type="button" class="sgt-tip__feedback" data-sgt="feedback" aria-label="${W.feedbackLabel}">${W.feedback}</button>` : '') +
-        `<button type="button" class="sgt-tip__close" data-sgt="leave" aria-label="${W.leave}"><span aria-hidden="true">×</span></button></div>` +
+        `<span class="sgt-tip__count">${W.count(seen, all)}</span></div>` +
         `<p class="sgt-tip__text" id="${textId}">${richText(text)}</p>${
           clickStep
-            ? `<p class="sgt-tip__hint">${escapeHtml(instruction(step))}</p>`
-            : `<div class="sgt-tip__foot">${
+            ? `<p class="sgt-tip__hint">${escapeHtml(instruction(step))}</p><div class="sgt-tip__foot">${skip}</div>`
+            : `<div class="sgt-tip__foot">${skip}${
                 state.tour.back && seen > 1
                   ? `<button type="button" class="sgt-btn sgt-btn--ghost sgt-btn--back" data-sgt="back">${W.back}</button>`
                   : ''
-              }<button type="button" class="sgt-btn" data-sgt="next">${stepNumber === total ? W.finish : W.next}<span aria-hidden="true"> →</span></button></div>`
+              }<button type="button" class="sgt-btn" data-sgt="next">${stepNumber === total ? W.finish : W.next}</button></div>`
         }<span class="sgt-tip__arrow" aria-hidden="true"></span>`;
       tip
         .querySelector('[data-sgt="leave"]')

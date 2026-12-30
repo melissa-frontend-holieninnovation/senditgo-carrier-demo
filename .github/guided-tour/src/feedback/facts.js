@@ -146,7 +146,8 @@ const PAGE_WORDS = new Set(('api v1 v2 graphql assets static public feedback tms
   + 'customer-pages screens orders orders-attention orders-search orders-import new-day new-day-calendar new-day-sent new-order new-order-size new-order-warehouse new-order-warehouse-other billing billing-states receiver receiver-proof guest track portal '
   + 'senditgo-carrier-demo senditgo-fleet-demo demo run-management route-planning order-management run-sheets order-status roster driver-leave insight action fleets notification permissions profile settings geo sam-review '
   + 'login auth setup units-of-measure vehicle-age governance vendors add edit customers categories contacts products scn product-taxonomy sales-orders claims purchase-orders demand-pool occ shipments shipping-notices goods-receipts stock-ledger finance accounting-integration reorder policy receipt-match invoices ap ar gl pricing simulator engines costing dev address-autocomplete reports workstreams senditsell '
-  + 'fleet inject delivery review-item __fleet_review list schedule drivers driver vehicles vehicle depots warehouses company-setup roles users unallocated-orders route-import register').split(' '));
+  + 'fleet inject delivery review-item __fleet_review list schedule drivers driver vehicles vehicle depots warehouses company-setup roles users unallocated-orders route-import register '
+  + 'sam sam-day sam-people website-guide areas shifts start address-problems correct-address routes plan tell-sam change-run driver-out van-late evening').split(' '));
 /** A page address that can be kept: no query, no hash, and only words from the list above. */
 export function safeAddress(path) {
   const pieces = String(path ?? '').split(/[?#]/)[0].replace(/\/index\.html$/, '/').split('/').filter(Boolean).slice(0, 12);

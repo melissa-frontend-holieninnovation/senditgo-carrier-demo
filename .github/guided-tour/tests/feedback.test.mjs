@@ -101,7 +101,7 @@ const tour = {
 const mainTip = (made) => made.filter((el) => el.className === 'sgt-tip sgt-tip--main').at(-1);
 const endCard = (made) => made.filter((el) => String(el.className).startsWith('sgt-card sgt-card--end')).at(-1);
 
-test('tour card: a Feedback button sits in the head beside Leave tour, away from Next, only when feedback is wired', () => {
+test('tour card: a Feedback button sits in the head beside the count, Skip and Next stand below, only when feedback is wired', () => {
   const off = page();
   createTourRunner({ tours: [tour], win: off.win, basePath: '/base/' }).start('sample');
   assert.ok(!mainTip(off.made).innerHTML.includes('data-sgt="feedback"'), 'no button without a feedback handler');
@@ -110,7 +110,8 @@ test('tour card: a Feedback button sits in the head beside Leave tour, away from
   createTourRunner({ tours: [tour], win: on.win, basePath: '/base/', onFeedback() {} }).start('sample');
   const markup = mainTip(on.made).innerHTML;
   const head = markup.slice(0, markup.indexOf('</div>'));
-  assert.match(head, /data-sgt="feedback"[^>]*>Feedback<\/button><button[^>]*data-sgt="leave"/, 'Feedback is right before Leave tour, in the head');
+  assert.match(head, /Guide only\. Nothing is saved\..*data-sgt="feedback"[^>]*>Feedback<\/button><span class="sgt-tip__count">1 of \d+</, 'what the guide does, Feedback and the count, in the head');
+  assert.match(markup.slice(head.length), /data-sgt="leave">Skip<.*data-sgt="next">Next</, 'Skip on the left, Next on the right');
   assert.ok(!head.includes('data-sgt="next"'), 'Next is not in the head');
 });
 
@@ -281,5 +282,7 @@ test('step titles: reviewed labels stay, personal ones become the control\'s rol
 
 test('page path: an address or a record number in the path, plain or percent-encoded, is withheld', () => {
   assert.equal(safePath('/senditgo-carrier-demo/roster/'), '/senditgo-carrier-demo/roster');
-  for (const bad of ['/x/a@b.example/', '/x/a%40b.example/', '/x/%E0%A4%A/', '/x/www.example.org/', '/run-management/order-status/S0170044']) assert.equal(safePath(bad), '/(path withheld)/', bad);
+  // Only our own page words stay, so the report still says which page it was.
+  for (const bad of ['/x/a@b.example/', '/x/a%40b.example/', '/x/%E0%A4%A/', '/x/www.example.org/']) assert.equal(safePath(bad), '/:id/:id', bad);
+  assert.equal(safePath('/run-management/order-status/S0170044'), '/run-management/order-status/:id');
 });

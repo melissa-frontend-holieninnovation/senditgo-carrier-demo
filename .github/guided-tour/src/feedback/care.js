@@ -1,37 +1,7 @@
 // The calm line a person sees when a connection is lost: what happened, what is safe, what can be done. The same words and buttons on every site,
 // in the colours each site gives. It reads no field and stores nothing.
-export const CARE = {
-  en: {
-    region: 'Connection and reports',
-    offline: "You're offline. Reports you send now are saved in this browser and go out when the connection is back.",
-    offlineOnly: "You're offline, and this browser can't save reports. Copy your text before you close the page.",
-    refused: "One report couldn't be accepted. Change the text and send it again.", change: 'Change it',
-    saved: 'Your report is saved and will be sent when the connection is back.',
-    savedMany: 'Your reports are saved and will be sent when the connection is back.',
-    count: n => (n === 1 ? '1 report waiting' : `${n} reports waiting`),
-    notKept: "This browser can't save your report. Copy the text before you close the page.",
-    again: 'Send again', copy: 'Copy the text', copied: 'Copied.', select: 'Select the text and copy it.', sending: 'Sending…', still: 'Still no connection. Your report stays saved.',
-    sent: n => (n === 1 ? 'Your report has been sent. Thank you.' : `Your ${n} reports have been sent. Thank you.`),
-    failed: what => `${what} couldn't be loaded.`, part: 'A part of this page', retry: 'Try again', report: 'Report this', start: 'Write a report',
-    added: 'The page, time, browser and the part that failed are added automatically. No personal details.', prefill: what => `${what} couldn't be loaded.`, close: 'Close',
-    write: 'Your report', hint: 'Please don\'t write names, phone numbers or other personal details.', send: 'Send', first: 'Write one sentence first.', notTaken: 'Not sent. Leave out email, phone number, passwords and links.', tooLong: n => `Too long to send at once, by about ${n.toLocaleString('en')} characters. Nothing was cut: shorten it, or send the rest as a second report.`,
-  },
-  'zh-TW': {
-    region: '連線與回報狀態',
-    offline: '目前沒有網路連線。現在送出的回報會先保存在這個瀏覽器，恢復連線後自動送出。',
-    offlineOnly: '目前沒有網路連線，這個瀏覽器也無法保存回報。關閉頁面前請先複製內容。',
-    refused: '有一則回報無法接受，請修改文字後再送出。', change: '修改內容',
-    saved: '回報已保存，恢復連線後會自動送出。',
-    savedMany: '回報都已保存，恢復連線後會自動送出。',
-    count: n => `${n} 則回報待送出`,
-    notKept: '這個瀏覽器無法保存回報，關閉頁面前請先複製內容。',
-    again: '再送一次', copy: '複製內容', copied: '已複製。', select: '請選取文字並複製。', sending: '傳送中…', still: '仍沒有連線，回報會繼續保存。',
-    sent: n => (n === 1 ? '回報已送出，謝謝。' : `${n} 則回報都已送出，謝謝。`),
-    failed: what => `無法載入${what}。`, part: '頁面的部分內容', retry: '再試一次', report: '回報問題', start: '填寫回報',
-    added: '系統會自動附上頁面、時間、瀏覽器和載入失敗的項目，不含個人資料。', prefill: what => `無法載入${what}。`, close: '關閉',
-    write: '回報內容', hint: '請勿填寫姓名、電話或其他個人資料。', send: '送出', first: '請先寫一句說明。', notTaken: '尚未送出。請移除電子郵件、電話、密碼和連結。', tooLong: n => `內容太長，無法一次送出，大約多了 ${n.toLocaleString('en')} 個字元。文字沒有被刪減：請縮短內容，或將其餘部分另外送出一則。`,
-  },
-};
+import { of } from './texts/index.js';
+export const CARE = of('care');
 const STYLE = `.care{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483640;box-sizing:border-box;width:min(520px,calc(100vw - 24px));padding:14px 16px;border-radius:var(--care-radius,8px);border:1px solid var(--care-line);background:var(--care-paper);color:var(--care-ink);box-shadow:0 8px 28px rgba(8,20,50,.18);font:500 15px/1.45 var(--care-font,system-ui),"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
 .care[hidden]{display:none}.care p{margin:0}.care .care-more{margin-top:4px;color:var(--care-quiet);font-size:13px;font-weight:400}
 .care-row{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:12px}.care-count{margin-inline-end:auto;color:var(--care-quiet);font-size:14px}
@@ -187,6 +157,7 @@ export function createCare(win, { sender, language, look, report, write, nameOf 
   // Again when the window, the page's fixed parts or its message change; not while a person scrolls, it would jump about.
   let stood = '';
   win.setInterval(() => {
+    box.style.visibility = panel && doc.querySelector(panel) ? 'hidden' : ''; // the open window says the same itself
     if (box.hidden) { if (stood) { stood = ''; room(0); } return; }
     const own = state?.kind === 'failed' ? anchor()?.getBoundingClientRect() : null;
     const now = [Boolean(panel && doc.querySelector(panel)), win.innerWidth, win.innerHeight, edge(), box.offsetHeight, state?.kind, own && Math.round(own.bottom + win.scrollY)].join();

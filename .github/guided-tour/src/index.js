@@ -67,7 +67,7 @@ whenReady(() => {
     // The welcome shows only on Home and never with tour= in the address (even empty or unknown), and follows the
     // demo's own route changes: on a working page a card in the corner could sit on the page's own action.
     const isHome = () => window.location.pathname === basePath || window.location.pathname === `${basePath}index.html`;
-    if (!requested && isHome() && wantsStartWindow(window.location.search))
+    if (!params.has('tour') && isHome() && wantsStartWindow(window.location.search, window))
       showStartWindow(window, { start: startTour, openAll: () => showGuides(window, { start: startTour, returnFocus: document.querySelector('[data-testid="account-button"]') }) });
     else watchWelcome(window, { isHome, start: startTour });
   } catch {

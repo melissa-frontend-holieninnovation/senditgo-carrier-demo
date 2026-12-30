@@ -35,11 +35,16 @@ const within = (time) => {
 const sound = item => item && typeof item.id === 'string' && item.body && typeof item.body === 'object';
 
 export function createSender(win, { key = `sgn-unsent-1:${SITE}`, endpoint = ENDPOINT, site = SITE, changed = () => {} } = {}) {
+  // A page and its receiver at the same address: the receiver knows its reader by a cookie and takes reports of its own pages only.
+  const sameAddress = (() => { try { return new URL(endpoint, win.location.href).origin === win.location.origin; } catch { return false; } })();
+  const manner = sameAddress ? { credentials: 'same-origin', referrerPolicy: 'same-origin' } : { credentials: 'omit', referrerPolicy: 'no-referrer' };
+  const numbers = {}; // the number a receiver gives, for example 1051; one that gives none has the receipt
   let last; // only for a browser that keeps nothing
   let timer = 0;
   let quiet = 0; // after a failed try, also when this browser could not write that down
   // One entry for each report, so that two tabs never write over each other's.
   const own = id => `${key}:${id}`;
+  const numberOf = id => numbers[id] ?? receiptOf(id);
   const read = () => {
     try {
       const store = win.localStorage;
@@ -48,8 +53,8 @@ export function createSender(win, { key = `sgn-unsent-1:${SITE}`, endpoint = END
     } catch { return []; }
   };
   const one = (id) => { try { return JSON.parse(win.localStorage.getItem(own(id))); } catch { return null; } };
-  /** False when this browser keeps nothing. */
-  const keep = (item) => { try { win.localStorage.setItem(own(item.id), JSON.stringify(item)); return true; } catch { return false; } };
+  /** False when this browser keeps nothing or has no room left. Only what can be read back counts as saved. */
+  const keep = (item) => { try { const text = JSON.stringify(item); win.localStorage.setItem(own(item.id), text); return win.localStorage.getItem(own(item.id)) === text; } catch { return false; } };
   const forget = (id) => { try { win.localStorage.removeItem(own(id)); } catch { /* it keeps nothing */ } };
   // Saved by the first version of this part, all in one entry.
   try {
@@ -64,10 +69,15 @@ export function createSender(win, { key = `sgn-unsent-1:${SITE}`, endpoint = END
       // Plain text, so the browser asks no extra question first. The receiver answers only when the row is in Notion.
       answer = await win.fetch(endpoint, {
         method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ id, site, ...body }),
-        credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', signal: within(TRY),
+        ...manner, redirect: 'error', signal: within(TRY),
       });
     } catch { return 'later'; }
-    if (answer.ok) return (await answer.json().catch(() => null))?.receipt === receiptOf(id) ? 'sent' : 'later';
+    if (answer.ok) {
+      const said = await answer.json().catch(() => null);
+      if (said?.receipt !== receiptOf(id)) return 'later';
+      if (Number.isSafeInteger(said.number)) numbers[id] = String(said.number);
+      return 'sent';
+    }
     return [400, 403, 413].includes(answer.status) ? 'refused' : 'later';
   }
 
@@ -107,7 +117,7 @@ export function createSender(win, { key = `sgn-unsent-1:${SITE}`, endpoint = END
     const sent = [];
     for (const item of read()) {
       if ((item.stopped && !refused) || (!now && Date.now() < (item.next ?? 0))) continue;
-      if (await tryOne(item.id) === 'sent') sent.push(receiptOf(item.id));
+      if (await tryOne(item.id) === 'sent') sent.push(numberOf(item.id));
     }
     plan();
     if (sent.length || now || read().some(item => item.stopped)) changed(sent);
@@ -129,7 +139,7 @@ export function createSender(win, { key = `sgn-unsent-1:${SITE}`, endpoint = END
     // The receiver does not take it as it is: back to the person, who still sees the text.
     if (stored && result === 'refused') forget(id);
     plan();
-    return { state: result === 'sent' ? 'sent' : result === 'refused' ? 'refused' : stored ? 'saved' : 'failed', receipt: receiptOf(id) };
+    return { state: result === 'sent' ? 'sent' : result === 'refused' ? 'refused' : stored ? 'saved' : 'failed', receipt: numberOf(id), id };
   }
   /** One that was refused only later: its words and marks go back into the form, where they can be changed. */
   function takeBack() {
@@ -147,7 +157,10 @@ export function createSender(win, { key = `sgn-unsent-1:${SITE}`, endpoint = END
   win.addEventListener?.('online', () => flush(true, false));
   win.addEventListener?.('storage', (event) => { if (event.key?.startsWith(`${key}:`)) { plan(); changed([]); } });
   plan();
-  /** Can this browser save a report at all? */
-  const keeps = () => { try { win.localStorage.setItem(`${key}?`, '1'); win.localStorage.removeItem(`${key}?`); return true; } catch { return false; } };
+  /** Can this browser save a report now? Tried with the room a long report needs, so that nothing is promised to a browser that is full. */
+  const keeps = () => {
+    const name = `${key}?`;
+    try { win.localStorage.setItem(name, 'x'.repeat(12_000)); return win.localStorage.getItem(name)?.length === 12_000; } catch { return false; } finally { try { win.localStorage.removeItem(name); } catch { /* it keeps nothing */ } }
+  };
   return { send, sendFault, keeps, newId: () => newId(win), refused, flush, takeBack, waiting: () => read().length, texts: () => read().map(item => item.body.note), ids: () => read().map(item => item.id), drop: (ids) => { ids.forEach(forget); plan(); } };
 }

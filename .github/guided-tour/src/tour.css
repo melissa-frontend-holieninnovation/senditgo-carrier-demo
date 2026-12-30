@@ -789,3 +789,27 @@
     display: none !important;
   }
 }
+
+/* The one box of all our web guides (31 December 2026): white, "Guide only" and "3 of 17" on top, Skip on the left, Back and Next on the right.
+   The same look as handoffs one-feedback-30/package/guide/style.js. Dark pages keep their own surface. */
+.sgt-tip { width: 380px; max-width: min(380px, calc(100vw - 24px)); padding: 16px; border: 1px solid var(--color-border-subtle, #c9d6ea); border-radius: 10px; background: var(--sgt-surface); color: var(--sgt-text); box-shadow: 0 12px 32px rgba(3, 10, 28, .35); font-size: 14px; line-height: 1.5; }
+.sgt-tip:focus-visible { outline-color: var(--color-focus, #7db9ff); }
+.sgt-tip:not(.sgt-tip--main) { width: max-content; max-width: min(300px, calc(100vw - 24px)); padding: 12px 14px; }
+.sgt-tip__head { margin: 0 0 8px; justify-content: flex-start; }
+.sgt-tip__only { flex: 1; min-width: 0; color: var(--color-action-text, var(--sgt-action)); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.sgt-tip__count, .sgt-tip__head .sgt-tip__feedback { color: var(--sgt-text-quiet); font-size: 12px; font-weight: 600; letter-spacing: 0; white-space: nowrap; }
+.sgt-tip__head .sgt-tip__feedback { min-height: 28px; margin: -6px 0; padding: 6px 2px; border: 0; background: transparent; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.sgt-tip__arrow { border: 1px solid var(--color-border-subtle, #c9d6ea); background: var(--sgt-surface); clip-path: polygon(0 0, 100% 0, 0 100%); }
+.sgt-tip[data-side='top'] .sgt-tip__arrow { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.sgt-tip[data-side='right'] .sgt-tip__arrow { clip-path: polygon(0 0, 0 100%, 100% 100%); }
+.sgt-tip[data-side='left'] .sgt-tip__arrow { clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.sgt-tip__foot { justify-content: flex-start; gap: 8px; margin-top: 16px; }
+.sgt-tip .sgt-btn { min-width: 64px; min-height: 40px; padding: 0 16px; border: 1px solid var(--color-border-subtle, #c9d6ea); border-radius: 8px; background: var(--sgt-surface); color: var(--sgt-text); box-shadow: none; font-size: 15px; font-weight: 600; }
+.sgt-tip .sgt-btn:hover { background: rgba(125, 185, 255, .14); }
+.sgt-tip .sgt-btn--skip { margin-right: auto; }
+.sgt-tip .sgt-btn--back { margin-right: 0; min-height: 40px; color: var(--sgt-text); }
+.sgt-tip [data-sgt="next"], .sgt-tip [data-sgt="next"]:hover { border-color: var(--sgt-action); background: var(--sgt-action); color: var(--sgt-on-action); }
+.sgt-tip .sgt-btn:focus-visible { outline: 3px solid #7db9ff; outline-offset: 2px; }
+.sgt-root[data-reminded] .sgt-tip__hint { background: transparent; color: var(--color-action-text, var(--sgt-action)); }
+.sgt-root[data-reminded] .sgt-tip [data-sgt="next"] { background: var(--sgt-action); color: var(--sgt-on-action); text-decoration: none; }
+.sgt-tip .sgt-guide-link { color: var(--color-action-text, var(--sgt-action)); }

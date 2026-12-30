@@ -1,5 +1,7 @@
 // Who wrote a feedback, in a word people can read. The same file runs on every page with a Feedback button.
 // A personal link ends in ?from=Sherl. Without one the form asks for the name once. Either way the person sees the name before sending and can correct it.
+import { of } from './texts/index.js';
+// Without the name of a product: whoever said it once on one of our pages is not asked again on the next one at the same address.
 const KEY = 'sgn-who-1';
 const NAME_MAX = 30;
 
@@ -47,13 +49,10 @@ export function createWho(win) {
 }
 
 /** Our own tests carry no name and are never held back. */
-export const isTest = (note) => /^TEST\b/.test(String(note).trim());
+export const isTest = (note) => /^\[?TEST\b/.test(String(note).trim());
 /** The title of the report: "Sherl: The price is missing". */
 export const signed = (person, note) => (person ? `${person.name}: ${note}` : note);
 /** The line in the details that says how the name is known. */
 export const fromLine = person => (person ? `From: ${person.name} · ${person.how === 'link' ? 'opened with the personal link' : 'wrote the name in the form'}` : 'From: not named');
 
-export const WHO_WORDS = {
-  en: { label: 'Your name', hint: 'Shown with your feedback. We ask only once.', missing: 'Please add your name, so we know who wrote this.' },
-  'zh-TW': { label: '姓名', hint: '會與意見一起顯示，只需填寫一次。', missing: '請填寫姓名，讓我們知道這是誰的意見。' },
-};
+export const WHO_WORDS = of('who');

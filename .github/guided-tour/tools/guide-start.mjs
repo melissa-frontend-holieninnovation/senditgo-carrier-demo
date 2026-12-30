@@ -94,7 +94,7 @@ async function firstNumber(id, title) {
     if (from === 'menu') { await openList(page); await page.locator(`[data-tour="${id}"] [data-sgg]`).first().click(); }
     if (from === 'panel') {
       await page.locator('.sgn-bar button').click();
-      await page.getByRole('button', { name: 'Guides and flows' }).click();
+      await page.locator('[data-about=open]').click();
       await page.locator('.sgn-guide').filter({ hasText: title }).first().click();
     }
     if (from === 'all') { await page.goto(new URL('?guide-start=new', base).href, { waitUntil: 'load' }); await page.locator('[data-sgg=all]').click(); await page.locator(`[data-tour="${id}"] [data-sgg]`).first().click(); }
@@ -106,7 +106,7 @@ async function firstNumber(id, title) {
     const seen = all.slice(at + 1).filter(([, text]) => text);
     if (shots) await page.screenshot({ path: join(shots, `${engine}-${from}-${id}.png`) });
     const noMap = seen.length === 1 && seen[0][1] === 'notice unavailable';
-    check(`${engine} ${from} ${id}`, noMap || (seen.length === 1 && /^1 \//.test(seen[0][1])), seen.map(([time, text]) => `${text} after ${time - all[at][0]} ms`).join(', then ') || 'nothing to read');
+    check(`${engine} ${from} ${id}`, noMap || (seen.length === 1 && /^1 (?:of|\/)/.test(seen[0][1])), seen.map(([time, text]) => `${text} after ${time - all[at][0]} ms`).join(', then ') || 'nothing to read');
   });
 }
 
@@ -119,7 +119,7 @@ if (numbers) {
   for (let n = 1; n <= starts; n += 1) {
     await run(`start ${n}`, {}, async ({ page }) => {
       await page.goto(base.href, { waitUntil: 'commit' });
-      await page.locator('[data-sgg=take]').click();
+      await page.locator('[data-sgg=whatsnew]').click();
       await placed(page);
       const { says, step } = await story(page);
       if (says < 1000) good += 1;
@@ -150,9 +150,9 @@ if (numbers) {
   });
   await run('narrow', { size: [390, 844] }, async ({ page }) => {
     await page.goto(base.href, { waitUntil: 'load' });
-    await page.locator('[data-sgt-guides=welcome]').waitFor();
-    if (shots) await page.screenshot({ path: join(shots, 'welcome-390.png') });
-    check('a phone is not offered a guide that cannot start there', !(await page.locator('[data-sgg=take]').count()) && /computer/.test(await page.locator('[data-sgt-guides=welcome]').innerText()));
+    await page.locator('[data-sgt-guides=start]').waitFor();
+    if (shots) await page.screenshot({ path: join(shots, 'start-390.png') });
+    check('a phone is told that the guides need a computer', /computer/.test(await page.locator('[data-sgt-guides=start]').innerText()));
   });
   await run('feedback in a step', { size: [1280, 720], seen: true }, async ({ page, sent }) => {
     await page.goto(new URL('insight/?tour=insight&step=2', base).href, { waitUntil: 'load' });
@@ -166,13 +166,14 @@ if (numbers) {
     await page.waitForFunction(() => window.SenditGoTour.current().step === 3);
     await placed(page);
     await page.waitForTimeout(500);
-    const about = await page.locator('.sgn-about').textContent();
+    const about = await page.locator('[data-sgn=subject]').textContent();
     await page.locator('#sgn-who').fill('Smoke');
     await page.locator('[data-sgn=submit]').click();
-    await page.waitForFunction(() => /·/.test(document.querySelector('.sgn-panel .sgn-status')?.textContent ?? ''));
-    check('the feedback names the step it was written in, although the guide went on', /step 2 of/.test(about) && /2 of 16/.test(sent.at(-1).tourStep) && /Step: 2 of 16/.test(sent.at(-1).text), `${about} | ${sent.at(-1).tourStep}`);
-    await page.waitForTimeout(400);
-    check('the next feedback is about the step on the screen, and the guide stays there', /step 3 of/.test(await page.locator('.sgn-about').textContent()) && await page.evaluate(() => window.SenditGoTour.current().step) === 3);
+    await page.locator('[data-sgn=number]').waitFor();
+    check('the feedback names the step it was written in, although the guide went on', /step 2 of/i.test(about) && /2 of 16/.test(sent.at(-1).tourStep) && /Step: 2 of 16/.test(sent.at(-1).text), `${about} | ${sent.at(-1).tourStep}`);
+    await page.locator('[data-sgn=close2]').click();
+    await page.locator('.sgt-tip--main [data-sgt=feedback]').click();
+    check('the next feedback is about the step on the screen, and the guide stays there', /step 3 of/i.test(await page.locator('[data-sgn=subject]').textContent()) && await page.evaluate(() => window.SenditGoTour.current().step) === 3);
   });
 }
 await browser.close();

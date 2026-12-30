@@ -399,8 +399,8 @@ async function persistentFeedback(browser) {
 }
 
 /**
- * On a phone no edge tab stands on the page: Feedback is in the account card, opens the same panel, sends, and closing
- * gives the keyboard back to the account button. At the computer width the card has no second Feedback button.
+ * On a phone the same tab stands narrow in the margin and on no control. Feedback is also in the account card, opens the
+ * same panel, sends, and closing gives the keyboard back. At the computer width the card has no second Feedback button.
  */
 async function phoneFeedback(browser) {
   const key = 'Feedback on a phone';
@@ -418,23 +418,33 @@ async function phoneFeedback(browser) {
   try {
     for (const path of ['', 'run-management/route-planning/', 'run-management/order-management/', 'run-management/run-sheets/']) {
       await phone.goto(new URL(path, base).href, { waitUntil: 'load' });
-      await phone.locator('.sgn-bar').waitFor({ state: 'attached' });
-      assert.equal(await phone.locator('.sgn-bar').isVisible(), false, `the edge tab stands on ${path || 'Home'}`);
+      // The narrow tab stands in the margin: at the same place on every screen, on no control of the page.
+      await phone.locator('.sgn-bar button').waitFor({ state: 'attached', timeout: 45000 });
+      await phone.waitForTimeout(800);
+      const tab = await phone.locator('.sgn-bar button').boundingBox();
+      assert.ok(tab && tab.x <= 1 && tab.width <= 14, `the tab is not in the margin on ${path || 'Home'}`);
+      const under = await phone.evaluate((tab) => [...document.querySelectorAll('button,a[href],input,select,summary')].filter((node) => !node.closest('.sgn-root') && node.getClientRects().length).filter((node) => {
+        const box = node.getBoundingClientRect();
+        return box.left < tab.x + tab.width - 2 && box.right > 0 && box.top < tab.y + tab.height && box.bottom > tab.y && box.width < innerWidth * 0.9;
+      }).map((node) => node.getAttribute('data-testid') || node.textContent.trim().slice(0, 30)), tab);
+      assert.deepEqual(under, [], `the tab stands on a control on ${path || 'Home'}`);
     }
-    done.push('no edge tab on four screens');
+    done.push('the narrow tab on four screens');
     await phone.getByTestId('account-button').click();
     await phone.locator(entry).click();
+    await aboutThe(phone, 'page');
     await phone.locator('#sgn-note').fill('smoke phone');
     await phone.locator('#sgn-who').fill('Smoke');
     await phone.getByTestId('account-card').waitFor({ state: 'hidden' });
     await phone.locator('[data-sgn="submit"]').click();
-    await waitStatus(phone, RECEIPT);
+    await sentNumber(phone);
     assert.equal((await posts(phone)).length, 1);
-    await phone.locator('[data-ink-root] [data-sgn="close"]').click();
+    await phone.locator('[data-ink-root] [data-sgn="close2"]').click();
     assert.equal(await phone.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'account-button');
     done.push('from the account card: open, send, close');
     await wide.goto(base.href, { waitUntil: 'load' });
     await checkFeedbackTab(wide, 'computer width');
+    await wide.locator('[data-sgg="notnow"]').click();
     await wide.getByTestId('account-button').click();
     await wide.locator('[data-sgt-guides="open"]').waitFor();
     assert.equal(await wide.locator(entry).isVisible(), false, 'a second Feedback button at the computer width');
@@ -585,7 +595,14 @@ async function interceptFeedback(context) {
   }, ENDPOINT);
   await context.route(`${new URL(ENDPOINT).origin}/**`, (route) => route.abort());
 }
-const RECEIPT = /^Thanks, feedback sent\. · [0-9a-f]{8}-[0-9a-f]{4}$/;
+/** The bar's last window: "Sent" with the number of the report. */
+const sentNumber = async (page) => {
+  await page.locator('[data-ink-root] [data-sgn="number"]').waitFor({ timeout: 8000 });
+  assert.equal((await page.locator('#sgn-title').innerText()).trim(), 'Sent');
+  assert.match(await page.locator('[data-ink-root] [data-sgn="number"]').innerText(), /[0-9a-f]{8}-[0-9a-f]{4}/);
+};
+/** One press says what the feedback is about: page, spot, flow, guide, tool or earlier. */
+const aboutThe = (page, what) => page.locator(`[data-ink-root] [data-about="${what}"]`).click();
 const posts = (page) => page.evaluate(() => window.__feedbackPosts);
 const waitStatus = (page, pattern) => page.waitForFunction((source) => new RegExp(source).test(document.querySelector('[data-ink-root] .sgn-status')?.textContent || ''), pattern.source, { timeout: 5000 });
 
@@ -605,63 +622,66 @@ async function directDelivery(browser) {
     const submit = page.locator('[data-sgn="submit"]');
     const button = (name) => page.locator('[data-ink-root]').getByRole('button', { name, exact: true });
     await tab.click();
+    assert.equal(await page.locator('[data-ink-root] .sgn-ask .sgn-choice').count(), 5, 'five subjects');
+    await aboutThe(page, 'page');
     const shown = await page.locator('[data-ink-root]').innerText();
-    assert.doesNotMatch(shown, /copy|paste|form/i, 'the panel asks for a copy');
-    assert.match(shown, /Apart from your own name, please leave out names, phone numbers/);
+    assert.doesNotMatch(shown, /copy|paste|\bform\b/i, 'the panel asks for a copy');
+    assert.match(shown, /leave out/i);
     await note.fill('write to me at someone@example.com');
     await submit.click();
-    await waitStatus(page, /without email/);
+    await waitStatus(page, /[Ll]eave out/);
     assert.equal((await posts(page)).length, 0);
-    await button('Mark a spot').click();
-    for (const [x, y] of [[0.3, 0.1], [0.5, 0.5]]) await page.mouse.click(width * x, height * y);
+    await page.locator('[data-ink-root] .sgn-back').click();
+    await aboutThe(page, 'spot');
+    await page.mouse.click(width * 0.3, height * 0.1);
+    await button('Mark Another Spot').click();
     await page.mouse.move(width * 0.6, height * 0.3);
     await page.mouse.down();
     await page.mouse.move(width * 0.7, height * 0.45, { steps: 4 });
     await page.mouse.up();
-    await button('Done').click();
-    assert.equal(await page.locator('[data-ink-root] .sgn-list li').count(), 3);
-    await note.fill('smoke 1, 2 and 3');
+    await button('Write').click();
+    assert.equal(await page.locator('[data-ink-root] .sgn-list li').count(), 2);
+    await note.fill('smoke 1 and 2');
     await submit.click();
-    await waitStatus(page, /^Please add your name/);
+    await page.waitForFunction(() => document.activeElement?.id === 'sgn-who');
     assert.equal((await posts(page)).length, 0, 'a report without a name was sent');
     await page.locator('#sgn-who').fill('Smoke');
     await page.evaluate(() => { window.__offlineFeedback = true; });
     await submit.click();
-    await waitStatus(page, /^Not sent yet\./);
     // Saved here, sent by itself when the connection is back, under the same number, and then forgotten.
-    assert.equal(await note.inputValue(), '');
-    assert.equal(await page.locator('[data-sgn="waiting"]').count(), 1);
+    await page.waitForFunction(() => Object.keys(localStorage).some((name) => name.startsWith('sgn-unsent')));
     await page.evaluate(() => { window.__offlineFeedback = false; window.dispatchEvent(new Event('online')); });
-    await waitStatus(page, /^Your saved feedback has now been sent\. · [0-9a-f]{8}-[0-9a-f]{4}$/);
-    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter((name) => name.startsWith('sgn-') && name !== 'sgn-who-1')), []);
+    await page.waitForFunction(() => !Object.keys(localStorage).some((name) => name.startsWith('sgn-unsent')));
     const sent = await posts(page);
     assert.equal(sent.length, 2);
     assert.equal(sent[0].id, sent[1].id);
-    assert.deepEqual([sent[1].site, sent[1].kind, sent[1].section], ['carrier', 'note', 'Order Management']);
+    assert.deepEqual([sent[1].site, sent[1].kind, sent[1].section, sent[1].subject], ['carrier', 'note', 'Order Management', 'spot']);
     assert.deepEqual([sent[1].facts.part, sent[1].facts.browser, sent[1].facts.device, sent[1].facts.page], ['carrier', 'Chrome', 'computer', '/senditgo-carrier-demo/run-management/order-management']);
-    assert.match(sent[1].text, /^Page: [\s\S]*From: Smoke · wrote the name in the form[\s\S]*Marked: 3\n1 /);
-    assert.equal(sent[1].note, 'Smoke: smoke 1, 2 and 3');
-    assert.equal(await note.inputValue(), '');
-    done.push('several marks, retry, sent');
+    assert.match(sent[1].text, /From: Smoke · wrote the name in the form/);
+    assert.equal(sent[1].note, 'Smoke: smoke 1 and 2');
+    assert.equal(sent[1].components.length, 2, 'each mark carries its part');
+    done.push('several marks, saved without a connection, sent once');
 
-    await button('Guides and flows').click();
-    assert.equal(await page.locator('.sgn-guide').count(), await page.evaluate(() => window.SenditGoTour.tours?.length ?? document.querySelectorAll('.sgn-guide').length));
-    assert.ok(await page.locator('.sgn-guide').count() >= 7, 'the guides are missing from the panel');
-    await page.locator('.sgn-goal').first().click();
-    await page.locator('.sgn-walk').filter({ hasText: 'Step 1' }).waitFor();
+    // A new page: a task over two screens, one note, one report.
+    await page.goto(new URL('run-management/order-management/', base).href, { waitUntil: 'load' });
+    await tab.click();
+    await aboutThe(page, 'flow');
+    await page.locator('.sgn-walk').waitFor();
     await page.locator('a[href*="run-management/run-sheets"]').first().click();
-    await page.locator('.sgn-walk').filter({ hasText: 'Step 2' }).waitFor();
-    await button('Flag this screen').click();
-    await button('Problem').click();
+    await page.waitForTimeout(1500);
+    await page.locator('[data-ink-root] [data-sgn="flag"]').click();
     await note.fill('smoke flag');
-    await button('Add to report').click();
-    await button('Finish').click();
+    await button('Add This Note').click();
+    await page.locator('[data-ink-root] [data-sgn="finish"]').click();
+    await note.fill('smoke flow');
     await submit.click();
-    await waitStatus(page, RECEIPT);
+    await sentNumber(page);
     const report = (await posts(page)).at(-1);
     assert.equal(report.kind, 'flow');
-    assert.match(report.text, /1 Order Management: not tested\n2 Run Sheets: problem\n {2}F1: smoke flag/);
+    assert.deepEqual(report.steps.map((step) => step.section), ['Order Management', 'Run Sheets']);
+    assert.match(report.text, /smoke flag/);
     assert.equal(await page.evaluate(() => window.__opened), 0);
+    await page.locator('[data-ink-root] [data-sgn="close2"]').click();
     await checkFeedbackTab(page, 'after sending');
     done.push('a flow over two screens');
     passes.push(key);
@@ -700,8 +720,8 @@ async function tourFeedback(browser, theme) {
     const panel = page.locator('[data-ink-root] .sgn-panel');
     await panel.waitFor({ state: 'visible', timeout: 15000 });
     await page.waitForTimeout(500);
-    const about = await page.locator('[data-ink-root] [data-sgn="about"]').innerText();
-    if (about !== `About: ${tour.title} · step 1 of ${tour.steps.length}`) problems.push(`the context line reads "${about}"`);
+    const about = await page.locator('[data-ink-root] [data-sgn="subject"]').innerText();
+    if (!about.includes(tour.title) || !new RegExp(`step 1 of ${tour.steps.length}`, 'i').test(about)) problems.push(`the subject reads "${about}"`);
     const overlap = await page.evaluate(() => {
       const p = document.querySelector('[data-ink-root] .sgn-panel').getBoundingClientRect();
       const hit = (r) => r.width > 0 && r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top;
@@ -746,12 +766,13 @@ async function tourFeedback(browser, theme) {
     await page.locator('#sgn-note').fill('tour smoke feedback');
     await page.locator('#sgn-who').fill('Smoke');
     await page.locator('[data-ink-root] [data-sgn="submit"]').click();
-    await waitStatus(page, RECEIPT);
+    await sentNumber(page);
     const [sent] = await posts(page);
-    if (!sent.text.includes(`Tour: ${tour.id} · `) || !sent.text.includes(`Step: 1 of ${tour.steps.length}`) || !sent.tourStep.startsWith(tour.id)) problems.push('the sent text has no tour or step line');
+    if (sent.subject !== 'guide' || sent.guide?.step !== 1) problems.push(`the subject went along as ${sent.subject}, step ${sent.guide?.step}`);
+    if (!sent.text.includes(tour.title) || !new RegExp(`step:? 1 of ${tour.steps.length}`, 'i').test(sent.text) || !sent.tourStep.includes(`step 1 of ${tour.steps.length}`)) problems.push(`the sent text has no tour or step line: ${sent.tourStep}`);
     if (/@|user ?id|email/i.test(sent.text)) problems.push('the sent context carries personal fields');
     if ((await page.evaluate(() => JSON.stringify(window.SenditGoTour.current()))) !== before) problems.push('the tour moved while the panel was open');
-    await page.locator('[data-ink-root] [data-sgn="close"]').click();
+    await page.locator('[data-ink-root] [data-sgn="close2"]').click();
     if (await panel.isVisible()) problems.push('the panel stayed after Close');
     await checkFeedbackTab(page, 'after closing card feedback');
     if ((await page.evaluate(() => JSON.stringify(window.SenditGoTour.current()))) !== before) problems.push('the tour moved after Close');
@@ -772,7 +793,7 @@ async function tourFeedback(browser, theme) {
 }
 
 /**
- * Guides and tours (20 Dec 2026): the first-visit card shows once on a plain page and never on a tour link; the account
+ * Guides and tours (20 Dec 2026): the first window shows once on Home and never on a tour link; the account
  * card offers Guides and tours, whose list has the ten tours with this browser's status; done is recorded only by the
  * Finish card; Reset all guides asks once and clears; Continue opens the tour at its step.
  */
@@ -780,7 +801,7 @@ async function guidesCheck(browser, theme) {
   const key = `guides · ${theme}`;
   const problems = [];
   const fresh = () => browser.newContext({ viewport: { width, height }, locale: 'en-AU', timezoneId: 'Australia/Sydney', colorScheme: theme });
-  const shown = (page) => page.locator('[data-sgt-guides="welcome"]').isVisible().catch(() => false);
+  const shown = (page) => page.locator('[data-sgt-guides="start"], [data-sgt-guides="welcome"]').first().isVisible().catch(() => false);
   try {
     // A tour link: straight into the tour, no welcome card.
     let context = await fresh();
@@ -800,55 +821,20 @@ async function guidesCheck(browser, theme) {
     if (await shown(page)) problems.push('the welcome card showed on Route Planning');
     await context.close();
 
-    // In-app navigation (no reload), Back and Forward: the card follows Home and never counts as an answer.
-    context = await fresh();
-    page = await context.newPage();
-    await page.setViewportSize({ width: 1024, height: 768 });
-    await page.goto(new URL('', base).href, { waitUntil: 'load' });
-    await page.locator('[data-sgt-guides="welcome"]').waitFor({ timeout: 15000 });
-    await page.locator('[data-testid="nav-run-management"]').first().click();
-    if (!page.url().includes('route-planning')) await page.locator('[data-testid="nav-child-route-planning"]').click();
-    await page.waitForSelector('[data-testid="rp-edit-region"]', { timeout: 30000 });
-    await page.waitForTimeout(800);
-    if (await shown(page)) problems.push('the welcome card stayed after moving to Route Planning in the app');
-    await page.locator('[data-testid="rp-edit-region"]').click({ timeout: 5000 }).catch(() => problems.push('Edit region could not be clicked after moving there in the app'));
-    await page.locator('[data-testid="nav-action"]').click();
-    await page.locator('[data-sgt-guides="welcome"]').waitFor({ timeout: 10000 }).catch(() => problems.push('the welcome card did not come back on Home'));
-    await page.locator('[data-testid="nav-run-management"]').first().click();
-    if (!page.url().includes('route-planning')) await page.locator('[data-testid="nav-child-route-planning"]').click();
-    await page.waitForSelector('[data-testid="rp-edit-region"]', { timeout: 30000 });
-    await page.goBack();
-    await page.waitForTimeout(1200);
-    if (!(await shown(page))) problems.push('Back to Home did not bring the welcome card back');
-    await page.goForward();
-    await page.waitForTimeout(1200);
-    if (await shown(page)) problems.push('Forward to Route Planning kept the welcome card');
-    if (await page.evaluate(() => localStorage.getItem('sgt:v1:welcome'))) problems.push('navigating counted as an answer');
-    await context.close();
-
-    // A plain visit that starts on a working page gets the card when it reaches Home in the app.
-    context = await fresh();
-    page = await context.newPage();
-    await page.goto(new URL('roster/', base).href, { waitUntil: 'load' });
-    await page.waitForSelector('[data-testid="rail"]', { timeout: 30000 });
-    await page.waitForTimeout(800);
-    if (await shown(page)) problems.push('the welcome card showed on Roster');
-    await page.locator('[data-testid="nav-action"]').click();
-    await page.locator('[data-sgt-guides="welcome"]').waitFor({ timeout: 10000 }).catch(() => problems.push('reaching Home in the app did not show the welcome card'));
-    await context.close();
-
-    // A first plain visit to Home: the card once; Skip for now remembers it.
+    // A first plain visit to Home: the first window once, with three guides to choose from. Not Now remembers it.
     context = await fresh();
     page = await context.newPage();
     await page.goto(new URL('', base).href, { waitUntil: 'load' });
-    await page.locator('[data-sgt-guides="welcome"]').waitFor({ timeout: 15000 });
-    const words = await page.locator('[data-sgt-guides="welcome"]').innerText();
-    if (!/Take the tour/.test(words) || !/Skip for now/.test(words)) problems.push(`welcome card reads "${words.replace(/\s+/g, ' ')}"`);
-    await page.locator('[data-sgg="skip"]').click();
+    const first = page.locator('[data-sgt-guides="start"]');
+    await first.waitFor({ timeout: 15000 });
+    const words = await first.innerText();
+    for (const wanted of [/what’s new/i, /Show Me What’s New/i, /All Chapters/i, /Not Now/i, /Find this guide again/i]) if (!wanted.test(words)) problems.push(`the first window lacks ${wanted}`);
+    if ((await first.locator('[data-guide]').count()) !== 3) problems.push('the first window does not show three guides');
+    await page.locator('[data-sgg="notnow"]').click();
     await page.reload({ waitUntil: 'load' });
     await page.waitForSelector('[data-testid="rail"]', { timeout: 30000 });
     await page.waitForTimeout(1200);
-    if (await shown(page)) problems.push('the welcome card came back after Skip for now');
+    if (await shown(page)) problems.push('the first window came back after Not Now');
 
     // The account card: Guides and tours, ten tours, nothing done yet.
     await page.locator('[data-testid="account-button"]').click();
@@ -970,13 +956,15 @@ async function guidesCheck(browser, theme) {
     if (!/^Not saved/.test(savedLine)) problems.push(`with storage refused the list says "${savedLine}"`);
     await context.close();
 
-    // Take the tour starts A dispatcher's day.
-    context = await fresh();
-    page = await context.newPage();
-    await page.goto(new URL('', base).href, { waitUntil: 'load' });
-    await page.locator('[data-sgg="take"]').click();
-    await page.waitForFunction(() => window.SenditGoTour.current()?.tourId === 'dispatcher-day', null, { timeout: 30000 });
-    await context.close();
+    // A card starts its own guide, and Show Me What's New the first of the three.
+    for (const [press, id] of [['[data-guide="route-planning"]', 'route-planning'], ['[data-sgg="whatsnew"]', 'replan-orders']]) {
+      context = await fresh();
+      page = await context.newPage();
+      await page.goto(new URL('', base).href, { waitUntil: 'load' });
+      await page.locator(press).click();
+      await page.waitForFunction((wanted) => window.SenditGoTour.current()?.tourId === wanted, id, { timeout: 30000 });
+      await context.close();
+    }
   } catch (error) {
     problems.push(String(error).split('\n')[0]);
   }

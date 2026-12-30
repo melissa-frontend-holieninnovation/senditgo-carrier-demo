@@ -66,7 +66,7 @@ test('a flow is one report with its steps, flags and the screens not reached', (
 
 test('words: English and Taiwan Chinese have the same keys, and nobody is asked to copy or paste', () => {
   assert.deepEqual(Object.keys(WORDS['zh-TW']).sort(), Object.keys(WORDS.en).sort());
-  assert.deepEqual([WORDS.en.title, WORDS.en.submit, WORDS.en.tab, WORDS['zh-TW'].tab], ['Submit feedback', 'Submit feedback', 'Feedback', '意見回饋']);
+  assert.deepEqual([WORDS.en.title, WORDS.en.submit, WORDS.en.tab, WORDS['zh-TW'].tab], ['Feedback', 'Send Feedback', 'Feedback', '意見回饋']);
   for (const words of Object.values(WORDS)) for (const [key, value] of Object.entries(words)) {
     if (typeof value !== 'string') continue;
     assert.doesNotMatch(value, /copy|copied|paste|複製|貼上/i, key);
@@ -105,6 +105,6 @@ test('no field for feedback has a limit of its own, and every line that is cut s
   assert.doesNotMatch(read('care.js'), /maxLength/);
   assert.doesNotMatch(read('core.js'), /NOTE_MAX|FLAG_MAX/);
   const cut = [...read('style.js').matchAll(/([^{}]+)\{[^{}]*(?:text-overflow:ellipsis|line-clamp)[^{}]*\}/g)].map(([, selector]) => selector.trim());
-  assert.deepEqual(cut, ['.sgn-top b', '.sgn-list .sgn-go', '.sgn-list .sgn-flag span:nth-child(2)'], 'a new cut line needs data-tip in tool.js and a look at tools/feedback-long-text.mjs');
+  assert.deepEqual(cut, ['.sgn-top b', '.sgn-list .sgn-go', '.sgn-list .sgn-flag span:nth-child(2)', '.sgn-chip>span', '.sgn-root .sgn-oldwords'], 'a new cut line needs data-tip in tool.js and a look at tools/feedback-long-text.mjs');
   assert.equal(read('tool.js').match(/'data-tip': ''/g).length, cut.length);
 });
