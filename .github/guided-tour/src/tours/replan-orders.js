@@ -50,6 +50,7 @@ export const replanOrders = {
   steps: [
     {
       ...page,
+      way: true, // Order Management opens on its map: this step is only the way there
       advanceOn: 'click',
       skipWhen: 'om-map-col',
       prompts: [

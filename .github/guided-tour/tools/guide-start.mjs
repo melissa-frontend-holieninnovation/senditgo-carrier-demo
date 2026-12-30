@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 // A guide always starts, says something within a second, and does not jump; feedback given in a step stays with that step.
 // PLAYWRIGHT_FROM=<package.json with playwright> node tools/guide-start.mjs <page address> [pictures folder] [--starts=10]
+// `--numbers` starts every guide and writes down the numbers a person can really read, frame by frame, until nothing was pressed for three
+// seconds: the first one has to be 1 and has to stay. --from=menu|panel (the initials menu, or the feedback panel's list), or window (the new start window).
+// ENGINE=webkit runs it in Safari's engine.
 // `--starts=10` only presses "Take the tour" ten times in new visits and prints the times. Nothing is sent: the receiver is answered here.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -9,12 +12,16 @@ import { join } from 'node:path';
 const [address, second] = process.argv.slice(2);
 const shots = second && !second.startsWith('--') ? second : '';
 const starts = Number(/--starts=(\d+)/.exec(process.argv.join(' '))?.[1] || 0);
+const numbers = process.argv.includes('--numbers');
+const from = /--from=(\w+)/.exec(process.argv.join(' '))?.[1] || 'menu';
+const only = /--only=([\w,-]+)/.exec(process.argv.join(' '))?.[1]?.split(',');
 const base = new URL(address);
 const load = createRequire(process.env.PLAYWRIGHT_FROM || import.meta.url);
 let playwright;
 try { playwright = load('playwright'); } catch { playwright = load('playwright-core'); }
 if (shots) mkdirSync(shots, { recursive: true });
-const browser = await playwright.chromium.launch({ headless: true, args: (process.env.CHROME_ARGS || '').split(' ').filter(Boolean), ...(process.env.CHROME ? { channel: process.env.CHROME } : {}) });
+const engine = process.env.ENGINE || 'chromium';
+const browser = await playwright[engine].launch({ headless: true, args: (process.env.CHROME_ARGS || '').split(' ').filter(Boolean), ...(process.env.CHROME ? { channel: process.env.CHROME } : {}) });
 let bad = 0;
 const check = (name, good, more = '') => { if (!good) bad += 1; console.log(`${good ? 'ok  ' : 'FAIL'} ${name}${more ? ` · ${more}` : ''}`); };
 
@@ -64,7 +71,50 @@ const run = async (name, options, body) => {
   await visitor.close();
 };
 
-if (starts) {
+/** The step number on the screen now, only where it is not hidden, not covered and inside the window. */
+const reading = () => {
+  const write = (text) => { const all = JSON.parse(sessionStorage.getItem('read') || '[]'); all.push([Date.now(), text]); sessionStorage.setItem('read', JSON.stringify(all)); };
+  addEventListener('click', (event) => { if (event.target.closest?.('[data-sgg],[data-guide],[data-sgn=guide]')) write('press'); }, true);
+  let last = '';
+  const look = () => {
+    const node = document.querySelector('.sgt-tip--main .sgt-tip__count');
+    const box = node?.getBoundingClientRect();
+    const top = box?.width && getComputedStyle(node).visibility === 'visible' ? document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) : null;
+    const card = document.querySelector('.sgt-root .sgt-card');
+    const now = top && node.closest('.sgt-tip').contains(top) ? node.textContent.trim() : card ? `notice ${card.dataset.kind}` : '';
+    if (now !== last) write(last = now);
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+};
+async function firstNumber(id, title) {
+  await run(`${from} ${id}`, { seen: from !== 'window', size: engine === 'webkit' ? [1440, 800] : [1920, 873] }, async ({ page }) => {
+    await page.addInitScript(reading);
+    await page.goto(from === 'window' ? new URL('?guide-start=new', base).href : base.href, { waitUntil: 'load' });
+    if (from === 'menu') { await openList(page); await page.locator(`[data-tour="${id}"] [data-sgg]`).first().click(); }
+    if (from === 'panel') {
+      await page.locator('.sgn-bar button').click();
+      await page.getByRole('button', { name: 'Guides and flows' }).click();
+      await page.locator('.sgn-guide').filter({ hasText: title }).first().click();
+    }
+    if (from === 'all') { await page.goto(new URL('?guide-start=new', base).href, { waitUntil: 'load' }); await page.locator('[data-sgg=all]').click(); await page.locator(`[data-tour="${id}"] [data-sgg]`).first().click(); }
+    if (from === 'window') await page.locator(id === 'first' ? '[data-sgg=whatsnew]' : `[data-guide="${id}"]`).click();
+    await page.locator('.sgt-tip--main[data-placed], .sgt-card').first().waitFor();
+    await page.waitForTimeout(3000);
+    const all = await page.evaluate(() => JSON.parse(sessionStorage.getItem('read') || '[]'));
+    const at = all.findLastIndex((entry) => entry[1] === 'press');
+    const seen = all.slice(at + 1).filter(([, text]) => text);
+    if (shots) await page.screenshot({ path: join(shots, `${engine}-${from}-${id}.png`) });
+    const noMap = seen.length === 1 && seen[0][1] === 'notice unavailable';
+    check(`${engine} ${from} ${id}`, noMap || (seen.length === 1 && /^1 \//.test(seen[0][1])), seen.map(([time, text]) => `${text} after ${time - all[at][0]} ms`).join(', then ') || 'nothing to read');
+  });
+}
+
+if (numbers) {
+  const { tours } = await import('../src/tours/index.js');
+  const list = from === 'window' ? [['first'], ['replan-orders'], ['roster-auto-assign'], ['route-planning']] : tours.map((tour) => [tour.id, tour.title]);
+  for (const [id, title] of list) if (!only || only.includes(id)) await firstNumber(id, title);
+} else if (starts) {
   let good = 0;
   for (let n = 1; n <= starts; n += 1) {
     await run(`start ${n}`, {}, async ({ page }) => {

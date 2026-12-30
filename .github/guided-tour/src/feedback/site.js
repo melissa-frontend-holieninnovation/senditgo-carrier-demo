@@ -4,7 +4,7 @@
 // The tool stays out of a guided tour's way: its layers sit below the tour, the tour's guard lets events inside its
 // own root through (guard.js), and it never starts, advances, restarts or ends a tour. A demo menu closes when anything
 // outside it is clicked, so to mark an open menu use Whole screen, or start marking from the keyboard.
-import { localeOf, safeId, safeStepTitle } from '../engine.js';
+import { localeOf, safeId, safeStepTitle, stepsOf } from '../engine.js';
 import { setToolRoot } from '../guard.js';
 import { tours } from '../tours/index.js';
 
@@ -53,7 +53,7 @@ export const FLOWS = [
 /** Every guide of the demo can be started again from the feedback panel. The list with the progress stays in the profile menu. */
 export const GUIDES = tours.map((tour) => ({
   name: [tour.title, tour.titleZh ?? tour.title],
-  goal: [`${tour.steps.length} steps`, `${tour.steps.length} 個步驟`],
+  goal: [`${stepsOf(tour)} steps`, `${stepsOf(tour)} 個步驟`],
   isNew: tour.isNew === true,
   start: () => globalThis.SenditGoTour?.start(tour.id, { step: 1 }),
 }));

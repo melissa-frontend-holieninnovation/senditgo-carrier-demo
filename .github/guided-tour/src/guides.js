@@ -10,7 +10,7 @@
 // for now. Either answer is remembered and the card never comes back. It is never shown when the address starts a tour
 // (?tour=), so a link from a slide goes straight into its tour; starting any tour also counts as an answer. Only Home:
 // on a working page a card in the corner can sit on the page's own action (Route Planning's Edit region at 1024 px).
-import { localeOf, PUBLIC_LOCALES } from './engine.js';
+import { localeOf, PUBLIC_LOCALES, stepsOf } from './engine.js';
 import { registerGuideNode } from './guard.js';
 import { allProgress, answerWelcome, canKeepProgress, resetAllProgress, welcomeAnswered, welcomeRecorded } from './progress.js';
 import { tours } from './tours/index.js';
@@ -143,7 +143,7 @@ export function guideRows(win, locale = 'en') {
       const title = locale === 'zh-TW' && tour.titleZh ? tour.titleZh : tour.title;
       if (row.status === 'done') return { ...row, title, chip: W.done, detail: '', actions: [['again', 1]] };
       if (row.status === 'in-progress')
-        return { ...row, title, chip: W.inProgress, detail: W.continueFrom(row.step), actions: [['resume', row.step], ['again', 1]] };
+        return { ...row, title, chip: W.inProgress, detail: W.continueFrom(Math.max(1, row.step - (tour.steps.length - stepsOf(tour)))), actions: [['resume', row.step], ['again', 1]] };
       return { ...row, title, chip: W.notStarted, detail: '', actions: [['start', 1]] };
     }),
   };

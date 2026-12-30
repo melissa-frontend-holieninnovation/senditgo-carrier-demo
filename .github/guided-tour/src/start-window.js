@@ -1,6 +1,6 @@
 // The new start window: hello, the three newest guides, three ways on, and where to find the guides again.
 // Not shown to anybody yet: only an address with ?guide-start=new opens it (in Chinese with &guide-lang=zh-TW). Everybody else keeps the small welcome card.
-import { localeOf } from './engine.js';
+import { localeOf, stepsOf } from './engine.js';
 import { registerGuideNode } from './guard.js';
 import { answerWelcome } from './progress.js';
 import { tours } from './tours/index.js';
@@ -60,7 +60,7 @@ export function showStartWindow(win, { start, openAll }) {
   root.innerHTML = `<style>${STYLE}</style><div class="sgs-card" role="dialog" aria-modal="true" aria-labelledby="sgs-title">` +
     `<div class="sgs-top"><h2 id="sgs-title">${W.hi}</h2><p>${W.sub}</p>${VAN}</div><div class="sgs-body"><div class="sgs-new">${NEW_GUIDES.map((item) => {
       const [name, text] = item[locale];
-      return `<button type="button" class="sgs-one" data-guide="${item.id}"><svg viewBox="0 0 24 24" aria-hidden="true">${item.icon}</svg><b>${name}</b><span>${text}</span><small>${W.steps(tours.find((tour) => tour.id === item.id).steps.length)}</small></button>`;
+      return `<button type="button" class="sgs-one" data-guide="${item.id}"><svg viewBox="0 0 24 24" aria-hidden="true">${item.icon}</svg><b>${name}</b><span>${text}</span><small>${W.steps(stepsOf(tours.find((tour) => tour.id === item.id)))}</small></button>`;
     }).join('')}</div><div class="sgs-act"><button type="button" class="sgs-main" data-sgg="whatsnew">${W.go}</button><button type="button" data-sgg="all">${W.all}</button><button type="button" class="sgs-no" data-sgg="notnow">${W.no}</button></div>` +
     `${win.innerWidth < 1024 ? `<p class="sgs-narrow">${W.narrow}</p>` : ''}</div>` +
     `<div class="sgs-where"><div class="sgs-mini" aria-hidden="true"><i>${escape(initials)}</i><u>${W.menu.map((item) => `<span>${item}</span>`).join('')}</u></div><div><strong>${W.where}</strong><p>${W.how.replace(/\*\*(.+?)\*\*/, '<b>$1</b>')}</p></div></div></div>`;

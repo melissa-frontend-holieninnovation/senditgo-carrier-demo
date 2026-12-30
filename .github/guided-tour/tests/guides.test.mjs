@@ -254,3 +254,13 @@ test('welcome follows in-app navigation: off Home it goes without an answer, bac
   win2.location.pathname = '/base/'; tick();
   assert.equal(shown(), 1, 'Home reached in the app: the card');
 });
+
+test('a first step that only leads to its page is not counted: Replan Orders has 17 steps for a person, and says so everywhere', async () => {
+  const { stepsOf } = await import('../src/engine.js');
+  const { tours: all } = await import('../src/tours/index.js');
+  const { GUIDES } = await import('../src/feedback/site.js');
+  const replan = all.find((tour) => tour.id === 'replan-orders');
+  assert.deepEqual([replan.steps.length, stepsOf(replan)], [18, 17]);
+  assert.deepEqual(all.filter((tour) => tour.steps.some((step) => step.way)).map((tour) => tour.id), ['replan-orders']);
+  assert.ok(GUIDES.some((guide) => guide.goal[0] === '17 steps') && !GUIDES.some((guide) => guide.goal[0] === '18 steps'));
+});

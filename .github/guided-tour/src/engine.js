@@ -31,6 +31,8 @@ const FRAME_MS = 100;
 // A prompt appears once its control stands still, so that it does not jump beside a page that is still arranging itself.
 const STILL_MS = 120;
 const STILL_AT_MOST_MS = 1200;
+// A first step that only opens something may turn out to be done once the page has settled: it waits a little longer.
+const FIRST_STILL_MS = 700;
 // Nobody waits longer than this without a word.
 const SAY_AFTER_MS = 500;
 const WRONG_PAGE_AFTER_MS = 1200;
@@ -206,6 +208,9 @@ export function guideUrl(section, locale, base) {
   return new URL('map-guide.html#' + (locale === 'zh-TW' ? 'zh-' : '') + section, base).href;
 }
 
+/** Steps a tour has for a person: a first step that only leads to its page (`way`) is not one of them. */
+export const stepsOf = (tour) => tour.steps.length - (tour.steps[0]?.way ? 1 : 0);
+
 /** A tour by its id, or by an old id it still answers to (`aliases`), so old links keep working. */
 export function findTour(tours, id) {
   return (
@@ -279,6 +284,9 @@ export function createTourRunner({
   const opening = (kind) => { if (kind) win.__sgtOpening?.show(kind, locale()); else win.__sgtOpening?.hide(); };
   const T = () => (locale() === 'zh-TW' ? TEXT_ZH : TEXT);
   const say = (item, key) => pick(item, key, locale());
+  /** The number a person reads. Steps that were done before anything was shown do not count: the first one read is always 1. */
+  const numberOf = (index) => Math.max(1, index + 1 - state.passed);
+  const totalOf = () => state.tour.steps.length - state.passed;
 
   const currentStep = () =>
     state && !state.ended ? state.tour.steps[state.index] : null;
@@ -309,6 +317,7 @@ export function createTourRunner({
     );
     if (phase === 'waiting') return;
     state.opened = true;
+    if (phase === 'step') state.shown = true;
     opening();
     win.dispatchEvent(
       new win.CustomEvent('senditgo-tour', {
@@ -581,15 +590,17 @@ export function createTourRunner({
     const textId = `sgt-text-${stepNumber}-${position}`;
     const text = say(prompt, 'text');
     const W = T();
+    const seen = numberOf(stepNumber - 1);
+    const all = totalOf();
     if (main) {
       const clickStep = step.advanceOn === 'click';
       tip.setAttribute('role', 'dialog');
       tip.setAttribute('aria-modal', 'false');
-      tip.setAttribute('aria-label', W.stepLabel(stepNumber, total));
+      tip.setAttribute('aria-label', W.stepLabel(seen, all));
       tip.setAttribute('aria-describedby', textId);
       tip.tabIndex = -1;
       tip.innerHTML =
-        `<div class="sgt-tip__head"><span class="sgt-tip__count">${W.count(stepNumber, total)}</span>` +
+        `<div class="sgt-tip__head"><span class="sgt-tip__count">${W.count(seen, all)}</span>` +
         (speaksChinese(state.tour) ?
           `<button type="button" class="sgt-language" data-sgt="language" lang="${state.locale==='zh-TW'?'en':'zh-TW'}" aria-label="${state.locale==='zh-TW'?'Switch page and guide to English':'將畫面和導覽切換為繁體中文'}">${state.locale==='zh-TW'?'English':'繁體中文'}</button>` : '') +
         (onFeedback ? `<button type="button" class="sgt-tip__feedback" data-sgt="feedback" aria-label="${W.feedbackLabel}">${W.feedback}</button>` : '') +
@@ -598,7 +609,7 @@ export function createTourRunner({
           clickStep
             ? `<p class="sgt-tip__hint">${escapeHtml(instruction(step))}</p>`
             : `<div class="sgt-tip__foot">${
-                state.tour.back && stepNumber > 1
+                state.tour.back && seen > 1
                   ? `<button type="button" class="sgt-btn sgt-btn--ghost sgt-btn--back" data-sgt="back">${W.back}</button>`
                   : ''
               }<button type="button" class="sgt-btn" data-sgt="next">${stepNumber === total ? W.finish : W.next}<span aria-hidden="true"> →</span></button></div>`
@@ -678,7 +689,10 @@ export function createTourRunner({
   function show(index, { stay = false } = {}) {
     const total = state.tour.steps.length;
     // Skip steps whose result is already there (for example a panel the user left open).
-    while (!stay && index < total && alreadyDone(state.tour.steps[index])) index += 1;
+    while (!stay && index < total && alreadyDone(state.tour.steps[index])) {
+      if (!state.shown && index === state.passed) state.passed += 1;
+      index += 1;
+    }
     if (index >= total) {
       showEnd();
       return;
@@ -702,7 +716,7 @@ export function createTourRunner({
       .map((item) => say(item.prompt, 'text'));
     const hint = step.advanceOn === 'click' ? [instruction(step)] : [];
     return [
-      `${T().stepLabel(state.index + 1, state.tour.steps.length)}.`,
+      `${T().stepLabel(numberOf(state.index), totalOf())}.`,
       ...shown,
       ...hint,
     ].join(' ');
@@ -940,7 +954,6 @@ export function createTourRunner({
    */
   function context() {
     if (!state) return null;
-    const total = state.tour.steps.length;
     const main = state.ended ? null : state.tour.steps[state.index]?.prompts[0];
     const raw = main ? (typeof main.target === 'string' ? main.target : main.target?.testid) || '' : '';
     // A css: target names its control inside the selector; the first data-testid in it is the one to use.
@@ -948,8 +961,8 @@ export function createTourRunner({
     return {
       tourId: state.tour.id,
       title: say(state.tour, 'title'),
-      step: state.ended ? null : state.index + 1,
-      total,
+      step: state.ended ? null : numberOf(state.index),
+      total: totalOf(),
       target: safeId(target),
       stepTitle: main ? safeStepTitle(say(main, 'label'), target) : '',
       ended: state.ended,
@@ -958,7 +971,10 @@ export function createTourRunner({
 
   function restart() {
     const first = state.tour.steps[0];
-    if (!state.tour.restartFresh && onRoute(first)) show(0);
+    if (!state.tour.restartFresh && onRoute(first)) {
+      Object.assign(state, { shown: false, pressed: false, first: 0, passed: 0 });
+      show(0);
+    }
     else win.location.assign(urlFor(state.tour, 1));
   }
 
@@ -973,7 +989,7 @@ export function createTourRunner({
    * move straight on again, so Back passes over it to the step before.
    */
   function back() {
-    if (!state || state.ended || state.index === 0) return;
+    if (!state || state.ended || state.index <= state.passed) return;
     const summary = runOverview(state.tour.steps, state.index);
     if (summary !== null) {
       // The run summary is behind the stop the visitor opened. The tour does not press the demo's own Back for
@@ -982,7 +998,7 @@ export function createTourRunner({
       return;
     }
     let index = state.index - 1;
-    while (index > 0 && alreadyDone(state.tour.steps[index])) index -= 1;
+    while (index > state.passed && alreadyDone(state.tour.steps[index])) index -= 1;
     show(index, { stay: true });
   }
 
@@ -1044,6 +1060,8 @@ export function createTourRunner({
     // A step that asks for something to be opened is over as soon as that thing is on screen,
     // whichever way it got there: the highlighted control, a menu that opens on hover, the keyboard.
     if (alreadyDone(step)) {
+      // Done by the page itself while it was still arriving, not by the visitor: the next one is the first.
+      if (state.index === state.passed && (!state.shown || (!state.pressed && state.index === state.first))) state.passed += 1;
       next();
       return;
     }
@@ -1058,7 +1076,7 @@ export function createTourRunner({
       state.still.all += gone;
       state.still.stood = state.still.place === place ? state.still.stood + gone : 0;
       state.still.place = place;
-      if (state.still.stood < STILL_MS && state.still.all < STILL_AT_MOST_MS) return;
+      if (state.still.stood < (!state.shown && step.skipWhen ? FIRST_STILL_MS : STILL_MS) && state.still.all < STILL_AT_MOST_MS) return;
     }
     const mainShown = inView;
     if (main && !mainShown && !state.scrolled) {
@@ -1252,7 +1270,7 @@ export function createTourRunner({
 
   /** Any press or click of the visitor's own: the step stops taking the focus back. */
   function onVisitorInput() {
-    if (state) state.visitorActed = true;
+    if (state) state.visitorActed = state.pressed = true;
   }
 
   // Escape belongs to the demo: it closes one of the demo's layers (a tooltip, a menu, a card, a panel) and never
@@ -1313,6 +1331,10 @@ export function createTourRunner({
       missingFor: 0,
       still: null,
       opened: false,
+      shown: false,
+      pressed: false,
+      first: stepNumber - 1,
+      passed: stepNumber > 1 && tour.steps[0].way ? 1 : 0,
       scrolled: false,
       focused: false,
       phase: null,
