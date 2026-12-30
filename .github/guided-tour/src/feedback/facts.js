@@ -14,8 +14,8 @@ const APPLE_VIEW = 'Apple web view';
 export const BROWSERS = ['Safari', 'Chrome', 'Edge', 'Firefox', 'Samsung Internet', 'Opera', 'Brave', 'Chromium', 'Electron', WEBVIEW, APPLE_VIEW, UNKNOWN];
 /** Said at every form, in one sentence. */
 export const NOTICE = {
-  en: 'We add your browser, device, screen, language, time zone, page and its version, but no name, location or order details.',
-  'zh-TW': '送出時會附上瀏覽器、裝置、螢幕、語言、時區、頁面與版本，不含姓名、位置或訂單內容。',
+  en: 'We add your browser, device, screen, language, time zone, page and its version, but no location or order details.',
+  'zh-TW': '送出時會附上瀏覽器、裝置、螢幕、語言、時區、頁面與版本，不含位置或訂單內容。',
 };
 
 // ---------------------------------------------------------------- the browser's own words

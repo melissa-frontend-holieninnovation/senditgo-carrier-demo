@@ -33,6 +33,7 @@ export const STYLE = `
 .sgn-goal{display:block;width:100%;margin:0 0 6px;padding:7px 10px;border-color:var(--bd);text-align:left;white-space:normal}.sgn-goal span{display:block;font-weight:400;font-size:13px;color:var(--q)}
 .sgn-root label{display:block;margin:10px 0 4px;font:inherit;font-weight:600;color:inherit}
 .sgn-root textarea{display:block;width:100%;min-height:76px;resize:vertical;margin:0;padding:6px 8px;border:1px solid var(--bd);border-radius:6px;font:inherit;color:var(--tx);background:transparent}
+.sgn-root #sgn-who{display:block;width:100%;margin:0;padding:6px 8px;border:1px solid var(--bd);border-radius:6px;font:inherit;color:var(--tx);background:transparent}
 .sgn-root textarea::placeholder{color:var(--q);opacity:1}
 .sgn-act{display:flex;flex-wrap:wrap;gap:6px 4px;margin-top:10px}
 .sgn-root .sgn-status{margin-top:8px}.sgn-status:empty{display:none}
@@ -52,7 +53,7 @@ export const STYLE = `
 @media (pointer:coarse),(max-width:560px){
   .sgn-panel{left:12px;right:12px;bottom:12px;width:auto;max-width:none}.sgn-btn{min-height:44px}.sgn-row{gap:4px}.sgn-row .sgn-btn,.sgn-act .sgn-btn{padding:3px 8px;font-size:13px}.sgn-bar .sgn-btn{min-height:44px;width:28px}.sgn-list li{min-height:46px}.sgn-x{width:44px}.sgn-list select{height:44px}
   .sgn-walk,.sgn-walk[data-side=right]{left:12px;right:12px;width:auto;max-width:none;padding:2px 12px 10px}.sgn-walk .sgn-act{margin-top:4px}.sgn-walk .sgn-q{margin-top:-6px}.sgn-walk .sgn-goalline{margin:-6px 0 6px}
-  .sgn-root textarea{font-size:16px}.sgn-tool{left:12px;right:12px;bottom:12px;transform:none;flex-wrap:wrap}.sgn-hint{order:1;flex:1 0 100%}.sgn-tool b{margin-right:auto}
+  .sgn-root textarea,.sgn-root #sgn-who{font-size:16px}.sgn-tool{left:12px;right:12px;bottom:12px;transform:none;flex-wrap:wrap}.sgn-hint{order:1;flex:1 0 100%}.sgn-tool b{margin-right:auto}
 }
 /* A phone's screens reach the left edge: the tab would stand on text. There Feedback is in the account card (guides.js). */
 @media (max-width:599px){.sgn-bar{display:none}}

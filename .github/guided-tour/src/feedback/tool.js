@@ -6,6 +6,7 @@ import { STYLE } from './style.js';
 import { NOTICE, detect, readFacts } from './facts.js';
 import { watchFaults } from './faults.js';
 import { createCare } from './care.js';
+import { WHO_WORDS, createWho, fromLine, isTest, signed } from './who.js';
 import {
   FLAG_MAX, MARKS_MAX, NOTE_MAX, REASONS, REFUSED, RESULTS, WORDS, composeNote, composeReport, localeOf, missedSteps, nameOfMark, nextNumber, refusal, reportFile, safeName, safePath, visit,
 } from './core.js';
@@ -187,6 +188,21 @@ const note = h('textarea', { id: 'sgn-note', rows: 3, autocomplete: 'off', oninp
 /** While a flow runs and the panel is away: where the reader is, what is in the report, and how to go on. */
 const strip = h('section', { className: 'sgn-walk', hidden: true, 'data-undim': '' });
 const status = h('p', { className: 'sgn-status', role: 'status' });
+// Who writes: from the personal link, or asked once here. The person always sees the name before sending and can correct it.
+const who = createWho(window);
+const whoName = h('input', { id: 'sgn-who', type: 'text', maxLength: 30, autocomplete: 'given-name', value: who.person()?.name ?? '', onchange: () => who.set(whoName.value) });
+const whoField = () => {
+  const words = WHO_WORDS[locale()];
+  return [h('label', { htmlFor: 'sgn-who', textContent: words.label }), whoName, who.person() ? null : h('p', { className: 'sgn-q', textContent: words.hint })];
+};
+/** The name in the form, or false after asking for it. */
+function named(typed) {
+  if (isTest(typed)) return null;
+  if (who.set(whoName.value)) return who.person();
+  status.textContent = WHO_WORDS[locale()].missing;
+  whoName.focus({ preventScroll: true });
+  return false;
+}
 const pins = h('div', { 'aria-hidden': 'true' });
 const outline = h('div', { className: 'sgn-box', hidden: true });
 const cross = h('div', { className: 'sgn-cross', hidden: true });
@@ -394,12 +410,12 @@ function render(focus) {
         ...flow.flags.filter(flag => shownAt(flag) === item.id).map(flagRow),
       ])),
       missed.length ? h('p', { className: 'sgn-q', textContent: w.missed(missed.join(', ')) }) : null,
-      addedLine(),
+      addedLine(), ...whoField(),
       h('div', { className: 'sgn-act' }, deliver('flow'), button(w.file, saveFile)),
       status, waitingLine,
       h('div', { className: 'sgn-foot' }, h('div', { className: 'sgn-row' }, button(w.keep, () => close()), button(sure ? w.sure : w.drop, dropFlow))), kept];
   } else {
-    parts = [title(w.title), ...writing(),
+    parts = [title(w.title), ...writing(), ...whoField(),
       h('div', { className: 'sgn-act' }, deliver('note'),
         (draft.text || draft.marks.length) ? button(w.clear, () => { state.draft = fresh(); reset(); save(); render(); note.focus({ preventScroll: true }); }) : null, button(w.close, shut, { 'data-sgn': 'close' })),
       status, waitingLine, h('p', { className: 'sgn-q', textContent: w.quiet }), kept,
@@ -407,10 +423,12 @@ function render(focus) {
   }
   const scrolled = panel.scrollTop;
   const typing = doc.activeElement === note;
+  const naming = doc.activeElement === whoName;
   if (about) parts.splice(1, 0, h('p', { className: 'sgn-about', textContent: about, 'data-sgn': 'about' }));
   panel.replaceChildren(...parts.filter(Boolean));
   panel.scrollTop = scrolled;
   if (typing) note.focus({ preventScroll: true });
+  if (naming) whoName.focus({ preventScroll: true });
   if (focus !== undefined) panel.querySelector(`[data-v="${focus}"]`)?.focus({ preventScroll: true });
   position();
 }
@@ -849,7 +867,11 @@ async function submit(kind) {
   const { draft, flow } = state;
   const about = context();
   const typed = note.value.trim();
-  const text = kind === 'flow' ? composeReport(flow, about, FLOWS) : composeNote(about, draft.marks, typed);
+  const person = typed || kind === 'flow' ? named(typed || flow?.name || '') : null;
+  if (person === false) return;
+  const from = isTest(typed) ? [] : [fromLine(person)];
+  const lined = { ...about, lines: [...from, ...(about.lines ?? [])] };
+  const text = kind === 'flow' ? composeReport(flow, lined, FLOWS) : composeNote(lined, draft.marks, signed(person, typed));
   const why = refusal(kind === 'flow' ? flow.name : typed, text) || (REFUSED.test(text.replaceAll('\n', ' ')) ? 'refused' : '');
   if (why) { say(why); if (kind === 'note') note.focus({ preventScroll: true }); return; }
   const flags = flow?.flags.map(flag => flag.note).join(' / ');
@@ -865,7 +887,7 @@ async function submit(kind) {
     answer = await outbox.send({
       kind, text, facts, ...(found ? { fault: found } : {}), page: about.page, language: about.language, marks: draft.marks,
       tourStep: site.tourStep?.() ?? '',
-      note: kind === 'flow' ? `${flow.name}${flags ? `: ${flags}` : ''}` : typed, section: kind === 'flow' ? '' : about.section,
+      note: signed(person, kind === 'flow' ? `${flow.name}${flags ? `: ${flags}` : ''}` : typed), section: kind === 'flow' ? '' : about.section,
       reason: kind === 'flow' ? [...new Set(flow.flags.map(flag => WORDS.en.reasons[flag.reason]).filter(Boolean))].join(', ') : '',
     });
   } catch { /* nothing arrived: the feedback stays and can be sent again */ }
