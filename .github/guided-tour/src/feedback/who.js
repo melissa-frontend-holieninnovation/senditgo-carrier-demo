@@ -50,7 +50,7 @@ export function createWho(win) {
 
 /** Our own tests carry no name and are never held back. */
 export const isTest = (note) => /^\[?TEST\b/.test(String(note).trim());
-/** The title of the report: "Sherl: The price is missing". */
+/** The title of the report: "Alex: The price is missing". */
 export const signed = (person, note) => (person ? `${person.name}: ${note}` : note);
 /** The line in the details that says how the name is known. */
 export const fromLine = person => (person ? `From: ${person.name} · ${person.how === 'link' ? 'opened with the personal link' : 'wrote the name in the form'}` : 'From: not named');

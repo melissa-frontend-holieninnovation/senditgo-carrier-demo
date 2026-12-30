@@ -66,7 +66,7 @@ export function createSender(win, { key = `sgn-unsent-1:${SITE}`, endpoint = END
   async function post(id, body) {
     let answer;
     try {
-      // Plain text, so the browser asks no extra question first. The receiver answers only when the row is in Notion.
+      // Plain text, so the browser asks no extra question first. The receiver answers only when the row is in the list.
       answer = await win.fetch(endpoint, {
         method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ id, site, ...body }),
         ...manner, redirect: 'error', signal: within(TRY),
