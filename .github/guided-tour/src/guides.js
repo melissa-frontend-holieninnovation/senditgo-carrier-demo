@@ -39,6 +39,8 @@ export const GUIDE_WORDS = {
     welcomeText: 'A short guided tour walks through a dispatcher’s day. Every guide is also in your profile menu, under Guides and tours.',
     take: 'Take the tour',
     skip: 'Skip for now',
+    narrowText: 'The guides need a wider window. Open the demo on a computer, then choose Guides and tours in your profile menu.',
+    narrowOk: 'Got it',
   },
   'zh-TW': {
     open: '導覽與教學',
@@ -63,8 +65,14 @@ export const GUIDE_WORDS = {
     welcomeText: '簡短的導覽會帶你看一位調度員的一天。所有導覽也都在個人選單的「導覽與教學」裡。',
     take: '開始導覽',
     skip: '稍後再說',
+    narrowText: '導覽需要較寬的視窗。請在電腦上開啟展示，再從個人選單選擇「導覽與教學」。',
+    narrowOk: '知道了',
   },
 };
+
+/** Every guide needs this width (`minWidth` in the tours): below it none is offered, only where to find them. */
+export const GUIDE_WIDTH = Math.min(...tours.map((tour) => tour.minWidth || 0));
+const tooNarrow = (win) => win.innerWidth < GUIDE_WIDTH;
 
 /** The first tour a new visitor is offered. */
 export const WELCOME_TOUR = 'dispatcher-day';
@@ -168,6 +176,7 @@ export function showGuides(win, { start, returnFocus } = {}) {
   const right = el(doc, 'div', { className: 'sgg-actions' });
   right.append(reset, close);
   foot.append(saved, right, confirm);
+  if (tooNarrow(win)) foot.prepend(el(doc, 'p', { className: 'sgg-saved', textContent: W.narrowText }));
   dialog.append(head, list, foot);
   root.append(dialog);
 
@@ -310,11 +319,11 @@ export function maybeWelcome(win, { tourRequested, onHome = true, start, storage
   const W = GUIDE_WORDS[locale];
   const card = el(doc, 'div', { className: 'sgg-welcome' }, { role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'sgg-welcome-title', 'data-sgt-guides': 'welcome', translate: 'no', lang: locale });
   card.append(el(doc, 'style', { textContent: STYLE }));
-  card.append(el(doc, 'h2', { id: 'sgg-welcome-title', textContent: W.welcomeTitle }), el(doc, 'p', { textContent: W.welcomeText }));
+  card.append(el(doc, 'h2', { id: 'sgg-welcome-title', textContent: W.welcomeTitle }), el(doc, 'p', { textContent: tooNarrow(win) ? W.narrowText : W.welcomeText }));
   const actions = el(doc, 'div', { className: 'sgg-actions' });
-  const skip = el(doc, 'button', { type: 'button', className: 'sgg-btn', textContent: W.skip }, { 'data-sgg': 'skip' });
+  const skip = el(doc, 'button', { type: 'button', className: 'sgg-btn', textContent: tooNarrow(win) ? W.narrowOk : W.skip }, { 'data-sgg': 'skip' });
   const take = el(doc, 'button', { type: 'button', className: 'sgg-btn sgg-btn--solid', textContent: W.take }, { 'data-sgg': 'take' });
-  actions.append(skip, take);
+  actions.append(...(tooNarrow(win) ? [skip] : [skip, take]));
   card.append(actions);
   let unregister = () => {};
   // Takes the card down without an answer (the visitor moved off Home): its listener and registration go with it.

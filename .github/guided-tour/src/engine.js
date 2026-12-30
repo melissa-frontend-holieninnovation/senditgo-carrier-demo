@@ -24,6 +24,15 @@ export function runOverview(steps, index) {
 
 const RING_PAD = 4;
 const MISSING_AFTER_MS = 4000;
+// The page a guide has just opened on is still loading its map and its lists: more patience there.
+const FIRST_MISSING_AFTER_MS = 10000;
+// A page that is busy draws no frames. That time is not the visitor's and not the control's: it does not count as missing.
+const FRAME_MS = 100;
+// A prompt appears once its control stands still, so that it does not jump beside a page that is still arranging itself.
+const STILL_MS = 120;
+const STILL_AT_MOST_MS = 1200;
+// Nobody waits longer than this without a word.
+const SAY_AFTER_MS = 500;
 const WRONG_PAGE_AFTER_MS = 1200;
 const REOPEN_AFTER_MS = 600;
 // How long after a step first takes the focus it takes it back from the page (see tick).
@@ -248,6 +257,8 @@ export function createTourRunner({
   onFeedback,
   // Told each step shown and the Finish card, to keep this browser's progress. Never changes the tour.
   onProgress,
+  // False while the look of the tour is still loading: nothing is drawn before it is there.
+  ready = () => true,
 }) {
   const doc = win.document;
   let state = null;
@@ -264,6 +275,8 @@ export function createTourRunner({
     const asked = new win.URLSearchParams(win.location.search).get('lang');
     return asked ? localeOf(asked) : null;
   };
+  /** The short line that stands until a step or a notice does (opening.js). */
+  const opening = (kind) => { if (kind) win.__sgtOpening?.show(kind, locale()); else win.__sgtOpening?.hide(); };
   const T = () => (locale() === 'zh-TW' ? TEXT_ZH : TEXT);
   const say = (item, key) => pick(item, key, locale());
 
@@ -295,6 +308,8 @@ export function createTourRunner({
       state.ended ? 'end' : String(state.index + 1)
     );
     if (phase === 'waiting') return;
+    state.opened = true;
+    opening();
     win.dispatchEvent(
       new win.CustomEvent('senditgo-tour', {
         detail: {
@@ -478,7 +493,8 @@ export function createTourRunner({
       state.card.remove();
       state.card = null;
     }
-    state.missingSince = 0;
+    state.missingFor = 0;
+    state.still = null;
     state.scrolled = false;
     state.focused = false;
     state.focusedAt = 0;
@@ -982,16 +998,19 @@ export function createTourRunner({
     }
     holes.forEach((hole, index) => {
       const box = boxes[index] || { left: 0, top: 0, width: 0, height: 0 };
-      hole.setAttribute('x', String(box.left));
-      hole.setAttribute('y', String(box.top));
-      hole.setAttribute('width', String(box.width));
-      hole.setAttribute('height', String(box.height));
+      const next = { x: String(box.left), y: String(box.top), width: String(box.width), height: String(box.height) };
+      // Writing the same place again would paint the whole window on every frame.
+      for (const name of Object.keys(next)) if (hole.getAttribute(name) !== next[name]) hole.setAttribute(name, next[name]);
     });
   }
 
   function tick(now) {
     if (!state) return;
     state.frame = win.requestAnimationFrame(tick);
+    const passed = Math.min(FRAME_MS, Math.max(0, now - (state.lastTick ?? now)));
+    state.lastTick = now;
+    if (!ready()) return;
+    if (state.root.style.visibility) state.root.style.visibility = '';
     clearToolBoxes();
     keepPageLanguage(win, state.readIn || state.asked);
     // An optional, real assignment takes priority over the teaching overlay.
@@ -1030,7 +1049,16 @@ export function createTourRunner({
     const found = state.prompts.map((item) => onRoute(step) ? locate(item.selector, view) : null);
 
     const main = found[0];
-    const mainShown = Boolean(main && main.rect);
+    const inView = Boolean(main && main.rect);
+    if (inView && state.phase === 'waiting') {
+      const place = [main.rect.left, main.rect.top, main.rect.width, main.rect.height].map(Math.round).join();
+      if (!state.still) state.still = { place, stood: 0, all: 0 };
+      state.still.all += passed;
+      state.still.stood = state.still.place === place ? state.still.stood + passed : 0;
+      state.still.place = place;
+      if (state.still.stood < STILL_MS && state.still.all < STILL_AT_MOST_MS) return;
+    }
+    const mainShown = inView;
     if (main && !mainShown && !state.scrolled) {
       // Once per step; after that the user is free to scroll away.
       state.scrolled = true;
@@ -1139,7 +1167,7 @@ export function createTourRunner({
     });
 
     if (mainShown) {
-      state.missingSince = 0;
+      state.missingFor = 0;
       if (dropCard('unavailable') || dropCard('lost')) state.focused = false;
       // A dialog of the app that closes just after the step began hands the focus back to
       // where it was opened from (the page, or another control now in that place): take it
@@ -1161,8 +1189,9 @@ export function createTourRunner({
     // During transitions never read a previous instruction or an orphaned note.
     if (state.phase === 'step') setPhase('waiting');
     // The control of this step is not on screen (yet).
-    if (!state.missingSince) state.missingSince = now;
-    const missingFor = now - state.missingSince;
+    state.missingFor += passed;
+    const { missingFor } = state;
+    if (missingFor > SAY_AFTER_MS && state.phase === 'waiting') opening(state.opened ? 'waiting' : 'opening');
     if (!main && canBypass(step)) {
       if (missingFor > REOPEN_AFTER_MS) {
         for (const item of state.prompts) setVisible(item, false);
@@ -1188,7 +1217,7 @@ export function createTourRunner({
       show(state.index - 1);
       return;
     }
-    if (missingFor > (onRoute(step) ? MISSING_AFTER_MS : WRONG_PAGE_AFTER_MS))
+    if (missingFor > (onRoute(step) ? (state.opened ? MISSING_AFTER_MS : FIRST_MISSING_AFTER_MS) : WRONG_PAGE_AFTER_MS))
       showLost(step);
   }
 
@@ -1233,6 +1262,7 @@ export function createTourRunner({
     finished.unguard();
     finished.root.remove();
     freezeDemoClock(win, false);
+    opening();
     win.dispatchEvent(
       new win.CustomEvent('senditgo-tour', {
         detail: { type: 'stop', tourId: finished.tour.id, step: null },
@@ -1252,6 +1282,7 @@ export function createTourRunner({
       tour.steps.length
     );
     if (!onRoute(tour.steps[stepNumber - 1])) {
+      opening('opening');
       win.location.assign(urlFor(tour, stepNumber));
       return true;
     }
@@ -1267,7 +1298,9 @@ export function createTourRunner({
       mask: null,
       live: null,
       frame: 0,
-      missingSince: 0,
+      missingFor: 0,
+      still: null,
+      opened: false,
       scrolled: false,
       focused: false,
       phase: null,
@@ -1279,6 +1312,8 @@ export function createTourRunner({
       })
     );
     mount();
+    if (!ready()) state.root.style.visibility = 'hidden';
+    win.__sgtOpening?.soon('opening', locale()); // a step that stands at once needs no such line
     show(stepNumber - 1);
     return true;
   }

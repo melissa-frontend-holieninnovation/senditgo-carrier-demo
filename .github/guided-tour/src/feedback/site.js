@@ -84,10 +84,11 @@ export function tourLines(c) {
   const named = safeStepTitle(c.stepTitle, c.target);
   return [`Tour: ${c.tourId}${c.title ? ` · ${c.title}` : ''}`, `Step: ${step}${named ? ` · ${named}` : ''}`];
 }
-export const lines = () => tourLines(tourContext());
-export const tourStep = () => lines().map(line => line.replace(/^\w+: /, '')).join(' · ');
-export function about() {
-  const c = tourContext();
+/** The step a feedback is about: the one it was begun in (kept by the tool), or else the one on the screen. */
+export const where = () => tourContext();
+export const lines = (kept = tourContext()) => tourLines(kept);
+export const tourStep = (kept) => lines(kept).map(line => line.replace(/^\w+: /, '')).join(' · ');
+export function about(c = tourContext()) {
   if (!c) return '';
   return language() === 'zh-TW' ? `關於：${c.title} · ${c.step ? `第 ${c.step}／${c.total} 步` : '導覽結尾'}` : `About: ${c.title} · ${c.step ? `step ${c.step} of ${c.total}` : 'end of the tour'}`;
 }

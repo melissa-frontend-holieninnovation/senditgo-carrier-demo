@@ -93,7 +93,7 @@ const factsNow = () => readFacts(window, aboutNow());
 const context = () => {
   const { path, screen } = place();
   return {
-    page: path, section: screen, lines: site.lines?.() ?? [], language: locale(), theme: theme(), width: innerWidth, height: innerHeight, release: bundleName() || version || 'unknown', time: `${new Date().toISOString().slice(0, 16)}Z`,
+    page: path, section: screen, lines: site.lines?.(empty() ? undefined : state.draft.about) ?? [], language: locale(), theme: theme(), width: innerWidth, height: innerHeight, release: bundleName() || version || 'unknown', time: `${new Date().toISOString().slice(0, 16)}Z`,
     ...(({ browser, browserVersion, device }) => ({ system: `${browser} ${browserVersion}`, device }))(detect({ ua: navigator.userAgent, touch: navigator.maxTouchPoints, short: Math.min(screen_.width, screen_.height) })),
   };
 };
@@ -185,7 +185,7 @@ const bar = h('div', { className: 'sgn-bar', 'data-undim': '' });
 const tab = button('', () => (panel.hidden ? open() : state.flow ? close() : shut()), { 'aria-expanded': 'false', 'aria-controls': 'sgn-panel' });
 bar.append(tab);
 const panel = h('div', { className: 'sgn-panel', id: 'sgn-panel', hidden: true, role: 'dialog', 'aria-labelledby': 'sgn-title', 'data-lenis-prevent': '', 'data-undim': '' });
-const note = h('textarea', { id: 'sgn-note', rows: 3, autocomplete: 'off', oninput: () => { bind(); state.draft.text = note.value; reset(); save(); if (note.value.length > 15_000) warn(); } });
+const note = h('textarea', { id: 'sgn-note', rows: 3, autocomplete: 'off', oninput: () => { begin(); bind(); state.draft.text = note.value; reset(); save(); if (note.value.length > 15_000) warn(); } });
 /** While a flow runs and the panel is away: where the reader is, what is in the report, and how to go on. */
 const strip = h('section', { className: 'sgn-walk', hidden: true, 'data-undim': '' });
 const status = h('p', { className: 'sgn-status', role: 'status' });
@@ -383,7 +383,7 @@ function render(focus) {
   drawStrip();
   if (panel.hidden) return;
   const title = text => h('h2', { id: 'sgn-title', textContent: text });
-  const about = site.about?.();
+  const about = aboutLine();
   const writing = () => [
     h('div', { className: 'sgn-row', role: 'group', 'aria-label': w.modes },
       button(w.spot, () => mark('spot')), button(w.area, () => mark('area')), button(w.whole, () => { addMark(makeMark('screen', { x: 0, y: 0 })); render(); })),
@@ -537,6 +537,7 @@ function keepClear(boxes, low) {
 
 function addMark(mark) {
   if (state.draft.marks.length >= MARKS_MAX) { live.textContent = hint.textContent = W().limit; say('limit'); return false; }
+  begin();
   bind(true);
   state.draft.marks.push(mark);
   attempt += 1;
@@ -790,6 +791,9 @@ function flagAt() {
   const begun = empty() ? -1 : state.flow.steps.findIndex(item => item.id === state.draft.step);
   return begun < 0 ? step : begun;
 }
+/** The first mark or letter also ties the feedback to the guide's step it was begun in, wherever the guide goes on to. */
+function begin() { if (empty()) state.draft.about = site.where?.() ?? null; }
+const aboutLine = () => site.about?.(empty() ? undefined : state.draft.about);
 /** The first mark or letter ties the flag to its screen. Typing draws nothing new, or a Chinese word being composed would break. */
 function bind(look = false) {
   if (!state.flow || view === 'report' || !empty()) return;
@@ -880,6 +884,7 @@ let lastY = scrollY;
 let still = Date.now();
 setInterval(() => {
   if (root.dataset.theme !== theme() || root.lang !== locale()) render();
+  if (!panel.hidden && layer.hidden && !busy && (panel.querySelector('[data-sgn=about]')?.textContent ?? '') !== (aboutLine() || '')) render();
   position();
   const moved = Math.abs(scrollY - lastY) > 3;
   lastY = scrollY;
@@ -904,7 +909,7 @@ function bodyOf(kind, person, typed, flow, facts, about = context()) {
   const flags = flow?.flags.map(flag => flag.note).join(' / ');
   return {
     kind, text: kind === 'flow' ? composeReport(flow, lined, FLOWS) : composeNote(lined, state.draft.marks, signed(person, typed)), facts, ...(found ? { fault: found } : {}), page: about.page, language: about.language, marks: state.draft.marks,
-    tourStep: site.tourStep?.() ?? '',
+    tourStep: site.tourStep?.(empty() ? undefined : state.draft.about) ?? '',
     note: signed(person, kind === 'flow' ? clip(`${flow.name}${flags ? `: ${flags}` : ''}`, 1000) : typed), section: kind === 'flow' ? '' : about.section,
     reason: kind === 'flow' ? [...new Set(flow.flags.map(flag => WORDS.en.reasons[flag.reason]).filter(Boolean))].join(', ') : '',
   };

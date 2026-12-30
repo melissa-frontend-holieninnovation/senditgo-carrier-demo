@@ -50,7 +50,9 @@ export function injectTag(html, basePath) {
   const base = basePath ?? match[1];
   const tag = `<script type="module" src="${base}${RUNTIME_DIR}/index.js" ${TAG_MARKER}></script>`;
   const at = match.index + match[0].length;
-  const tagged = `${html.slice(0, at)}\n    ${tag}${html.slice(at)}`;
+  // First of all, and without holding the page back: the line that says a guide is on its way.
+  const first = `<script async src="${base}${RUNTIME_DIR}/opening.js"></script>\n    `;
+  const tagged = `${html.slice(0, match.index)}${first}${match[0]}\n    ${tag}${html.slice(at)}`;
   return {
     html: tagged.replace(/connect-src [^;"]+/, (policy) => `${policy} ${ENDPOINT}`),
     changed: true,

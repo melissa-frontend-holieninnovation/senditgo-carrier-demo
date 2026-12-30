@@ -37,6 +37,7 @@ export const STYLE = `
 .sgn-root textarea{display:block;width:100%;min-height:76px;resize:vertical;margin:0;padding:6px 8px;border:1px solid var(--bd);border-radius:6px;font:inherit;color:var(--tx);background:transparent}
 .sgn-root #sgn-who{display:block;width:100%;margin:0;padding:6px 8px;border:1px solid var(--bd);border-radius:6px;font:inherit;color:var(--tx);background:transparent}
 .sgn-root textarea::placeholder{color:var(--q);opacity:1}
+.sgn-panel>.sgn-act{position:sticky;bottom:-14px;z-index:1;margin-left:-4px;margin-right:-4px;padding:6px 4px;background:var(--bg)}
 .sgn-act{display:flex;flex-wrap:wrap;gap:6px 4px;margin-top:10px}
 .sgn-root .sgn-status{margin-top:8px}.sgn-status:empty{display:none}
 .sgn-root .sgn-about{margin:0 0 8px;padding:4px 8px;border:1px solid var(--bd);border-radius:6px;font-size:12px;color:var(--q);overflow-wrap:anywhere}
