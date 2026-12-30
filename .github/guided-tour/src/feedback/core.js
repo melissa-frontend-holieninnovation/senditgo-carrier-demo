@@ -1,8 +1,6 @@
 // The words and the texts of the feedback tool. Nothing here touches the page, so all of it is tested on its own.
-/** What a person can type, and the whole text with marks or a flow's report. */
-export const NOTE_MAX = 1900;
-export const TEXT_MAX = 50000;
-export const FLAG_MAX = 1200;
+/** What a person types has no limit of its own. Only the whole report has one, the receiver's: see `tooMany` in send.js. */
+export const TEXT_MAX = 60_000;
 export const MARKS_MAX = 8;
 export const STEPS_MAX = 60;
 /** The refusals of the Carrier demo: no email address, credential or link in a feedback. */
@@ -25,7 +23,7 @@ export const WORDS = {
     saved: id => `Not sent yet. It is saved in this browser and goes by itself once you are online with this page open. · ${id}`,
     lateSent: ids => `Your saved feedback has now been sent. · ${ids}`, unsent: n => `${n} saved ${n === 1 ? 'feedback is' : 'feedback are'} not sent yet.`, sendNow: 'Send now', dropUnsent: 'Delete unsent',
     stillWaiting: 'Still not sent. It stays saved in this browser.', notTaken: 'Not sent. The receiver does not accept this text. Change it and press Submit again.',
-    empty: 'Type your feedback first.', refused: 'Use a short description without email, phone number, credentials or links.', tooLong: 'Too long. Shorten the text or remove a mark.',
+    empty: 'Type your feedback first.', refused: 'Use a short description without email, phone number, credentials or links.', tooLong: n => `Too long to send at once, by about ${n.toLocaleString('en')} ${n === 1 ? 'character' : 'characters'}. Nothing was cut and your text is still here: shorten it, or send the rest as a second feedback.`,
     layer: 'Marking', hintSpot: 'Click what you mean. Scroll to find more.', hintSpotTouch: 'Tap what you mean. Swipe to scroll.',
     hintArea: 'Drag, or click two corners.', hintAreaTouch: 'Tap two opposite corners.', hintCorner: 'Now the opposite corner.',
     keys: 'Arrow keys go from part to part, Shift and arrow moves 10 pixels, Enter marks, Page Up and Page Down scroll, Escape goes back.',
@@ -53,7 +51,7 @@ export const WORDS = {
     saved: id => `尚未送出，已保存在這個瀏覽器。恢復連線並開啟此頁面後會自動送出。· ${id}`,
     lateSent: ids => `先前保存的意見已送出。· ${ids}`, unsent: n => `有 ${n} 則意見尚未送出。`, sendNow: '立即送出', dropUnsent: '刪除未送出的意見',
     stillWaiting: '仍未送出，內容會繼續保存在這個瀏覽器。', notTaken: '尚未送出，系統無法接受這段文字。請修改後再送出一次。',
-    empty: '請先輸入你的意見。', refused: '請簡短描述，不要包含電子郵件、電話、帳號密碼或連結。', tooLong: '內容太長，請縮短文字或移除標記。',
+    empty: '請先輸入你的意見。', refused: '請簡短描述，不要包含電子郵件、電話、帳號密碼或連結。', tooLong: n => `內容太長，無法一次送出，大約多了 ${n.toLocaleString('en')} 個字元。文字沒有被刪減，仍保留在這裡：請縮短內容，或將其餘部分另外送出一則。`,
     layer: '標示中', hintSpot: '點選你要說明的地方，捲動可以找更多。', hintSpotTouch: '點一下你要說明的地方，滑動可以捲動。',
     hintArea: '拖曳，或點選兩個對角。', hintAreaTouch: '點選兩個對角。', hintCorner: '再點選對角。',
     keys: '方向鍵切換到下一個元件，按住 Shift 一次移動 10 像素，Enter 標示，Page Up 和 Page Down 捲動，Esc 返回。',
@@ -86,8 +84,8 @@ export const once = (text) => {
   return flat;
 };
 /** A name read from the page, or '' when it holds anything a feedback must not carry. */
-export const safeName = (text) => {
-  const name = clip(once(text), 40).replace(/["“”]/g, '');
+export const safeName = (text, max = 40) => {
+  const name = clip(once(text), max).replace(/["“”]/g, '');
   return REFUSED.test(name) || /\d{6,}/.test(name.replace(/[\s()+-]/g, '')) ? '' : name;
 };
 const WITHHELD = '/(path withheld)/';

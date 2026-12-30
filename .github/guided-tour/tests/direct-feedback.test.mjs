@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { composeNote, composeReport, visit, WORDS } from '../src/feedback/core.js';
-import { createSender } from '../src/feedback/send.js';
+import { readFileSync } from 'node:fs';
+import { BODY_MAX, createSender, tooMany } from '../src/feedback/send.js';
 import { ENDPOINT, FLOWS } from '../src/feedback/site.js';
 import { injectTag } from '../tools/lib/site.mjs';
 
@@ -71,4 +72,39 @@ test('words: English and Taiwan Chinese have the same keys, and nobody is asked 
     assert.doesNotMatch(value, /copy|copied|paste|複製|貼上/i, key);
     assert.doesNotMatch(value, /[这个复记标设关闭输择画区发储时键]/, key);
   }
+});
+
+test('a feedback of more than 20,000 characters is sent whole, in English and in Chinese', async () => {
+  for (const words of ['The price is missing. '.repeat(1000).trim(), '這裡沒有顯示價格。'.repeat(2400)]) {
+    let sent;
+    const sender = createSender({ crypto, navigator: {}, localStorage: store(), setTimeout: () => 0, clearTimeout: () => {}, fetch: async (_, options) => {
+      sent = options.body;
+      return Response.json({ receipt: JSON.parse(sent).id.slice(0, 13) });
+    } });
+    const text = composeNote(about, Array.from({ length: 8 }, (_, i) => mark(i + 1)), words);
+    assert.ok(words.length > 20_000);
+    assert.equal((await sender.send({ kind: 'note', note: words, text, marks: [] })).state, 'sent');
+    assert.ok(sent.length <= 60_000 && new TextEncoder().encode(sent).length < 200_000, 'within what the receiver takes, in characters and in bytes');
+    assert.ok(JSON.parse(sent).text.endsWith(words) && JSON.parse(sent).note === words);
+  }
+});
+
+test('one that is too long as a whole is not sent, says by how much, and leaves nothing behind', async () => {
+  const localStorage = store();
+  const sender = createSender({ crypto, navigator: {}, localStorage, setTimeout: () => 0, clearTimeout: () => {}, fetch: () => assert.fail('it was sent') });
+  const body = { kind: 'note', note: 'x'.repeat(40_000), text: 'x'.repeat(40_000), marks: [] };
+  const answer = await sender.send(body);
+  assert.deepEqual([answer.state, answer.over > 9000, localStorage.length], ['tooLong', true, 0]);
+  assert.equal(tooMany({ ...body, note: body.note.slice(answer.over), text: body.text.slice(answer.over) }), 0, 'that many fewer characters fit');
+  assert.ok(BODY_MAX < 60_000);
+});
+
+test('no field for feedback has a limit of its own, and every line that is cut shows its full text', () => {
+  const read = (name) => readFileSync(new URL(`../src/feedback/${name}`, import.meta.url), 'utf8');
+  assert.deepEqual([...read('tool.js').matchAll(/maxLength[^,\n]*/g)].map(([found]) => found), ['maxLength: 30'], 'only the name');
+  assert.doesNotMatch(read('care.js'), /maxLength/);
+  assert.doesNotMatch(read('core.js'), /NOTE_MAX|FLAG_MAX/);
+  const cut = [...read('style.js').matchAll(/([^{}]+)\{[^{}]*(?:text-overflow:ellipsis|line-clamp)[^{}]*\}/g)].map(([, selector]) => selector.trim());
+  assert.deepEqual(cut, ['.sgn-top b', '.sgn-list .sgn-go', '.sgn-list .sgn-flag span:nth-child(2)'], 'a new cut line needs data-tip in tool.js and a look at tools/feedback-long-text.mjs');
+  assert.equal(read('tool.js').match(/'data-tip': ''/g).length, cut.length);
 });

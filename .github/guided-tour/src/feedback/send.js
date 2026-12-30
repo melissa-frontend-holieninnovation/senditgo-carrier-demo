@@ -9,8 +9,14 @@ export const UNSENT_MAX = 20;
 const TRY = 20_000;
 const BUSY = 30_000;
 const WAITS = [15_000, 60_000, 300_000, 900_000];
-/** The receiver takes 60,000 characters. A longer one would come back after the person has gone. */
-export const BODY_MAX = 55_000;
+/** The receiver takes 60,000 characters with the number and the list's name, in every language: it counts characters, not bytes. A longer one would come back after the person has gone. */
+export const BODY_MAX = 59_900;
+const plain = (body) => { const rest = { ...body }; delete rest.marks; return rest; }; // the marks are told in the text already
+/** How many characters are too many for one report, 0 when it fits. Those of a note count twice: they are in the note and in the text. `spare` keeps room for facts not known yet. */
+export const tooMany = (body, spare = 0) => {
+  const over = JSON.stringify(plain(body)).length + spare - BODY_MAX;
+  return over > 0 ? Math.ceil(over / (body.kind === 'note' ? 2 : 1)) : 0;
+};
 
 const newId = (win) => {
   if (win.crypto.randomUUID) return win.crypto.randomUUID();
@@ -108,11 +114,11 @@ export function createSender(win, { key = `sgn-unsent-1:${SITE}`, endpoint = END
     return sent;
   }
 
-  /** `sent` with its number, `saved` when it waits here, `refused` or `failed` when the text must stay in the form. */
+  /** `sent` with its number, `saved` when it waits here, `tooLong`, `refused` or `failed` when the text must stay in the form. */
   async function send(body) {
-    const rest = { ...body };
-    delete rest.marks; // told in the text already
-    if (JSON.stringify(rest).length > BODY_MAX) return { state: 'refused', receipt: '' };
+    const rest = plain(body);
+    const over = tooMany(body);
+    if (over) return { state: 'tooLong', over, receipt: '' };
     // The same number only for exactly the same report. Only its time may differ.
     const words = JSON.stringify([body.kind, body.note, body.marks, body.page, String(body.text).replace(/^Time: .*$/m, '')]);
     const id = last?.words === words ? last.id : newId(win);

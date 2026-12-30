@@ -14,7 +14,7 @@ export const CARE = {
     sent: n => (n === 1 ? 'Your report has been sent. Thank you.' : `Your ${n} reports have been sent. Thank you.`),
     failed: what => `${what} couldn't be loaded.`, part: 'A part of this page', retry: 'Try again', report: 'Report this', start: 'Write a report',
     added: 'The page, time, browser and the part that failed are added automatically. No personal details.', prefill: what => `${what} couldn't be loaded.`, close: 'Close',
-    write: 'Your report', hint: 'Please don\'t write names, phone numbers or other personal details.', send: 'Send', first: 'Write one sentence first.', notTaken: 'Not sent. Leave out email, phone number, passwords and links.',
+    write: 'Your report', hint: 'Please don\'t write names, phone numbers or other personal details.', send: 'Send', first: 'Write one sentence first.', notTaken: 'Not sent. Leave out email, phone number, passwords and links.', tooLong: n => `Too long to send at once, by about ${n.toLocaleString('en')} characters. Nothing was cut: shorten it, or send the rest as a second report.`,
   },
   'zh-TW': {
     region: '連線與回報狀態',
@@ -29,7 +29,7 @@ export const CARE = {
     sent: n => (n === 1 ? '回報已送出，謝謝。' : `${n} 則回報都已送出，謝謝。`),
     failed: what => `無法載入${what}。`, part: '頁面的部分內容', retry: '再試一次', report: '回報問題', start: '填寫回報',
     added: '系統會自動附上頁面、時間、瀏覽器和載入失敗的項目，不含個人資料。', prefill: what => `無法載入${what}。`, close: '關閉',
-    write: '回報內容', hint: '請勿填寫姓名、電話或其他個人資料。', send: '送出', first: '請先寫一句說明。', notTaken: '尚未送出。請移除電子郵件、電話、密碼和連結。',
+    write: '回報內容', hint: '請勿填寫姓名、電話或其他個人資料。', send: '送出', first: '請先寫一句說明。', notTaken: '尚未送出。請移除電子郵件、電話、密碼和連結。', tooLong: n => `內容太長，無法一次送出，大約多了 ${n.toLocaleString('en')} 個字元。文字沒有被刪減：請縮短內容，或將其餘部分另外送出一則。`,
   },
 };
 const STYLE = `.care{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483640;box-sizing:border-box;width:min(520px,calc(100vw - 24px));padding:14px 16px;border-radius:var(--care-radius,8px);border:1px solid var(--care-line);background:var(--care-paper);color:var(--care-ink);box-shadow:0 8px 28px rgba(8,20,50,.18);font:500 15px/1.45 var(--care-font,system-ui),"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
@@ -100,7 +100,7 @@ export function createCare(win, { sender, language, look, report, write, nameOf 
       sent: () => [line(w.sent(state.count))],
       refused: () => [line(w.refused), more(hint), area(), row(press(w.copy, () => copy(sender.refused()?.note ?? '')), press(w.change, () => { const item = sender.refused(); if (!item) return settle(); if (report) return report(item.note, null, item.id); ask(item.note, null, item.id); }, true))],
       write: () => {
-        const field = el('textarea', { value: state.words, maxLength: 1900, readOnly: Boolean(state.busy), oninput: () => { state.words = field.value; } });
+        const field = el('textarea', { value: state.words, readOnly: Boolean(state.busy), oninput: () => { state.words = field.value; } });
         const label = el('label', {}, w.write, field);
         return [label, more(hint || w.hint), row(Object.assign(press(w.send, deliver, true), { disabled: Boolean(state.busy) }))];
       },
@@ -124,6 +124,7 @@ export function createCare(win, { sender, language, look, report, write, nameOf 
     if (state !== mine) return settle();
     if (answer?.state === 'sent') return show({ kind: 'sent', count: 1 });
     if (answer?.state === 'saved') return show({ kind: 'saved' });
+    if (answer?.state === 'tooLong') { hint = W().tooLong(answer.over); return draw(); }
     if (answer?.state === 'refused') { hint = W().notTaken; return draw(); }
     show({ kind: 'notKept', words });
   }

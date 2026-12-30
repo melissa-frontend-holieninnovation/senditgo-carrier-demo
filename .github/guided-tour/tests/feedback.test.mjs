@@ -195,7 +195,7 @@ test('refusals: email addresses, credentials and links are refused, and the leng
   for (const bad of ['mail me at a.b@example.com', 'see https://example.com', 'www.example.com', 'password=hunter2', 'Bearer abc']) assert.equal(refusal(bad), 'refused', bad);
   assert.equal(refusal('fine', 'x'.repeat(TEXT_MAX + 1)), 'tooLong');
   assert.equal(refusal('The Assign button is hidden behind the map', 'short'), '');
-  for (const locale of ['en', 'zh-TW']) for (const key of ['empty', 'refused', 'tooLong']) assert.equal(typeof WORDS[locale][key], 'string');
+  for (const locale of ['en', 'zh-TW']) { for (const key of ['empty', 'refused']) assert.equal(typeof WORDS[locale][key], 'string'); assert.match(WORDS[locale].tooLong(1234), /1,234/); }
 });
 
 test('one receiver address, in one file, and no key or token anywhere in the site code', () => {

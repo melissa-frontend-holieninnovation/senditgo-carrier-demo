@@ -1,14 +1,15 @@
 // Feedback on a running web page: several marks in one feedback, and one report for a whole task.
 // It looks and speaks like the Carrier demo's tool. It takes no pictures and reads no fields, only the names of the parts a person marks.
 import * as site from './site.js';
-import { createSender } from './send.js';
+import { createSender, tooMany } from './send.js';
 import { STYLE } from './style.js';
 import { NOTICE, detect, readFacts } from './facts.js';
 import { watchFaults } from './faults.js';
 import { createCare } from './care.js';
+import { createTip } from './tip.js';
 import { WHO_WORDS, createWho, fromLine, isTest, signed } from './who.js';
 import {
-  FLAG_MAX, MARKS_MAX, NOTE_MAX, REASONS, REFUSED, RESULTS, WORDS, composeNote, composeReport, localeOf, missedSteps, nameOfMark, nextNumber, refusal, reportFile, safeName, safePath, visit,
+  MARKS_MAX, REASONS, REFUSED, RESULTS, WORDS, clip, composeNote, composeReport, localeOf, missedSteps, nameOfMark, nextNumber, refusal, reportFile, safeName, safePath, visit,
 } from './core.js';
 
 // A site may also name its parts itself, add lines about a guided tour, and keep the panel clear of that tour: see the calls to `site.` below.
@@ -141,7 +142,7 @@ function selectorOf(node) {
 const kindOf = node => (node.matches('h1,h2,h3,h4') ? 'heading' : node.matches('button,summary,[role=button],[role=tab]') ? 'button' : node.matches('a') ? 'link'
   : node.matches('input,textarea,select,label') ? 'field' : node.matches('video') ? 'film' : node.matches('img') ? 'picture' : node.matches('p,li,dt,dd,figcaption') ? 'text' : 'part');
 /** A part's own words, never those of a form. */
-const nameOf = node => (site.partId || node.closest('form,[contenteditable],input,textarea,select') ? '' : safeName(node.getAttribute('aria-label') || node.getAttribute('alt') || (node.matches('video') ? '' : node.innerText)));
+const nameOf = (node, max) => (site.partId || node.closest('form,[contenteditable],input,textarea,select') ? '' : safeName(node.getAttribute('aria-label') || node.getAttribute('alt') || (node.matches('video') ? '' : node.innerText), max));
 const filmOf = node => (node?.currentSrc ? `${node.currentSrc.split('/').pop().split('?')[0]} at ${node.currentTime.toFixed(1)} s` : '');
 
 /** Scrolled out of a list or a drawer: the part is still there, but nobody can see it. */
@@ -168,7 +169,7 @@ function makeMark(kind, box, node, film) {
   const owner = node ?? doc.elementsFromPoint(box.x + (box.w ?? 0) / 2, box.y + (box.h ?? 0) / 2).find(at => !skipped(at) && opacity(at) >= 0.2) ?? null;
   const from = owner?.getBoundingClientRect();
   const mark = {
-    n: nextNumber(state.draft.marks), kind, text: node ? nameOf(node) : '', path, section: screen, at: Math.round(Math.min(1, scrollY / pageHeight()) * 1000) / 10, scroll: Math.round(scrollY), tall: Math.round(pageHeight()),
+    n: nextNumber(state.draft.marks), kind, text: node ? nameOf(node) : '', full: node ? nameOf(node, 400) : '', path, section: screen, at: Math.round(Math.min(1, scrollY / pageHeight()) * 1000) / 10, scroll: Math.round(scrollY), tall: Math.round(pageHeight()),
     x: Math.round(box.x), y: Math.round(box.y), ...(box.w ? { w: Math.round(box.w), h: Math.round(box.h) } : {}), window: `${innerWidth} x ${innerHeight}`,
     selector: node ? selectorOf(node) : '', anchor: owner ? selectorOf(owner) : '', dx: from ? box.x - from.left : box.x, dy: from ? box.y - from.top : box.y, film: filmOf(film ?? (node?.matches('video') ? node : null)), part: site.partId?.(node ?? owner) ?? '',
   };
@@ -184,7 +185,7 @@ const bar = h('div', { className: 'sgn-bar', 'data-undim': '' });
 const tab = button('', () => (panel.hidden ? open() : state.flow ? close() : shut()), { 'aria-expanded': 'false', 'aria-controls': 'sgn-panel' });
 bar.append(tab);
 const panel = h('div', { className: 'sgn-panel', id: 'sgn-panel', hidden: true, role: 'dialog', 'aria-labelledby': 'sgn-title', 'data-lenis-prevent': '', 'data-undim': '' });
-const note = h('textarea', { id: 'sgn-note', rows: 3, autocomplete: 'off', oninput: () => { bind(); state.draft.text = note.value; reset(); save(); } });
+const note = h('textarea', { id: 'sgn-note', rows: 3, autocomplete: 'off', oninput: () => { bind(); state.draft.text = note.value; reset(); save(); if (note.value.length > 15_000) warn(); } });
 /** While a flow runs and the panel is away: where the reader is, what is in the report, and how to go on. */
 const strip = h('section', { className: 'sgn-walk', hidden: true, 'data-undim': '' });
 const status = h('p', { className: 'sgn-status', role: 'status' });
@@ -215,6 +216,8 @@ const doneButton = button('', () => stopMarking(), { className: 'sgn-btn sgn-btn
 const tool = h('div', { className: 'sgn-tool', 'data-undim': '' }, count, hint, undoButton, doneButton);
 const layer = h('div', { className: 'sgn-layer', hidden: true, tabIndex: 0, role: 'application', 'aria-describedby': 'sgn-keys' }, keys, outline, cross, tool);
 root.append(h('style', { textContent: STYLE }), pins, bar, strip, panel, layer, live);
+/** Every line that can be cut shows all of it: hover, keyboard focus or a tap. */
+const tip = createTip(root);
 
 let view = 'single'; // single, choose, walk, report
 let step = -1; // the step the reader stands at, in a running flow
@@ -258,6 +261,11 @@ function say(key, ...args) {
   status.textContent = typeof word === 'function' ? word(...args) : word;
   if (key) status.scrollIntoView({ block: 'nearest' });
 }
+/** Said while typing, so that nobody writes on for nothing. The text itself is never cut. */
+function warn() {
+  const over = excess();
+  if (over) say('tooLong', over);
+}
 function reset() {
   attempt += 1;
   retry = false;
@@ -293,25 +301,37 @@ function close(focus = true) {
   beside = returnTo = null;
 }
 
+/** In the list a part has its whole name. What is sent keeps the short one. */
+const wholeName = mark => nameOfMark({ ...mark, text: mark.full || mark.text }, W());
 const marksList = () => {
   const { marks } = state.draft;
   const w = W();
   if (!marks.length) return h('p', { className: 'sgn-q', textContent: w.markedWhole });
   return h('ol', { className: 'sgn-list' }, ...marks.map(mark => h('li', {},
     h('span', { className: 'sgn-num', textContent: mark.n }),
-    button(nameOfMark(mark, w), () => goTo(mark), { className: 'sgn-btn sgn-go', 'aria-label': `${w.goTo(mark.n)}: ${nameOfMark(mark, w)}` }),
+    button(wholeName(mark), () => goTo(mark), { className: 'sgn-btn sgn-go', 'aria-label': `${w.goTo(mark.n)}: ${wholeName(mark)}`, 'data-tip': '' }),
     button('×', () => { removeMark(mark); panel.querySelector('#sgn-note')?.focus({ preventScroll: true }); }, { className: 'sgn-btn sgn-x', 'aria-label': w.remove(mark.n) }))));
 };
 const choices = (label, entries, chosen, pick) => h('div', { className: 'sgn-row', role: 'group', 'aria-label': label },
   ...entries.map(([value, text]) => button(text, () => { pick(value); reset(); save(); render(value); }, { 'aria-pressed': String(value === chosen), 'data-v': String(value) })));
 
+/** The three answers of a step in the report, all in sight. A press changes only this row. */
+const resultRow = (item, label) => {
+  const row = h('div', { className: 'sgn-row', role: 'group', 'aria-label': label }, ...RESULTS.map(value => button(W().results[value], () => {
+    setResult(item, value);
+    reset();
+    save();
+    for (const other of row.children) other.setAttribute('aria-pressed', String(other.dataset.result === value));
+  }, { 'aria-pressed': String(value === item.result), 'data-result': value })));
+  return row;
+};
 /** A flag about the way between two steps is listed where the reader wrote it: at the step the way led to. */
 const shownAt = flag => flag.toStepId ?? flag.stepId;
 const flagRow = (flag) => {
   const w = W();
   const nth = id => state.flow.steps.findIndex(item => item.id === id) + 1;
   return h('li', { className: 'sgn-flag' }, h('span', { textContent: `F${flag.number}`, style: 'font-weight:700' }),
-    h('span', { textContent: `${flag.toStepId ? `${nth(flag.stepId)} → ${nth(flag.toStepId)}, ${w.reasons[flag.reason]}: ` : ''}${flag.note}${flag.marks.length ? ` (${w.count(flag.marks.length)})` : ''}` }),
+    h('span', { textContent: `${flag.toStepId ? `${nth(flag.stepId)} → ${nth(flag.toStepId)}, ${w.reasons[flag.reason]}: ` : ''}${flag.note}${flag.marks.length ? ` (${w.count(flag.marks.length)})` : ''}`, 'data-tip': '' }),
     button('×', () => removeFlag(flag), { className: 'sgn-btn sgn-x', 'aria-label': w.removeFlag(flag.number) }));
 };
 /** The guides of this product, the new ones first. A site names them in site.js: { name, goal, isNew, start } or { name, goal, isNew, href }. */
@@ -342,7 +362,7 @@ function drawStrip() {
   const had = strip.contains(doc.activeElement) ? doc.activeElement.dataset.sgn : '';
   strip.setAttribute('aria-label', flow.name);
   strip.replaceChildren(
-    h('div', { className: 'sgn-top' }, h('b', { textContent: w.walk(step + 1, at.screen) }), button('×', () => { shut(); tab.focus({ preventScroll: true }); }, { className: 'sgn-btn sgn-x', 'aria-label': w.hide, title: w.hide, 'data-sgn': 'hide' })),
+    h('div', { className: 'sgn-top' }, h('b', { textContent: w.walk(step + 1, at.screen), 'data-tip': '' }), button('×', () => { shut(); tab.focus({ preventScroll: true }); }, { className: 'sgn-btn sgn-x', 'aria-label': w.hide, title: w.hide, 'data-sgn': 'hide' })),
     ...(goal && flow.steps.length === 1 && !flow.flags.length && !waiting ? [h('p', { className: 'sgn-goalline', textContent: goal })] : []),
     h('p', { className: 'sgn-q', role: 'status', textContent: line }),
     h('div', { className: 'sgn-act' }, button(waiting ? w.goOnFlag : w.flagHere, () => open(), { className: 'sgn-btn sgn-btn--solid', 'data-sgn': 'flag' }), button(w.finish, () => { open(); finish(); }, { 'data-sgn': 'finish' })));
@@ -358,7 +378,6 @@ function render(focus) {
   root.lang = locale();
   root.dataset.theme = theme();
   tab.textContent = flow && step >= 0 ? w.tabStep(step + 1) : w.tab;
-  note.maxLength = flow ? FLAG_MAX : NOTE_MAX;
   note.placeholder = w.placeholder;
   if (note.value !== draft.text) note.value = draft.text;
   drawStrip();
@@ -418,10 +437,9 @@ function render(focus) {
     const missed = missedSteps(flow, FLOWS);
     parts = [title(`${w.report} · ${flow.name}`), h('p', { className: 'sgn-q', style: 'margin:0 0 8px', textContent: w.steps(flow.steps.length, flow.flags.length) }),
       h('ol', { className: 'sgn-list' }, ...flow.steps.flatMap((item, index) => [
-        h('li', {}, h('span', { className: 'sgn-num', textContent: index + 1 }), h('span', { textContent: item.screen, style: 'flex:1' }),
-          h('select', { 'aria-label': `${w.walk(index + 1, item.screen)}. ${w.result}`, onchange: (event) => { setResult(item, event.target.value); reset(); save(); } },
-            ...RESULTS.map(value => h('option', { value, textContent: w.results[value], selected: value === item.result }))),
-          flow.steps.length > 1 && !flow.flags.some(flag => flag.stepId === item.id || flag.toStepId === item.id) && button('×', () => removeStep(index), { className: 'sgn-btn sgn-x', 'aria-label': w.removeStep(index + 1) })),
+        h('li', { className: 'sgn-step' }, h('span', { className: 'sgn-num', textContent: index + 1 }), h('span', { textContent: item.screen, style: 'flex:1;min-width:0;overflow-wrap:anywhere' }),
+          flow.steps.length > 1 && !flow.flags.some(flag => flag.stepId === item.id || flag.toStepId === item.id) && button('×', () => removeStep(index), { className: 'sgn-btn sgn-x', 'aria-label': w.removeStep(index + 1) }),
+          resultRow(item, `${w.walk(index + 1, item.screen)}. ${w.result}`)),
         ...flow.flags.filter(flag => shownAt(flag) === item.id).map(flagRow),
       ])),
       missed.length ? h('p', { className: 'sgn-q', textContent: w.missed(missed.join(', ')) }) : null,
@@ -468,6 +486,7 @@ function position() {
   strip.style.bottom = `${small ? low : Math.max(20, taken + 12)}px`;
   tool.style.bottom = `${taken + (small ? 12 : 20)}px`;
   if (site.obstacles && !small) keepClear(site.obstacles(), low);
+  tip.settle();
 }
 /** Beside a guided tour's card, never on it or on the control it points at: the tallest free place, nearest first. */
 function keepClear(boxes, low) {
@@ -796,7 +815,9 @@ function addFlag(quiet = false) {
   const { flow, draft } = state;
   const index = flagAt();
   const between = draft.between && index > 0;
-  const why = refusal(draft.text, draft.text, FLAG_MAX);
+  const why = refusal(draft.text);
+  const over = why ? 0 : excess();
+  if (over) { say('tooLong', over); note.focus({ preventScroll: true }); return false; }
   if (why) { say(why); note.focus({ preventScroll: true }); return false; }
   if (between && !draft.reason) { say('pick'); return false; }
   const item = flow.steps[between ? index - 1 : index];
@@ -821,7 +842,7 @@ function finish() {
   reset();
   render();
   panel.scrollTop = 0;
-  panel.querySelector('select')?.focus({ preventScroll: true });
+  panel.querySelector('[data-result][aria-pressed=true]')?.focus({ preventScroll: true });
 }
 function removeStep(index) {
   const [gone] = state.flow.steps.splice(index, 1);
@@ -877,9 +898,28 @@ setInterval(() => {
 
 // ---------------------------------------------------------------- sending
 
+/** What goes to the receiver. All words of a flow are in its text, so its note is only the beginning of them and becomes the title. */
+function bodyOf(kind, person, typed, flow, facts, about = context()) {
+  const lined = { ...about, lines: [...(isTest(typed) ? [] : [fromLine(person)]), ...(about.lines ?? [])] };
+  const flags = flow?.flags.map(flag => flag.note).join(' / ');
+  return {
+    kind, text: kind === 'flow' ? composeReport(flow, lined, FLOWS) : composeNote(lined, state.draft.marks, signed(person, typed)), facts, ...(found ? { fault: found } : {}), page: about.page, language: about.language, marks: state.draft.marks,
+    tourStep: site.tourStep?.() ?? '',
+    note: signed(person, kind === 'flow' ? clip(`${flow.name}${flags ? `: ${flags}` : ''}`, 1000) : typed), section: kind === 'flow' ? '' : about.section,
+    reason: kind === 'flow' ? [...new Set(flow.flags.map(flag => WORDS.en.reasons[flag.reason]).filter(Boolean))].join(', ') : '',
+  };
+}
+/** How many characters are too many, with the flag that is being written and room for the browser's facts. */
+function excess() {
+  const { flow, draft } = state;
+  const person = who.person() ?? { name: 'x'.repeat(30), how: 'typed' };
+  if (!flow) return tooMany(bodyOf('note', person, note.value.trim(), null, null), 3000);
+  const writing = { number: 999, stepId: flow.steps[flagAt()]?.id, note: draft.text.trim(), marks: draft.marks };
+  return tooMany(bodyOf('flow', person, '', { ...flow, flags: [...flow.flags, writing] }, null), 3000);
+}
 async function submit(kind) {
   if (busy) return;
-  const { draft, flow } = state;
+  const { flow } = state;
   const about = context();
   const typed = note.value.trim();
   // What may not be sent is said first, then who writes.
@@ -887,12 +927,13 @@ async function submit(kind) {
   if (early) { say(early); note.focus({ preventScroll: true }); return; }
   const person = named(typed || flow?.name || '');
   if (person === false) return;
-  const from = isTest(typed) ? [] : [fromLine(person)];
-  const lined = { ...about, lines: [...from, ...(about.lines ?? [])] };
-  const text = kind === 'flow' ? composeReport(flow, lined, FLOWS) : composeNote(lined, draft.marks, signed(person, typed));
-  const why = refusal(kind === 'flow' ? flow.name : typed, text) || (REFUSED.test(text.replaceAll('\n', ' ')) ? 'refused' : '');
+  // The words are fixed here, at the press: what is typed while the browser answers is not sent with them.
+  const body = bodyOf(kind, person, typed, flow, null, about);
+  const { text } = body;
+  const over = tooMany(body);
+  if (over) { say('tooLong', over); if (kind === 'note') note.focus({ preventScroll: true }); return; }
+  const why = refusal(kind === 'flow' ? flow.name : typed) || (REFUSED.test(text.replaceAll('\n', ' ')) ? 'refused' : '');
   if (why) { say(why); if (kind === 'note') note.focus({ preventScroll: true }); return; }
-  const flags = flow?.flags.map(flag => flag.note).join(' / ');
   const mine = (attempt += 1);
   busy = true;
   retry = false;
@@ -900,14 +941,7 @@ async function submit(kind) {
   say('saving');
   let answer;
   try {
-    // The words are fixed above, at the press: what is typed while the browser answers is not sent with them.
-    const facts = await factsNow().catch(() => null);
-    answer = await outbox.send({
-      kind, text, facts, ...(found ? { fault: found } : {}), page: about.page, language: about.language, marks: draft.marks,
-      tourStep: site.tourStep?.() ?? '',
-      note: signed(person, kind === 'flow' ? `${flow.name}${flags ? `: ${flags}` : ''}` : typed), section: kind === 'flow' ? '' : about.section,
-      reason: kind === 'flow' ? [...new Set(flow.flags.map(flag => WORDS.en.reasons[flag.reason]).filter(Boolean))].join(', ') : '',
-    });
+    answer = await outbox.send({ ...body, facts: await factsNow().catch(() => null) });
   } catch { /* nothing arrived: the feedback stays and can be sent again */ }
   busy = false;
   const away = answer?.state === 'sent' || answer?.state === 'saved';
@@ -923,7 +957,7 @@ async function submit(kind) {
     drawPins();
   } else retry = true;
   render();
-  say({ sent: 'sent', saved: 'saved', refused: 'notTaken' }[answer?.state] ?? 'failed', answer?.receipt);
+  say({ sent: 'sent', saved: 'saved', refused: 'notTaken', tooLong: 'tooLong' }[answer?.state] ?? 'failed', answer?.over ?? answer?.receipt);
 }
 function saveFile() {
   const file = new Blob([JSON.stringify(reportFile(state.flow, context(), FLOWS), null, 2)], { type: 'application/json' });
