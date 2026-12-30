@@ -33,6 +33,8 @@ assert(base.pathname.endsWith('/'), 'The Pages base URL must end with a slash.')
 const only = flag('tours', '') ? flag('tours').split(',') : null;
 const langs = flag('langs', 'en,zh-TW').split(',');
 const themes = flag('themes', 'light,dark').split(',');
+/** Only the guides themselves, without the checks of the first window and the feedback: for more sizes and colours. */
+const walksOnly = argv.includes('--walks-only');
 const width = Number(flag('width', '1440'));
 const height = Number(flag('height', '900'));
 const shots = flag('shots', '');
@@ -1090,13 +1092,15 @@ try {
     for (const lang of langs) for (const theme of themes) results.push(await walk(browser, tour, lang, theme));
   if (width >= 1024 && (!only || ['replan-orders', 'change-driver', 'express-dispatch'].some((id) => only.includes(id))))
     results.push(await replanBranches(browser));
-  results.push(await persistentFeedback(browser));
-  results.push(await directDelivery(browser));
-  results.push(await phoneFeedback(browser));
-  for (const theme of themes) results.push(await tourFeedback(browser, theme));
-  for (const theme of themes) results.push(await guidesCheck(browser, theme));
-  if (!only || ['order-status', 'roster'].some((id) => only.includes(id))) results.push(await optionalToolKeepsClear(browser));
-  if (!PUBLIC_LOCALES.includes('zh-TW')) results.push(await publicLanguage(browser));
+  if (!walksOnly) {
+    results.push(await persistentFeedback(browser));
+    results.push(await directDelivery(browser));
+    results.push(await phoneFeedback(browser));
+    for (const theme of themes) results.push(await tourFeedback(browser, theme));
+    for (const theme of themes) results.push(await guidesCheck(browser, theme));
+    if (!only || ['order-status', 'roster'].some((id) => only.includes(id))) results.push(await optionalToolKeepsClear(browser));
+    if (!PUBLIC_LOCALES.includes('zh-TW')) results.push(await publicLanguage(browser));
+  }
 } finally {
   await browser.close();
 }
