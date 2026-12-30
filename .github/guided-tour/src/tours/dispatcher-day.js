@@ -68,7 +68,7 @@ export const dispatcherDay = {
           labelZh: '未分配訂單',
           kind: 'hotspot',
           side: 'bottom',
-          text: 'Select **Unallocated Orders** to open them in Order Management. Home only shows them; it changes no Orders.',
+          text: 'Select **Unallocated Orders** to open them in Order Management. Home only shows them and changes nothing.',
           textZh: '點選 **未分配訂單**，在訂單管理中開啟。首頁只顯示，不會變更任何訂單。',
         },
         {
@@ -189,7 +189,7 @@ export const dispatcherDay = {
           labelZh: '未分配訂單',
           kind: 'callout',
           side: 'right',
-          text: "**Unallocated Orders** shows how many orders still need a run. Select Next to continue without assigning any.",
+          text: "**Unallocated Orders** shows how many orders still need a Run Sheet. Select Next to continue without assigning any.",
           textZh: "**未分配訂單**顯示尚未排入運送計劃的訂單筆數。點選「下一步」繼續，不會指派訂單。",
         },
         {
@@ -222,7 +222,7 @@ export const dispatcherDay = {
           label: 'Run Sheets',
           labelZh: '運送計劃',
           kind: 'hotspot',
-          text: 'Open **Run Sheets** to look up a driver and their run, if they have one.',
+          text: 'Open **Run Sheets** to look up a driver and their Run Sheet, if they have one.',
           textZh: '開啟 **運送計劃**，查詢司機與目前的計劃。',
         },
       ],
@@ -238,7 +238,7 @@ export const dispatcherDay = {
           label: 'Show',
           labelZh: '顯示',
           kind: 'callout',
-          text: "**Scheduled** and **Completed** describe runs. **Free** describes a driver, not a delivery stage.",
+          text: "**Scheduled** and **Completed** describe Run Sheets. **Free** describes a driver, not a delivery stage.",
           textZh: "**Scheduled**（已排程）和 **Completed**（已完成）是運送計劃的狀態。**Free**（空檔）指的是司機，不是配送進度。",
         },
         {
@@ -246,7 +246,7 @@ export const dispatcherDay = {
           label: 'a driver row',
           labelZh: '司機列',
           kind: 'callout',
-          text: "Each row shows one driver and their current, upcoming or most recent run, if any.",
+          text: "Each row shows one driver and their current, upcoming or most recent Run Sheet, if any.",
           textZh: "每列代表一位司機，並列出目前、即將開始或最近完成的運送計劃。",
         },
       ],
@@ -278,7 +278,7 @@ export const dispatcherDay = {
           label: 'In Transit',
           labelZh: '配送中',
           kind: 'callout',
-          text: "**In Transit** filters the list to orders on the road. After the tour, select it once to filter and again to clear.",
+          text: "After the tour, select **In Transit** once to see orders on the road. Select it again to clear the filter.",
           textZh: "**運送中**只會列出正在配送的訂單。導覽結束後，點選一次即可篩選，再點一次即可清除。",
         },
         {
@@ -305,6 +305,6 @@ export const dispatcherDay = {
     title: "That's a dispatcher's day",
     titleZh: '調度員的一天導覽完成',
     textZh: '你已看過路線規劃、訂單指派、運送計劃與配送查詢。練習只會改變這個瀏覽器中的展示資料。',
-    text: 'You have seen where regions are planned, Orders are assigned, runs are followed and deliveries are checked. Explore freely: this demo changes no real data.',
+    text: 'You’ve seen where regions are planned, orders are assigned, Run Sheets are followed and deliveries are checked. This demo changes no real data.',
   },
 };

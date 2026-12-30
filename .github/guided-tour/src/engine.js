@@ -54,7 +54,7 @@ export const TEXT = {
   stepLabel: (step, total) => `Tour step ${step} of ${total}`,
   lostTitle: (label) => `Can't find ${label} on this screen`,
   lostBody: 'The tour is waiting for it. Bring it back, or leave the tour.',
-  lostHiddenBody: 'It is on the page but out of view. Show it, or leave the tour.',
+  lostHiddenBody: 'It’s on the page but out of view. Show it, or leave the tour.',
   reveal: 'Show it',
   wrongPage: (page) => `This step is on the ${page} page.`,
   goTo: (page) => `Go to ${page}`,
@@ -132,7 +132,7 @@ const ROLE_OF = {
   'os-open-runsheet': 'Run Sheet',
   'om-overview-plan': 'Run Sheet',
   'os-row': 'Order row',
-  'om-replan-run-card': 'Run card',
+  'om-replan-run-card': 'Run Sheet card',
   'rs-order-items': 'Order items',
 };
 /** A step's title as it may leave the page: its reviewed label, or the role of its control when the label is personal. */
@@ -636,7 +636,7 @@ export function createTourRunner({
           practice.target = '_blank';
           practice.rel = 'noopener';
           practice.textContent = step.practiceTask === 'transfer'
-            ? (state.locale === 'zh-TW' ? '開啟 Sophie 的運送計劃 48214 ↗' : 'Open Sophie’s run 48214 ↗')
+            ? (state.locale === 'zh-TW' ? '開啟 Sophie 的運送計劃 48214 ↗' : 'Open Sophie’s Run Sheet 48214 ↗')
             : (state.locale === 'zh-TW' ? '開啟訂單管理地圖 ↗' : 'Open the Order Management map ↗');
           tip.querySelector('.sgt-tip__foot').before(practice);
         }
