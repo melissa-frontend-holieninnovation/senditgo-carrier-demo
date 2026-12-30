@@ -955,7 +955,7 @@ async function guidesCheck(browser, theme) {
     await page.locator('[data-testid="account-button"]').click();
     await page.locator('[data-sgt-guides="open"]').click();
     const savedLine = await page.locator('[data-sgg="saved"]').innerText();
-    if (!/^Not saved/.test(savedLine)) problems.push(`with storage refused the list says "${savedLine}"`);
+    if (!/^Progress wasn’t saved/.test(savedLine)) problems.push(`with storage refused the list says "${savedLine}"`);
     await context.close();
 
     // A card starts its own guide, and Show Me What's New the first of the three.
