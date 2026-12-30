@@ -791,7 +791,7 @@
 }
 
 /* The one box of all our web guides (31 December 2026): white, "Guide only" and "3 of 17" on top, Skip on the left, Back and Next on the right.
-   The same look as handoffs one-feedback-30/package/guide/style.js. Dark pages keep their own surface. */
+   The same look in every product. Dark pages keep their own surface. */
 .sgt-tip { width: 380px; max-width: min(380px, calc(100vw - 24px)); padding: 16px; border: 1px solid var(--color-border-subtle, #c9d6ea); border-radius: 10px; background: var(--sgt-surface); color: var(--sgt-text); box-shadow: 0 12px 32px rgba(3, 10, 28, .35); font-size: 14px; line-height: 1.5; }
 .sgt-tip:focus-visible { outline-color: var(--color-focus, #7db9ff); }
 .sgt-tip:not(.sgt-tip--main) { width: max-content; max-width: min(300px, calc(100vw - 24px)); padding: 12px 14px; }

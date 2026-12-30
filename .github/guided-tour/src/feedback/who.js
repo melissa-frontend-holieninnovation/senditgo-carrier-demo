@@ -1,5 +1,5 @@
 // Who wrote a feedback, in a word people can read. The same file runs on every page with a Feedback button.
-// A personal link ends in ?from=Sherl. Without one the form asks for the name once. Either way the person sees the name before sending and can correct it.
+// A personal link ends in ?from=Alex. Without one the form asks for the name once. Either way the person sees the name before sending and can correct it.
 import { of } from './texts/index.js';
 // Without the name of a product: whoever said it once on one of our pages is not asked again on the next one at the same address.
 const KEY = 'sgn-who-1';

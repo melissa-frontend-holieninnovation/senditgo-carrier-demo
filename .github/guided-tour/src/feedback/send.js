@@ -1,4 +1,4 @@
-// Sends one feedback to the receiver, which files it as one row in Notion. No key is needed here and none is in the page.
+// Sends one feedback to the receiver, which files it as one row in our list. No key is needed here and none is in the page.
 // A feedback is written down in this browser before it is sent and forgotten when the receiver confirms its number.
 // Until then it goes again by itself, always under the same number, so it is never filed twice.
 import { ENDPOINT, SITE } from './site.js';
