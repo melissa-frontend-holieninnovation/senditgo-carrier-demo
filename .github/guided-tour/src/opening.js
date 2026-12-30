@@ -2,13 +2,14 @@
 // A plain script of its own, before everything else, so that it also speaks while the rest of a slow page is loading.
 (() => {
   const GIVE_UP = 20000;
+  const SHOWN_AT_LEAST = 500;
   const words = {
     en: { opening: 'Opening the guide…', waiting: 'The guide is waiting for this page…', failed: 'The guide did not open.', again: 'Try again' },
     'zh-TW': { opening: '正在開啟導覽…', waiting: '導覽正在等待這個畫面…', failed: '導覽沒有開啟。', again: '再試一次' },
   };
   let box = null;
   let timer = 0;
-  let later = 0;
+  let since = 0;
   function show(kind = 'opening', locale = 'en') {
     const W = words[locale] || words.en;
     if (!box) {
@@ -32,23 +33,24 @@
         box.append(again);
       }
     }
-    if (!box.isConnected) (document.body || document.documentElement).append(box);
-    clearTimeout(later);
+    if (!box.isConnected) {
+      since = Date.now();
+      (document.body || document.documentElement).append(box);
+    }
+    box.style.pointerEvents = kind === 'failed' ? 'auto' : 'none';
     clearTimeout(timer);
     // The page never came: say so, with a way on.
     if (kind === 'opening') timer = setTimeout(() => show('failed', locale), GIVE_UP);
   }
-  /** Only when the guide does not stand there in a moment, so that nothing flashes. */
-  function soon(kind, locale) {
-    clearTimeout(later);
-    if (!box?.isConnected) later = setTimeout(() => show(kind, locale), 300);
-  }
+  /** Long enough to be read: a line that comes and goes within a blink is a flicker. */
   function hide() {
-    clearTimeout(later);
     clearTimeout(timer);
-    box?.remove();
+    if (!box?.isConnected) return;
+    const left = SHOWN_AT_LEAST - (Date.now() - since);
+    if (left > 0) timer = setTimeout(() => box.remove(), left);
+    else box.remove();
   }
-  window.__sgtOpening = { show, soon, hide, showing: () => Boolean(box?.isConnected) };
+  window.__sgtOpening = { show, hide, showing: () => Boolean(box?.isConnected) };
   try {
     if (new URLSearchParams(window.location.search).get('tour')) show();
   } catch {

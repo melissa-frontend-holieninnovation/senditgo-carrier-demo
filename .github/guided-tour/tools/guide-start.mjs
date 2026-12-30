@@ -14,7 +14,7 @@ const load = createRequire(process.env.PLAYWRIGHT_FROM || import.meta.url);
 let playwright;
 try { playwright = load('playwright'); } catch { playwright = load('playwright-core'); }
 if (shots) mkdirSync(shots, { recursive: true });
-const browser = await playwright.chromium.launch({ headless: true, ...(process.env.CHROME ? { channel: process.env.CHROME } : {}) });
+const browser = await playwright.chromium.launch({ headless: true, args: (process.env.CHROME_ARGS || '').split(' ').filter(Boolean), ...(process.env.CHROME ? { channel: process.env.CHROME } : {}) });
 let bad = 0;
 const check = (name, good, more = '') => { if (!good) bad += 1; console.log(`${good ? 'ok  ' : 'FAIL'} ${name}${more ? ` · ${more}` : ''}`); };
 

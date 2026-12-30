@@ -450,6 +450,7 @@ export function createTourRunner({
     doc.addEventListener('keydown', onKeydown, true);
     doc.addEventListener('click', onClick, true);
     doc.addEventListener('pointerdown', onVisitorInput, true);
+    doc.addEventListener('focusin', onFocusTaken, true);
     if (win.MutationObserver) {
       state.langWatch = new win.MutationObserver(relocalise);
       state.langWatch.observe(doc.documentElement, {
@@ -1007,7 +1008,8 @@ export function createTourRunner({
   function tick(now) {
     if (!state) return;
     state.frame = win.requestAnimationFrame(tick);
-    const passed = Math.min(FRAME_MS, Math.max(0, now - (state.lastTick ?? now)));
+    const gone = Math.max(0, now - (state.lastTick ?? now));
+    const passed = Math.min(FRAME_MS, gone);
     state.lastTick = now;
     if (!ready()) return;
     if (state.root.style.visibility) state.root.style.visibility = '';
@@ -1053,8 +1055,8 @@ export function createTourRunner({
     if (inView && state.phase === 'waiting') {
       const place = [main.rect.left, main.rect.top, main.rect.width, main.rect.height].map(Math.round).join();
       if (!state.still) state.still = { place, stood: 0, all: 0 };
-      state.still.all += passed;
-      state.still.stood = state.still.place === place ? state.still.stood + passed : 0;
+      state.still.all += gone;
+      state.still.stood = state.still.place === place ? state.still.stood + gone : 0;
       state.still.place = place;
       if (state.still.stood < STILL_MS && state.still.all < STILL_AT_MOST_MS) return;
     }
@@ -1239,6 +1241,15 @@ export function createTourRunner({
     }, 0);
   }
 
+  /** A dialog of the app that is closing hands the focus back to the page: the step takes it again at once, not a frame later. */
+  function onFocusTaken(event) {
+    if (!state?.focused || state.visitorActed || state.phase !== 'step' || Date.now() - state.focusedAt > REFOCUS_WITHIN_MS) return;
+    const wanted = state.focusTarget;
+    if (!wanted?.isConnected || event.target === wanted || state.root.contains(event.target) || Date.now() - (state.tookBack || 0) < 50) return;
+    state.tookBack = Date.now();
+    wanted.focus({ preventScroll: true });
+  }
+
   /** Any press or click of the visitor's own: the step stops taking the focus back. */
   function onVisitorInput() {
     if (state) state.visitorActed = true;
@@ -1259,6 +1270,7 @@ export function createTourRunner({
     doc.removeEventListener('keydown', onKeydown, true);
     doc.removeEventListener('click', onClick, true);
     doc.removeEventListener('pointerdown', onVisitorInput, true);
+    doc.removeEventListener('focusin', onFocusTaken, true);
     finished.unguard();
     finished.root.remove();
     freezeDemoClock(win, false);
@@ -1313,7 +1325,7 @@ export function createTourRunner({
     );
     mount();
     if (!ready()) state.root.style.visibility = 'hidden';
-    win.__sgtOpening?.soon('opening', locale()); // a step that stands at once needs no such line
+    opening('opening');
     show(stepNumber - 1);
     return true;
   }
