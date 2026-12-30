@@ -195,7 +195,7 @@ test('storage that cannot write: no welcome nagging, and the list says progress 
   assert.equal(canKeepProgress(readonly), false);
   assert.equal(welcomeAnswered(readonly), true);
   assert.equal(canKeepProgress(browser()), true);
-  assert.equal(GUIDE_WORDS.en.notSaved, 'Not saved: this browser does not let the page keep it');
+  assert.equal(GUIDE_WORDS.en.notSaved, 'Progress wasn’t saved. This browser won’t let the page store it.');
   assert.ok(GUIDE_WORDS['zh-TW'].notSaved);
 });
 

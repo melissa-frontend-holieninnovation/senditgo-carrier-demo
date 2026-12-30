@@ -38,10 +38,10 @@ const picked = (uid) => `${pick(uid)}:has(input[aria-checked="true"])`;
 export function byDriverAutoAssign(at, { clearId = 'auto-driver-clear', after } = {}) {
   const noTicks = after
     ? { action: 'continue', nextStep: after,
-        message: 'This role cannot select drivers on the week board, so By driver Auto-Assign is not here. Continue to the next step.',
+        message: 'This role cannot select drivers on the weekly roster, so Auto-Assign is unavailable in By driver. Continue to the next step.',
         messageZh: '這個角色無法在週班表上選取司機，所以沒有依司機的自動指派。請繼續下一步。' }
     : { action: 'finish',
-        message: 'This role cannot select drivers on the week board, so By driver Auto-Assign is not here. The roster has not changed.',
+        message: 'This role cannot select drivers on the weekly roster, so Auto-Assign is unavailable in By driver. The roster has not changed.',
         messageZh: '這個角色無法在週班表上選取司機，所以沒有依司機的自動指派。班表沒有變更。' };
   return [
     {
@@ -119,7 +119,7 @@ export function byDriverAutoAssign(at, { clearId = 'auto-driver-clear', after } 
           labelZh: '略過',
           kind: 'callout',
           side: 'left',
-          text: '**Skipped** days say why, for example a shift the driver already has.',
+          text: '**Skipped** shows why each day was skipped. For example, the driver may already have a shift that day.',
           textZh: '**略過** 的日期會說明原因，例如司機當天已有班別。',
         },
         {
@@ -186,7 +186,7 @@ export const roster = {
           labelZh: '本週',
           kind: 'callout',
           side: 'top',
-          text: 'Today, **Free** means no run sheet and **On duty** means there is one. On other days, **Available** can include drivers who already have a run.',
+          text: 'Today, **Free** means no Run Sheet and **On duty** means there is one. On other days, **Available** can include drivers who already have a Run Sheet.',
           textZh: '今天的 **空閒** 表示尚無運送計劃，**值勤** 表示已有運送計劃。其他日期列在 **可排班** 的司機，也可能已有運送計劃。',
         },
         {
@@ -209,7 +209,7 @@ export const roster = {
           label: 'Roster view',
           labelZh: 'Roster view（排班檢視）',
           kind: 'callout',
-          text: "Select Next for **By driver**, or open the Auto-Assign guide below for **By shift**.",
+          text: "Select Next for **By driver**. For **By shift**, open the Auto-Assign guide below.",
           textZh: "點選「下一步」練習 **依司機**排班，或開啟下方的 **依班別**自動指派導覽。",
         },
       ],
@@ -410,7 +410,7 @@ export const roster = {
       advanceOn: 'click',
       unavailable: {
         when: EDITOR,
-        message: 'No whole shift has a day to untick right now. Continue to the selection.',
+        message: 'No fully selected shift has a day you can untick. Continue to review the selection.',
         messageZh: '目前沒有可取消個別日期的完整班次。請繼續查看選取狀態。',
         action: 'continue',
         nextStep: 'partial',
@@ -466,7 +466,7 @@ export const roster = {
           labelZh: 'Save（儲存）',
           kind: 'callout',
           side: 'top',
-          text: 'Save applies eligible days. To discard the draft instead, choose Next and Cancel.',
+          text: 'Save applies the eligible days. To discard the draft instead, choose Next and then Cancel.',
           textZh: '按 Save 儲存可排班的日期。若要捨棄草稿，請按「下一步」，再按 Cancel。',
         },
       ],
@@ -550,7 +550,7 @@ export const roster = {
           labelZh: '新增請假',
           kind: 'callout',
           side: 'left',
-          text: '**Create Leave** opens a form for a driver’s days off. The booking appears after it’s saved.',
+          text: '**Create Leave** opens a form for a driver’s leave. The booking appears after it’s saved.',
           textZh: '**新增請假**會開啟司機休假表單，儲存後才會出現這筆紀錄。',
         },
         {
