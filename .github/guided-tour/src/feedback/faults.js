@@ -54,6 +54,11 @@ export function watchFaults(win, { send, about, newId, told = () => {}, root = '
     waiting.push(item); // once more when the connection comes back, while this page is open
   }
   win.addEventListener('online', () => { for (const item of waiting.splice(0)) void send(item.fault, item.facts, item.id).catch(() => {}); });
+  /** The version of the page can come a moment later than its first fault. */
+  async function facts() {
+    for (let i = 0; i < 10 && !about().version; i++) await new Promise(done => win.setTimeout(done, 300));
+    return readFacts(win, about()).catch(() => null);
+  }
   async function found(raw) {
     // The name is checked here, where the whole address is known. Without a connection everything fails: that is not the page's fault.
     const fault = cleanFault({ ...raw, where: raw.where ? placeOf(raw.where, win.location.href) : '' });
@@ -62,7 +67,7 @@ export function watchFaults(win, { send, about, newId, told = () => {}, root = '
     if (known.has(key)) return false;
     known.add(key);
     const shown = told(fault);
-    if (known.size <= MOST) void readFacts(win, about()).catch(() => null).then(facts => deliver({ id: newId(), fault, facts }));
+    if (known.size <= MOST) void facts().then(all => deliver({ id: newId(), fault, facts: all }));
     return shown;
   }
   win.addEventListener('error', (event) => {
@@ -72,7 +77,8 @@ export function watchFaults(win, { send, about, newId, told = () => {}, root = '
       if (typeof address !== 'string' || !address || !ours(address)) return;
       if (/^(?:SCRIPT|LINK)$/.test(node.tagName)) void found({ what: 'script', where: address });
       else if (/^(?:IMG|VIDEO|SOURCE|AUDIO)$/.test(node.tagName)) void found({ what: 'picture', where: address });
-    } else if (event.filename && ours(event.filename)) void found({ what: 'error', name: event.error?.name, where: event.filename, line: `${event.lineno}:${event.colno}` });
+    // A notice of the browser itself, such as one about a size that was measured twice, has no error and no line: nothing of ours is broken.
+    } else if (event.error && event.lineno > 0 && event.filename && ours(event.filename)) void found({ what: 'error', name: event.error?.name, where: event.filename, line: `${event.lineno}:${event.colno}` });
   }, true);
   win.addEventListener('unhandledrejection', ({ reason }) => {
     const text = String(reason?.message ?? ''), part = /dynamically imported module:? (\S+)/i.exec(text);
