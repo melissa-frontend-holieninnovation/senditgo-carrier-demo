@@ -218,10 +218,20 @@ bar.append(tab);
 const REACH = 48;
 const CONTROL = 'a[href],button,input,select,textarea,label,summary,video,audio,iframe,canvas,[role="button"],[role="link"],[role="tab"],[role="checkbox"],[role="radio"],[role="switch"],[role="option"],[role^="menuitem"],[onclick],[contenteditable],[draggable="true"]';
 let touched = null;
+/** What takes a press at this place: a control, or the whole part that shows a hand. */
+const pressable = (node) => {
+  const control = node.closest(CONTROL);
+  if (control) return control;
+  let at = null;
+  for (let part = node; part && part !== doc.body && getComputedStyle(part).cursor === 'pointer'; part = part.parentElement) at = part;
+  return at;
+};
+/** A row or a card of a list: it can be pressed on all of its width, so its very edge may mean the tab. Never a button or a field, however wide. */
+const row = (node) => { const box = node.getBoundingClientRect(); return !node.matches('button,input,select,textarea,label,summary,video,audio,iframe,canvas,[role="button"],[contenteditable]') && box.width > innerWidth / 2 && box.height >= 44; };
 const besideTab = ({ clientX: x, clientY: y }) => {
   // What really lies under the finger: a browser names the nearest link as the target, also when the finger is beside it.
   const under = doc.elementFromPoint(x, y);
-  if (bar.hidden || !panel.hidden || !layer.hidden || !under || root.contains(under) || under.closest(CONTROL) || getComputedStyle(under).cursor === 'pointer') return false;
+  if (bar.hidden || !panel.hidden || !layer.hidden || !under || root.contains(under) || (pressable(under) && !row(pressable(under)))) return false;
   const box = tab.getBoundingClientRect(), more = Math.max(0, (REACH - box.height) / 2);
   return x <= Math.max(REACH, box.right) && y >= box.top - more && y <= box.bottom + more;
 };
